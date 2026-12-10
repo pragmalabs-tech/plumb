@@ -25,7 +25,6 @@
 
 ## Next
 
-- Check in a real session, then add the ledger rows: TERM-8 (wheel inside `claude`) and AGENT-3 (Stop hook).
 - Release v0.2.0: the format change breaks v0.1 repos, so the notes must point at `plumb migrate`.
 
 - M7 (release): CI on every push and PR; `scripts/release.sh X.Y.Z` cuts a semver release and pushing the tag publishes Plumb.app and the CLI (docs/releasing.md). Next: the first release (v0.1.0), Developer ID signing and notarization, SHELL-7 cold start, SELF-4 needs lines.
@@ -48,5 +47,6 @@
 - 2026-12-10: Re-parsing runs on the main thread, not a background task with an `Arc<Graph>` swap (architecture §8.2). An update takes ~6 ms, so views read the graph directly and nothing locks. Revisit if a repo breaks the 50 ms budget.
 - 2026-12-10: GPUI has no dotted underline, so parsed links use a thin solid underline in the link-underline colour (architecture §10 fallback).
 - 2026-12-10: Goal · Feature · Spec, in the UI and the format (DEC-NAMES, `intent/decisions/names.md`). Decisions are recorded there from now on.
+- 2026-12-10: `claude` in a trusted folder is a full-screen app (alternate screen, SGR mouse), so its history is its own: the wheel must reach it as mouse reports, which TERM-8 sends. Checked by rendering a recorded session with 60 wheel-ups.
 - 2026-12-10: The app's layout state lives in `~/Library/Application Support/Plumb/state.json`, never in the repo (v1-scope "Decided defaults").
 - 2026-12-10: App views are `impl Plumb` blocks in `read.rs`, `source.rs`, `tree.rs`, `issues.rs` sharing one state, instead of separate `MainView` entities. Less plumbing for four views; split if a view grows its own state.

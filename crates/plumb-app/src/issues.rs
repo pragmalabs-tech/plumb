@@ -171,8 +171,9 @@ pub fn claude_command(branch: &str, prompt: &str, still: &str) -> String {
         "Read",
         "Glob",
         "Grep",
+        // Edit rules cover every file-editing tool, Write included; a Write(...) rule is
+        // ignored by Claude Code and only prints a warning.
         "Edit(intent/**)",
-        "Write(intent/**)",
         "Bash(git status:*)",
         "Bash(git diff:*)",
         "Bash(plumb lint:*)",

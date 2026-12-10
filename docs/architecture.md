@@ -227,7 +227,7 @@ A later view (Board, Designs) is one file in `views/` that implements `MainView`
 ```sh
 { git switch -c 'intent/fix-<code>-<id>' 2>/dev/null || git switch 'intent/fix-<code>-<id>'; } && \
 claude '<prompt>' --permission-mode dontAsk --append-system-prompt '<edit only intent/, never commit or push>' \
-  --allowedTools 'Read,Glob,Grep,Edit(intent/**),Write(intent/**),Bash(git status:*),Bash(git diff:*),Bash(plumb lint:*),Bash(plumb fix:*),Bash(plumb show:*)' \
+  --allowedTools 'Read,Glob,Grep,Edit(intent/**),Bash(git status:*),Bash(git diff:*),Bash(plumb lint:*),Bash(plumb fix:*),Bash(plumb show:*)' \
   --disallowedTools 'Bash(git commit:*),Bash(git push:*)' \
   --settings '{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"plumb still <code> <file> <ids>"}]}]}}'
 ```
