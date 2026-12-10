@@ -257,6 +257,18 @@ mod needs_design {
     }
 
     #[test]
+    fn a_new_design_clears_it() {
+        let (name, html) = crate::patch::new_design("F-1", "A <banner> shows.");
+        assert_eq!(name, "f-1.html");
+        assert!(html.contains("A &lt;banner&gt; shows."));
+        let path = format!("intent/designs/{name}");
+        assert_eq!(
+            codes(&repo(SEEN, "", &[(path.as_str(), html.as_str())])),
+            vec![]
+        );
+    }
+
+    #[test]
     fn staff_needs_none() {
         let staff = SEEN.replace("customer", "staff");
         assert_eq!(codes(&repo(&staff, "", &[])), vec![]);

@@ -148,7 +148,8 @@ impl Plumb {
             }
             Cmd::Open(path) => self.open(&path, Goto::Top, window, cx),
             Cmd::OpenInSource(path) => {
-                self.open(&path, Goto::Top, window, cx);
+                // open_tab, not open: an HTML file opens here in Source, not in the browser.
+                self.open_tab(&path, Goto::Top, window, cx);
                 let rendered = self
                     .tabs
                     .get(self.active)

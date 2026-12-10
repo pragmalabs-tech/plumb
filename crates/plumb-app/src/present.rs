@@ -281,6 +281,23 @@ pub fn component_matches(c: &ComponentCard, filter: &str) -> bool {
             .any(|s| s.to_lowercase().contains(&q))
 }
 
+/// The specs lint says need a design (DESIGNS-7): `(spec ID, its text)`, in issue order.
+pub fn needs_design(g: &Graph) -> Vec<(String, String)> {
+    g.issues
+        .iter()
+        .filter(|i| !i.ignored && i.code == plumb_core::Code::NeedsDesign)
+        .filter_map(|i| {
+            let id = i.ids.first()?;
+            let text = g
+                .node(id)
+                .and_then(what)
+                .map(|w| w.text.to_string())
+                .unwrap_or_default();
+            Some((id.to_string(), text))
+        })
+        .collect()
+}
+
 /// What the dock's Design tab shows for one design (DESIGNS-5).
 pub struct DesignDetail {
     pub title: String,
@@ -502,6 +519,9 @@ mod tests {
         let msg = &comps[2];
         assert_eq!(msg.variants, ["success", "error", "info"]);
         assert_eq!(msg.used_by, ["coupon-field", "referral-banner"]);
+        // DESIGNS-7.
+        let needs: Vec<String> = needs_design(ws.graph()).into_iter().map(|n| n.0).collect();
+        assert_eq!(needs, ["REFERRAL-2"]);
     }
 
     #[test]

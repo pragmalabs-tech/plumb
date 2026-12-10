@@ -133,6 +133,17 @@ pub fn run(view: Entity<Plumb>, window: &mut Window, cx: &mut App) {
                             this.design_components = true;
                             cx.notify();
                         }
+                        // `newdesign ID`: press New design on a spec (DESIGNS-7).
+                        "newdesign" => {
+                            let text = this
+                                .project(cx)
+                                .and_then(|p| {
+                                    p.ws.graph().node(&arg).and_then(crate::present::what)
+                                })
+                                .map(|w| w.text.to_string())
+                                .unwrap_or_default();
+                            this.new_design(&arg, &text, window, cx);
+                        }
                         // `dfilter TEXT`: type into the Designs filter (DESIGNS-4).
                         "dfilter" => {
                             let f = this.design_filter(window, cx);

@@ -64,6 +64,25 @@ fn in_frontmatter(text: &str, ix: usize) -> bool {
     false
 }
 
+/// A new design that shows one spec (DESIGNS-7): the smallest file that passes lint, with the
+/// design header, a title, and one `default` state linked to the spec. `name` is the file
+/// name to use, the spec ID in lowercase (`REFERRAL-2` → `referral-2.html`).
+pub fn new_design(spec: &str, text: &str) -> (String, String) {
+    let esc = |s: &str| {
+        s.replace('&', "&amp;")
+            .replace('<', "&lt;")
+            .replace('>', "&gt;")
+            .replace('"', "&quot;")
+    };
+    let name = format!("{}.html", spec.to_lowercase());
+    let html = format!(
+        "<!doctype html>\n<!-- intent: design -->\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>{spec}</title>\n</head>\n<body>\n<h1>{spec}</h1>\n<p>{}</p>\n\n<section data-state=\"default\" data-spec=\"{spec}\">\n  <!-- Draw the default state here. Add a section per state. -->\n</section>\n</body>\n</html>\n",
+        esc(text),
+        spec = esc(spec),
+    );
+    (name, html)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

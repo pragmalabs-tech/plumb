@@ -5,7 +5,7 @@ use gpui_kit::component::Sizable as _;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::*;
 use plumb_core::NodeKind;
-use plumb_ui::{Pill, Segment, Segmented, caption, id_label, mono, theme};
+use plumb_ui::{Button, Pill, Segment, Segmented, caption, id_label, mono, theme};
 
 use crate::app::{DockTab, Goto, Plumb, View};
 use crate::present;
@@ -13,6 +13,39 @@ use crate::present;
 const CARD_W: f32 = 300.;
 
 impl Plumb {
+    /// DESIGNS-7: writes `<intent>/designs/<spec>.html`, a design that shows the spec, and
+    /// opens it in Source. It never overwrites a file that is already there.
+    pub fn new_design(
+        &mut self,
+        spec: &str,
+        text: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(project) = self.project.clone() else {
+            return;
+        };
+        let (name, html) = plumb_core::patch::new_design(spec, text);
+        let result = project.update(cx, |p, cx| {
+            let path = format!("{}/designs/{name}", p.ws.config().root);
+            if p.abs(&path).exists() {
+                return Err(format!("{path} already exists; Plumb didn't change it."));
+            }
+            if let Some(dir) = p.abs(&path).parent() {
+                std::fs::create_dir_all(dir).map_err(|e| format!("{path}: {e}"))?;
+            }
+            p.save(&path, html, cx).map(|()| path)
+        });
+        match result {
+            Ok(path) => {
+                self.notice = Some(format!("Wrote {path}"));
+                self.open_tab(&path, Goto::Top, window, cx);
+            }
+            Err(e) => self.notice = Some(e),
+        }
+        cx.notify();
+    }
+
     /// The filter box, made the first time the view is drawn.
     pub fn design_filter(
         &mut self,
@@ -237,7 +270,56 @@ impl Plumb {
                 ));
             }
             els.push(row.into_any_element());
-        } else if cards.is_empty() {
+        } else if !cards.is_empty() || total == 0 {
+            // DESIGNS-7: the specs lint says need a design, each with New design.
+            let needs = present::needs_design(g);
+            if !needs.is_empty() {
+                let mut list = div()
+                    .mt(px(20.))
+                    .p(px(12.))
+                    .rounded(px(4.))
+                    .border_1()
+                    .border_color(t.border)
+                    .flex()
+                    .flex_col()
+                    .gap(px(6.))
+                    .child(caption("SPECS THAT NEED A DESIGN · from lint", cx));
+                for (id, text) in needs {
+                    n += 1;
+                    let to = g.node(&id).map(present::link_to);
+                    let spec = id.clone();
+                    let spec_text = text.clone();
+                    list = list.child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(10.))
+                            .child(
+                                div()
+                                    .id(("needs-link", n))
+                                    .px(px(5.))
+                                    .rounded(px(3.))
+                                    .bg(t.bg_chrome)
+                                    .hover(|s| s.bg(t.bg_hover_row))
+                                    .child(id_label(id.clone(), cx))
+                                    .on_click(cx.listener(move |this, _, w, cx| {
+                                        if let Some(to) = &to {
+                                            this.go_to(to, w, cx);
+                                        }
+                                    })),
+                            )
+                            .child(div().flex_1().min_w_0().truncate().child(text))
+                            .child(Button::new(("new-design", n), "New design").on_click(
+                                cx.listener(move |this, _, w, cx| {
+                                    this.new_design(&spec, &spec_text, w, cx)
+                                }),
+                            )),
+                    );
+                }
+                els.push(list.into_any_element());
+            }
+        }
+        if !self.design_components && cards.is_empty() {
             els.push(
                 div()
                     .text_color(t.text_muted)

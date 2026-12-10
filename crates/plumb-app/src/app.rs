@@ -383,6 +383,18 @@ impl Plumb {
             cx.open_with_system(&abs);
             return;
         }
+        self.open_tab(path, goto, window, cx);
+    }
+
+    /// Opens a file in a tab, whatever its kind: Markdown in Read, anything else (HTML
+    /// included) in Source. `open` sends HTML to the browser instead.
+    pub fn open_tab(
+        &mut self,
+        path: &str,
+        goto: Goto,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let mode = if path.ends_with(".md") {
             Mode::Rendered
         } else {
