@@ -18,6 +18,7 @@ Small fixes are faster by hand than by asking anyone. Editing should show at onc
 
 - **SOURCE-1** ⌘/ switches between rendered and source at the same spec, both ways.
   - Done when: with the cursor on CHECKOUT-5, ⌘/ twice comes back to CHECKOUT-5.
+  - Design: source
   - Follows: RULE-READ-FIRST
   - Needs: READ-1
 - **SOURCE-2** Each spec line shows its status and evidence after it, read-only.

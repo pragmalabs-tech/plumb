@@ -36,4 +36,4 @@ Rules cite sections of docs, and specs cite designs, but today the project panel
 
 ## Notes
 
-DOCS-1 adds a `docs` key to `intent.toml` (format-spec §8). DOCS-4 moves `design/screens/*.html` under the intent folder and adds the `<!-- intent: design -->` header to each; the PNGs stay in `design/`.
+DOCS-1 adds a `docs` key to `intent.toml` (format-spec §8). DOCS-4 moves the HTML of the four v1 screens to `intent/designs/` with the `<!-- intent: design -->` header; the PNGs and the later screens stay in `design/screens/`, since no spec shows those yet.

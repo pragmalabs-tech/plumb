@@ -18,6 +18,7 @@ Files show one feature at a time. Deciding what to fix first needs the whole pic
 
 - **TREE-1** The tree shows every goal, the features that serve it, and their specs, each spec with its status.
   - Done when: examples/shopfront shows 4 goals, 4 features and the active specs with their status pills.
+  - Design: tree
   - Needs: SHELL-1, PARSE-6
 - **TREE-2** Specs in a clash have an orange border.
   - Done when: CHECKOUT-5 and REFERRAL-2 have the border, and no other spec does.

@@ -2,9 +2,11 @@
 
 Each screen is 1440×900. The PNG shows the look (2×). The HTML has the exact sizes and colours; open it in a browser. The fonts load from Google Fonts.
 
+The HTML of the four v1 screens (Read, Source, Tree, Issues) lives with Plumb's intent, in `intent/designs/` (`read.html`, `source.html`, `tree.html`, `issues.html`), so the specs they show link to them. Their PNGs, and both files of the later screens, stay in `design/screens/`.
+
 **If a screen and the docs disagree, the docs win** (`docs/format-spec.md`, `docs/v1-scope.md`). Known differences:
 
-- In `01-read`, CHECKOUT-6 already reads "Checking a coupon takes under 300 ms". In the fixture it still says "Redis", so that the `says-how` issue fires.
+- In `read`, CHECKOUT-6 already reads "Checking a coupon takes under 300 ms". In the fixture it still says "Redis", so that the `says-how` issue fires.
 - In `10-design-linking`, the spec box shows `Design: ../designs/coupon-field.html`. The format uses the design name alone: `Design: coupon-field`.
 - Board, Designs and Agent are in the view switcher. In v1 they are shown disabled.
 - Line numbers in the screens are illustrative.

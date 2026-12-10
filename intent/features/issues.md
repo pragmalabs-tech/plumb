@@ -18,6 +18,7 @@ This is the end of the loop: problem → fix → re-check. Each step the person 
 
 - **FIX-1** The Issues view groups issues by code, with a count per group, and groups can be folded.
   - Done when: examples/shopfront shows nine groups of one, and clicking a header folds it.
+  - Design: issues
   - Needs: SHELL-1, LINT-15
 - **FIX-2** Selecting an issue fills the Fix tab with the files involved and an editable prompt for that kind of issue.
   - Done when: selecting the clash shows checkout.md, referral-credit.md and rules.md as chips, and the clash prompt.
