@@ -19,7 +19,9 @@ Usage:
   plumb show    <ID> [PATH]       a node, its fields and its links both ways
   plumb status  <ID> [PATH]       status, since when, and evidence
   plumb plan    [PATH]            specs by milestone, with their status
-  plumb brief   <GOAL> [PATH]     a goal: its metric, features, specs and issues
+  plumb brief   <GOAL> [PATH] [--prompt]
+                                  a goal: its metric, features, specs and issues;
+                                  --prompt asks Claude for ideas toward it
   plumb fix     <FILE:LINE|ID> [PATH]
                                   a ready prompt for Claude for that issue
   plumb rehash  <RULE> [PATH]     record the current hash of a rule's source
@@ -57,6 +59,7 @@ enum Cmd {
     Brief {
         goal: String,
         path: PathBuf,
+        prompt: bool,
     },
     Fix {
         target: String,
@@ -106,11 +109,13 @@ fn parse_args() -> Result<Cmd, String> {
     let mut positional: Vec<String> = Vec::new();
     let mut json = false;
     let mut write = false;
+    let mut prompt = false;
 
     while let Some(arg) = parser.next().map_err(|e| e.to_string())? {
         match arg {
             Long("json") => json = true,
             Long("write") => write = true,
+            Long("prompt") => prompt = true,
             Short('h') | Long("help") => return Ok(Cmd::Help),
             Short('V') | Long("version") => return Ok(Cmd::Version),
             Value(v) => {
@@ -152,6 +157,7 @@ fn parse_args() -> Result<Cmd, String> {
         Some("brief") => Cmd::Brief {
             goal: arg("GOAL")?,
             path: path(arg("").ok()),
+            prompt,
         },
         Some("fix") => Cmd::Fix {
             target: arg("FILE:LINE or ID")?,
@@ -253,9 +259,14 @@ fn run(cmd: Cmd) -> Result<ExitCode, String> {
             w(print_plan(&mut out, ws.graph()))?;
             Ok(ExitCode::SUCCESS)
         }
-        Cmd::Brief { goal, path } => {
+        Cmd::Brief { goal, path, prompt } => {
             let ws = open(&path)?;
-            let text = plumb_core::brief::brief(&ws, &goal).ok_or(format!("no goal {goal}"))?;
+            let make = if prompt {
+                plumb_core::brief::prompt
+            } else {
+                plumb_core::brief::brief
+            };
+            let text = make(&ws, &goal).ok_or(format!("no goal {goal}"))?;
             w(write!(out, "{text}"))?;
             Ok(ExitCode::SUCCESS)
         }

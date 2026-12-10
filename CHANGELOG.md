@@ -20,6 +20,7 @@ Every release of Plumb, newest first. Versions follow [semantic versioning](http
 - Mermaid flowcharts in Markdown are drawn as diagrams: boxes, diamonds and circles, labelled and dotted or thick edges, in any direction, with loops routed around the side. Other Mermaid diagrams, and flowcharts with a mistake, show as code under one line saying why, with the line and column of the mistake (READ-10, READ-11).
 - Monospace text shows exactly what is written: no ligatures turning `-->` into an arrow.
 - `plumb brief GOAL` prints one page about a goal: its metric, now and target, its features with their specs by status, and its open issues (IDEAS-1).
+- `plumb brief GOAL --prompt` prints a prompt asking Claude for at most three new specs as ideas toward the goal, with open questions as decisions; the prompt lives in the fix guide and ends with its rules (IDEAS-2).
 
 ### Fixed
 

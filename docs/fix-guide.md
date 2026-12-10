@@ -21,6 +21,23 @@ How Plumb suggests a fix for every issue it reports, in any repo that uses the i
 Rules: edit only files in intent/, never code and never other docs. Change a spec by editing it in place; to stop it being true, move it to ## Retired with "Retired: <date>, <reason>", never delete it. A new spec takes the next free number in its prefix; numbers are never reused. Status lives only in intent/_foundation/status.md and needs evidence; never type a status next to a spec. A spec says what a user gets, not how it is built. Don't commit or push.
 ```
 
+## Ideas for a goal
+
+Not a lint code: the prompt `plumb brief GOAL --prompt` and **Ask Claude for ideas** use (IDEAS-2). `{{goal}}` is the goal's ID, `{{brief}}` is the output of `plumb brief GOAL`, and `{{files}}` the goal's file and its features' files.
+
+```text
+Here is where the goal {{goal}} stands, from plumb brief:
+
+{{brief}}
+Propose what to do next to move {{goal}} toward its target. Read the files below and the format spec first.
+- Propose at most three new specs. Each says what a user gets, has a Done when someone can check, and goes in the feature it belongs to with the next free number (plumb next-id PREFIX). Don't repeat or reword a spec that already exists, and don't add a ledger row: a spec with no row is an idea.
+- If a choice belongs to a person (a trade-off, a cost, a policy), don't decide it: write it as an open decision in intent/decisions/, with ## Question and ## Options and no ## Choice.
+- Fixing the open issues above is not part of this; leave them unless a new spec depends on one.
+First list your proposals, one line each with the reason, and ask me which to write. Write only the ones I pick.
+Files: {{files}}
+{{rules}}
+```
+
 ## parse
 
 **Means:** the file can't be read as intended: bad YAML, a missing required key, or a malformed bold ID.

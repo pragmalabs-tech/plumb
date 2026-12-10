@@ -109,6 +109,40 @@ pub fn brief(ws: &Workspace, goal: &str) -> Option<String> {
     Some(out)
 }
 
+/// The prompt asking Claude for ideas toward `goal` (IDEAS-2): the brief, the request from
+/// the fix guide's "Ideas for a goal", and the shared rules.
+pub fn prompt(ws: &Workspace, goal: &str) -> Option<String> {
+    let text = brief(ws, goal)?;
+    let g = ws.graph();
+    let mut files: Vec<String> = g
+        .node(goal)
+        .map(|n| n.file.to_string())
+        .into_iter()
+        .collect();
+    for n in &g.nodes {
+        if let NodeData::Feature(f) = &n.data
+            && f.goals.iter().any(|x| **x == *goal)
+            && !files.iter().any(|x| *x == *n.file)
+        {
+            files.push(n.file.to_string());
+        }
+    }
+    let files = files
+        .iter()
+        .map(|f| format!("@{f}"))
+        .collect::<Vec<_>>()
+        .join(" ");
+    let guide = crate::fixes::guide();
+    Some(
+        guide
+            .ideas
+            .replace("{{goal}}", goal)
+            .replace("{{brief}}", &text)
+            .replace("{{files}}", &files)
+            .replace("{{rules}}", &guide.rules),
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -137,6 +171,22 @@ mod tests {
         // Issues of other goals stay out.
         assert!(!b.contains("orphan-goal"), "{b}");
         assert_eq!(Some(b), brief(&ws, "GROW-ORDERS"));
+    }
+
+    /// IDEAS-2.
+    #[test]
+    fn prompt_for_grow_orders() {
+        let ws = shopfront();
+        let p = prompt(&ws, "GROW-ORDERS").unwrap();
+        assert!(p.contains(&brief(&ws, "GROW-ORDERS").unwrap()));
+        assert!(p.contains("at most three new specs"), "{p}");
+        assert!(
+            p.contains("@intent/goals/grow-paid-orders.md @intent/features/checkout.md @intent/features/referral-credit.md"),
+            "{p}"
+        );
+        assert!(!p.contains("{{"), "{p}");
+        assert!(p.trim_end().ends_with(&crate::fixes::guide().rules), "{p}");
+        assert!(prompt(&ws, "CHECKOUT-5").is_none());
     }
 
     #[test]

@@ -21,6 +21,8 @@ pub struct Fix {
 pub struct Guide {
     /// The "Rules for every fix" block, substituted for `{{rules}}`.
     pub rules: String,
+    /// The "Ideas for a goal" prompt, with `{{goal}}`, `{{brief}}`, `{{files}}` and `{{rules}}`.
+    pub ideas: String,
     pub fixes: Vec<Fix>,
 }
 
@@ -61,6 +63,9 @@ pub fn parse(text: &str) -> Guide {
                 let body = fence.take().unwrap_or_default();
                 if section.eq_ignore_ascii_case("rules for every fix") && guide.rules.is_empty() {
                     guide.rules = body.trim_end().to_owned();
+                } else if section.eq_ignore_ascii_case("ideas for a goal") && guide.ideas.is_empty()
+                {
+                    guide.ideas = body.trim_end().to_owned();
                 } else if prompt.is_none() {
                     prompt = Some(body.trim_end().to_owned());
                 }
