@@ -19,6 +19,9 @@ fn ago(d: std::time::Duration) -> String {
     }
 }
 
+/// The project panel's width, for views that lay themselves out.
+pub const PROJECT_PANEL_W: f32 = sz::PROJECT_PANEL;
+
 impl Plumb {
     pub fn render_title_bar(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = theme(cx).clone();
