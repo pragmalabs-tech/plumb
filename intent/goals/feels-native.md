@@ -2,7 +2,7 @@
 id: FEELS-NATIVE
 metric: cold start to first frame, and release app size
 target: under 300 ms and under 30 MB on an M1 Mac by 2027-03-31
-now: not measurable yet (no app)
+now: 255–296 ms to the first frame (release build, Plumb's own repo, M1 Pro, 2026-12-10), up from 124 ms at M2; app binary 20.6 MB
 owner: hien
 ---
 
