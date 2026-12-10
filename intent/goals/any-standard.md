@@ -1,6 +1,6 @@
 ---
 id: ANY-STANDARD
-metric: spec standards a repo can choose that map onto Plumb's core model with nothing lost, each proven by a fixture repo
+metric: spec standards a repo can choose that map onto Plumb's core model, each proven by a fixture repo: every core concept the standard has is read, and the rest is kept as prose
 target: 2 by 2027-06-30 (Plumb's own and one widely used standard)
 now: 0 (Plumb's format exists, but it isn't written as a standard apart from the core)
 owner: hien

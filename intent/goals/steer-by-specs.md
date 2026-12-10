@@ -1,7 +1,7 @@
 ---
 id: STEER-BY-SPECS
 metric: share of specs built each month that were agreed by a person before their build commit
-target: 100% from 2027-03-15
+target: 100% from 2027-01-01
 now: 0% (0 of 132 built specs were ever agreed; specs go from idea to built)
 owner: hien
 ---
@@ -16,4 +16,4 @@ When the builder (a person or Claude) writes the spec and builds it in one go, t
 
 ## Notes
 
-Measured from the ledger and git: for each spec that turned built in the month, an `agreed` row whose evidence is older than the commit that built it. `plumb diff A..B` is the review view (Phase 2 of docs/roadmap.md).
+Measured from the ledger and git: for each spec that turned built in the month, an `agreed` row whose evidence is older than the commit that built it. The practice starts in Phase 0 with no new tools: the owner adds the `agreed` row when handing a spec over. Phase 2 adds the lint and `plumb diff A..B`, the review view.
