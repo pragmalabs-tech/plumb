@@ -1,8 +1,6 @@
 # Plumb
 
-Plumb is a native app (Rust + GPUI, styled like Zed) for a product's **why** and **what**. They are kept as plain files in the product's repo, and Claude Code runs in a built-in terminal.
-
-The loop it proves: **open a repo → read intent with live links → see problems → fix them with Claude in the terminal → see the problems go away.**
+Plumb is a native app (Rust + GPUI, styled like Zed) for a product's **why** and **what**.
 
 ## Map
 
