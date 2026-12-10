@@ -136,7 +136,7 @@ fn plan_orders_milestones() {
         .filter(|l| !l.starts_with(' ') && !l.is_empty())
         .map(|l| l.split_whitespace().next().unwrap_or(""))
         .collect();
-    assert_eq!(heads, ["M1", "M1.5", "M2", "M3", "M4", "M5", "M6"]);
+    assert_eq!(heads, ["M1", "M1.5", "M2", "M3", "M4", "M5", "M6", "M7"]);
     let (_, sf) = plumb(&["plan", &shopfront()]);
     assert!(sf.starts_with("(no milestone)  11 whats · 4 live · 1 built · 4 agreed · 2 idea"));
 }
