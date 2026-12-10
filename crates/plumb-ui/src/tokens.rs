@@ -58,14 +58,34 @@ pub mod size {
     pub const STATUS_BAR: f32 = 24.;
     pub const PROJECT_PANEL: f32 = 240.;
     pub const DOCK_MIN: f32 = 300.;
-    pub const DOCK_MAX: f32 = 440.;
+    /// The dock can take up to this share of the window (SHELL-10).
+    pub const DOCK_MAX_SHARE: f32 = 0.5;
     pub const BUTTON_HEIGHT: f32 = 24.;
     pub const BUTTON_RADIUS: f32 = 4.;
     pub const PILL_RADIUS: f32 = 9.;
     pub const ROW_ACCENT_BAR: f32 = 2.;
     pub const HOVER_DELAY_MS: u64 = 300;
 
-    const _: () = assert!(DOCK_MIN < DOCK_MAX);
+    /// The dock width to use when `wanted` is asked for in a window `window_w` wide: at least
+    /// [`DOCK_MIN`], at most half the window (never less than the minimum).
+    pub fn dock_width(wanted: f32, window_w: f32) -> f32 {
+        let max = (window_w * DOCK_MAX_SHARE).max(DOCK_MIN);
+        wanted.clamp(DOCK_MIN, max)
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn the_dock_goes_from_300_px_to_half_the_window() {
+            assert_eq!(dock_width(900., 1440.), 720.);
+            assert_eq!(dock_width(100., 1440.), 300.);
+            assert_eq!(dock_width(500., 1440.), 500.);
+            // A narrow window still gets the minimum.
+            assert_eq!(dock_width(500., 500.), 300.);
+        }
+    }
 }
 
 /// Each role lists fonts in order of preference; the theme uses the first one installed.

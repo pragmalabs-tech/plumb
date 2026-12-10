@@ -175,7 +175,7 @@ A small design system. It takes plain data and callbacks, so any GPUI app could 
 | `rich_text` | runs of text with style and an optional link payload; dotted and wavy underlines; hover and click per run | Read view, hover card, Links tab |
 | `hover_card` | 300 ms delayed card, the only shadow in the app | Read, Source, Tree |
 | `chip` | removable chip | Fix tab context, terminal context chip |
-| `split` | resizable panels with min/max (dock 300–440 px) | shell |
+| `split` | resizable panels with min/max (dock 300 px to half the window) | shell |
 | `bars` | 36 px title bar and 24 px status bar layouts | shell |
 
 Rules for this crate:

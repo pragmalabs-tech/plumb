@@ -30,9 +30,9 @@ Design links in v1 open the HTML file in the system browser. That's enough to pr
 ┌ title bar: traffic lights · repo name · branch ·· view switcher ·· Terminal toggle ┐
 │ project │ tabs                                          │ right dock              │
 │ panel   │ breadcrumb · Rendered | Source                │ [Panel tab][Terminal]   │
-│ 240px   │ main view                                     │ 300–440px, resizable    │
+│ 240px   │ main view                                     │ min 300px, max ½ window │
 ├─────────┴───────────────────────────────────────────────┴─────────────────────────┤
-│ status bar: ⚠ N issues · intent: goals · features · specs · rules · parsed N ms ago │
+│ status bar: ⚠ N issues · intent: goals · features · specs · rules · parsed N ms   │
 └───────────────────────────────────────────────────────────────────────────────────┘
 ```
 

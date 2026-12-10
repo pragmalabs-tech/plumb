@@ -68,6 +68,6 @@ Native and quiet, like Zed. No shadows except the hover card, no big radii, and 
 | Tab strip and dock header | 32 px |
 | Status bar | 24 px |
 | Project panel | 240 px |
-| Dock | 300–440 px, resizable |
+| Dock | 300 px to half the window, resizable |
 | Buttons | 24 px high, 4 px radius |
 | Pills | 9 px radius |

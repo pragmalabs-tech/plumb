@@ -233,7 +233,11 @@ impl Plumb {
             return div().into_any_element();
         };
         let g = p.ws.graph();
-        let dock = if self.dock_open { self.dock_width } else { 0. };
+        let dock = if self.dock_open {
+            self.dock_w(window)
+        } else {
+            0.
+        };
         let width = f32::from(window.viewport_size().width) - crate::shell::PROJECT_PANEL_W - dock;
         let lay = layout(g, width);
         if std::mem::take(&mut self.tree_reveal)

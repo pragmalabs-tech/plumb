@@ -397,7 +397,7 @@ impl Plumb {
             .flex()
             .flex_col()
             .flex_none()
-            .w(px(self.dock_width))
+            .w(px(self.dock_w(window)))
             .h_full()
             .bg(t.bg_panel)
             .border_l_1()
@@ -440,6 +440,12 @@ impl Plumb {
                 }),
             )
             .child(div().flex().flex_col().flex_1().min_h_0().child(body))
+    }
+
+    /// The dock's width now: what the person dragged to, kept within half the window as it
+    /// shrinks (SHELL-10).
+    pub fn dock_w(&self, window: &Window) -> f32 {
+        plumb_ui::tokens::size::dock_width(self.dock_width, f32::from(window.viewport_size().width))
     }
 
     pub fn render_status_bar(&mut self, cx: &mut Context<Self>) -> impl IntoElement {

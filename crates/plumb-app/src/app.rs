@@ -628,10 +628,8 @@ impl Render for Plumb {
             .on_mouse_move(cx.listener(|this, e: &MouseMoveEvent, w, cx| {
                 if this.resizing_dock {
                     let width = f32::from(w.bounds().size.width - e.position.x);
-                    this.dock_width = width.clamp(
-                        plumb_ui::tokens::size::DOCK_MIN,
-                        plumb_ui::tokens::size::DOCK_MAX,
-                    );
+                    this.dock_width =
+                        plumb_ui::tokens::size::dock_width(width, f32::from(w.bounds().size.width));
                     cx.notify();
                 }
             }))

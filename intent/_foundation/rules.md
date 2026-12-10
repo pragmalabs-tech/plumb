@@ -21,7 +21,7 @@ What every Plumb spec must respect. Each rule comes from a section of the docs, 
   - Source hash: 4979d08
 - **RULE-QUIET-LOOK** Every screen is native, quiet and dark, with the colours and sizes from the design reference.
   - Source: design/README.md#look
-  - Source hash: ea362c2
+  - Source hash: 726a98d
 - **RULE-READ-FIRST** Markdown opens rendered; the source is one key away.
   - Source: CLAUDE.md#rules-for-the-ui
   - Source hash: ffd003f
@@ -30,7 +30,7 @@ What every Plumb spec must respect. Each rule comes from a section of the docs, 
   - Source hash: ebfe381
 - **RULE-SAME-LOOK** A control that appears in two places looks and behaves the same in both.
   - Source: docs/architecture.md#7-plumb-ui-the-reusable-layer
-  - Source hash: 7dbd7e4
+  - Source hash: eb97395
 - **RULE-ONE-ENGINE** The command line, CI and the app read intent with one engine and give the same answers; the app never reads intent text on its own.
   - Source: docs/architecture.md#1-goals-that-shape-every-choice
   - Source hash: 598637e
