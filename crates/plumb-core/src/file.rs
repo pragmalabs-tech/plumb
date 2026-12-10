@@ -384,7 +384,8 @@ fn feature(text: &str, md: &Md, ix: &LineIndex, file: &mut FileModel) {
             data: NodeData::Feature(FeatureData {
                 why: why.iter().map(|(w, _)| w.as_str().into()).collect(),
                 journey,
-                fields: other_fields(front, &["id", "why", "journey"]),
+                milestone: front.scalar("milestone").map(|(m, _)| m.to_owned()),
+                fields: other_fields(front, &["id", "why", "journey", "milestone"]),
             }),
         });
     }
@@ -393,6 +394,19 @@ fn feature(text: &str, md: &Md, ix: &LineIndex, file: &mut FileModel) {
         let items: Vec<_> = md.items_in(section).cloned().collect();
         for item in &items {
             what(text, md, ix, item, &feature_id, retired, file);
+        }
+    }
+    // Whats without their own `Milestone:` ship with their feature.
+    let feature_milestone = md
+        .front
+        .as_ref()
+        .and_then(|f| f.scalar("milestone"))
+        .map(|(m, _)| m.to_owned());
+    for n in &mut file.nodes {
+        if let NodeData::What(w) = &mut n.data
+            && w.milestone.is_none()
+        {
+            w.milestone.clone_from(&feature_milestone);
         }
     }
 }
@@ -464,6 +478,7 @@ fn what(
             "follows" => file.refs.extend(list(EdgeKind::Follows, Target::Id)),
             "design" => file.refs.extend(list(EdgeKind::Design, Target::Design)),
             "seen by" => facts.seen_by = Some(value.to_ascii_lowercase()),
+            "milestone" => data.milestone = Some(value),
             "retired" => {
                 data.fields.insert(key, value);
             }

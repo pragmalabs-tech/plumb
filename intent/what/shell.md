@@ -2,6 +2,7 @@
 id: SHELL
 why: [FEELS-NATIVE, FAST-LOOP]
 journey: open
+milestone: M2
 owner: hien
 ---
 

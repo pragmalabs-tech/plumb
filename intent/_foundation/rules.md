@@ -42,7 +42,7 @@ What every Plumb what must respect. Each rule comes from a section of the docs, 
   - Source hash: 06d75dd
 - **RULE-FIX-SUGGESTED** Every issue, in any repo, comes with a suggested fix from the fix guide, the same in the command line, the app and the prompt for Claude.
   - Source: docs/fix-guide.md#fix-guide
-  - Source hash: 26f78c9
+  - Source hash: d05a6b2
 - **RULE-SAFE-FIX** A suggested fix follows the format's writing rules: edit in place, retire rather than delete, never reuse a number, never touch files outside intent.
   - Source: docs/format-spec.md#9-writing-rules-for-people-and-agents
   - Source hash: ae25a86

@@ -2,6 +2,7 @@
 id: TERM
 why: [FAST-LOOP, FEELS-NATIVE]
 journey: fix
+milestone: M4
 owner: hien
 ---
 

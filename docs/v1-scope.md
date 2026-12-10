@@ -11,6 +11,7 @@ Each milestone ends with something that runs and has tests. Don't start one unti
 | # | Milestone | Done when |
 |---|---|---|
 | M1 | `plumb-core` crate and `plumb` CLI | `plumb lint examples/shopfront` prints exactly the 9 issues in `expected-issues.json`, `plumb graph --json` is deterministic, and the tests pass |
+| M1.5 | Dogfood the engine | Plumb's own intent lints clean, the gaps found in the format are written up in `intent/what/format.md`, milestones are in the format (`plumb plan` shows them), and GPUI is pinned by a spike that opens a window |
 | M2 | App shell | Opening a folder shows the window: project panel, tabs, view switcher, right dock, status bar. Edits made outside the app re-parse within 200 ms |
 | M3 | Read view and Source | Markdown renders with link styling and a hover card; ⌘/ flips to Source at the same what; saving re-parses |
 | M4 | Terminal in the right dock | A zsh runs in the repo root, with a context chip, Insert, `@ID` expansion, and IDs in output turned into links |

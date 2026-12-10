@@ -18,6 +18,7 @@ Usage:
   plumb graph   [PATH] --json     print the whole model
   plumb show    <ID> [PATH]       a node, its fields and its links both ways
   plumb status  <ID> [PATH]       status, since when, and evidence
+  plumb plan    [PATH]            whats by milestone, with their status
   plumb fix     <FILE:LINE|ID> [PATH]
                                   a ready prompt for Claude for that issue
   plumb rehash  <RULE> [PATH]     record the current hash of a rule's source
@@ -30,6 +31,7 @@ enum Cmd {
     Graph { path: PathBuf },
     Show { id: String, path: PathBuf },
     Status { id: String, path: PathBuf },
+    Plan { path: PathBuf },
     Fix { target: String, path: PathBuf },
     Rehash { rule: String, path: PathBuf },
     NextId { prefix: String, path: PathBuf },
@@ -91,6 +93,9 @@ fn parse_args() -> Result<Cmd, String> {
         },
         Some("status") => Cmd::Status {
             id: arg("ID")?,
+            path: path(arg("").ok()),
+        },
+        Some("plan") => Cmd::Plan {
             path: path(arg("").ok()),
         },
         Some("fix") => Cmd::Fix {
@@ -167,6 +172,11 @@ fn run(cmd: Cmd) -> Result<ExitCode, String> {
                 return Err(format!("{id} is not a what; only whats have a status"));
             };
             w(writeln!(out, "{}", status_line(&id, what)))?;
+            Ok(ExitCode::SUCCESS)
+        }
+        Cmd::Plan { path } => {
+            let ws = open(&path)?;
+            w(print_plan(&mut out, ws.graph()))?;
             Ok(ExitCode::SUCCESS)
         }
         Cmd::Fix { target, path } => {
@@ -340,6 +350,71 @@ fn print_show(out: &mut impl Write, g: &Graph, n: &Node) -> std::io::Result<()> 
                 i.code.as_str(),
                 i.message
             )?;
+        }
+    }
+    Ok(())
+}
+
+/// Whats grouped by milestone (natural order, "no milestone" last), each group with counts
+/// by status in status-list order.
+fn print_plan(out: &mut impl Write, g: &Graph) -> std::io::Result<()> {
+    use plumb_core::lint::milestone_cmp;
+    use std::collections::BTreeMap;
+
+    let mut groups: BTreeMap<String, Vec<(&str, &plumb_core::model::WhatData)>> = BTreeMap::new();
+    for n in &g.nodes {
+        if let NodeData::What(w) = &n.data
+            && !w.retired
+        {
+            let m = w.milestone.clone().unwrap_or_default();
+            groups.entry(m).or_default().push((&n.id, w));
+        }
+    }
+    let mut names: Vec<&String> = groups.keys().collect();
+    names.sort_by(|a, b| match (a.is_empty(), b.is_empty()) {
+        (true, false) => std::cmp::Ordering::Greater,
+        (false, true) => std::cmp::Ordering::Less,
+        _ => milestone_cmp(a, b),
+    });
+    for (i, name) in names.into_iter().enumerate() {
+        let whats = &groups[name];
+        let mut counts: Vec<(String, usize)> = Vec::new();
+        for (_, w) in whats {
+            match counts.iter_mut().find(|(s, _)| **s == *w.status) {
+                Some((_, c)) => *c += 1,
+                None => counts.push((w.status.to_string(), 1)),
+            }
+        }
+        let rank = |s: &str| {
+            ["live", "built", "agreed", "idea"]
+                .iter()
+                .position(|x| *x == s)
+                .unwrap_or(9)
+        };
+        counts.sort_by_key(|(s, _)| rank(s));
+        let summary: Vec<String> = counts.iter().map(|(s, c)| format!("{c} {s}")).collect();
+        let title = if name.is_empty() {
+            "(no milestone)"
+        } else {
+            name.as_str()
+        };
+        if i > 0 {
+            writeln!(out)?;
+        }
+        writeln!(
+            out,
+            "{title}  {} whats · {}",
+            whats.len(),
+            summary.join(" · ")
+        )?;
+        for (id, w) in whats {
+            let text: String = w.text.chars().take(72).collect();
+            let more = if w.text.chars().count() > 72 {
+                "…"
+            } else {
+                ""
+            };
+            writeln!(out, "  {id:<10} {:<7} {text}{more}", w.status)?;
         }
     }
     Ok(())

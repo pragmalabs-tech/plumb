@@ -74,6 +74,9 @@ pub struct FeatureData {
     pub why: Vec<Id>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub journey: Option<Id>,
+    /// The milestone or release its whats ship in, unless a what says otherwise.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub milestone: Option<String>,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub fields: BTreeMap<String, String>,
 }
@@ -91,6 +94,9 @@ pub struct WhatData {
     pub status_since: Option<String>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub evidence: Vec<String>,
+    /// The milestone it ships in: its own `Milestone:` field, else its feature's.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub milestone: Option<String>,
     /// Unknown field keys, kept and shown, not linted.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub fields: BTreeMap<String, String>,
@@ -189,10 +195,11 @@ pub enum Code {
     NoEvidence,
     UnknownStatus,
     RetiredLinked,
+    NeedsLater,
 }
 
 impl Code {
-    pub const ALL: [Code; 13] = [
+    pub const ALL: [Code; 14] = [
         Code::Parse,
         Code::DuplicateId,
         Code::BrokenLink,
@@ -206,6 +213,7 @@ impl Code {
         Code::NoEvidence,
         Code::UnknownStatus,
         Code::RetiredLinked,
+        Code::NeedsLater,
     ];
 
     pub fn as_str(self) -> &'static str {
@@ -223,6 +231,7 @@ impl Code {
             Code::NoEvidence => "no-evidence",
             Code::UnknownStatus => "unknown-status",
             Code::RetiredLinked => "retired-linked",
+            Code::NeedsLater => "needs-later",
         }
     }
 

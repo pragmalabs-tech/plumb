@@ -545,3 +545,48 @@ mod ignore {
         assert_eq!(codes(&repo(whats, "", &[])), vec![Code::MissingDoneWhen]);
     }
 }
+
+mod needs_later {
+    use super::*;
+    use crate::lint::milestone_cmp;
+    use std::cmp::Ordering::*;
+
+    #[test]
+    fn natural_order() {
+        assert_eq!(milestone_cmp("M1", "M2"), Less);
+        assert_eq!(milestone_cmp("M1", "M1.5"), Less);
+        assert_eq!(milestone_cmp("M1.5", "M2"), Less);
+        assert_eq!(milestone_cmp("M10", "M9"), Greater);
+        assert_eq!(milestone_cmp("v1.2", "v1.10"), Less);
+        assert_eq!(milestone_cmp("m1", "M1"), Equal);
+    }
+
+    fn feature(milestone: &str, whats: &str) -> String {
+        format!("---\nid: G\nwhy: [GROW]\nmilestone: {milestone}\n---\n\n# G\n\n## What\n\n{whats}")
+    }
+
+    #[test]
+    fn a_what_needs_one_from_a_later_milestone() {
+        let f1 = feature(
+            "M1",
+            "- **G-1** Early.\n  - Done when: x.\n  - Needs: G-2\n- **G-2** Late.\n  - Done when: y.\n  - Milestone: M3\n",
+        );
+        let got = issues(&repo(OK_WHAT, "", &[("intent/what/g.md", &f1)]));
+        assert_eq!(
+            got,
+            vec![(Code::NeedsLater, "intent/what/g.md".into(), 13, 12)]
+        );
+    }
+
+    #[test]
+    fn same_or_earlier_or_unknown_is_fine() {
+        let f1 = feature(
+            "M2",
+            "- **G-1** A.\n  - Done when: x.\n  - Needs: G-2, F-1\n- **G-2** B.\n  - Done when: y.\n  - Milestone: M1.5\n",
+        );
+        assert_eq!(
+            codes(&repo(OK_WHAT, "", &[("intent/what/g.md", &f1)])),
+            vec![]
+        );
+    }
+}

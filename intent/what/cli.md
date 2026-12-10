@@ -2,6 +2,7 @@
 id: CLI
 why: [SELF-HOSTED, FAST-LOOP]
 journey: lint
+milestone: M1
 owner: hien
 ---
 
@@ -37,3 +38,7 @@ CI is where intent stays honest after the app is closed. The same checks run in 
   - Done when: `plumb lint examples/shopfront` finishes in under 20 ms, and the release binary is under 5 MB.
   - Follows: RULE-BUDGETS, RULE-FEW-DEPS
   - Needs: CLI-1
+- **CLI-8** `plumb plan` shows each milestone's whats with their status, so anyone can see how far a release has got.
+  - Done when: `plumb plan` in this repo lists M1 before M1.5 before M2, each with counts by status, and whats with no milestone last.
+  - Needs: FORMAT-1
+  - Milestone: M1.5

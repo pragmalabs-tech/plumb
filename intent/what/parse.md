@@ -2,6 +2,7 @@
 id: PARSE
 why: [SELF-HOSTED, FAST-LOOP]
 journey: lint
+milestone: M1
 owner: hien
 ---
 

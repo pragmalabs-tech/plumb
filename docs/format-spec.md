@@ -53,6 +53,7 @@ Feature file:
 | `id` | yes | feature ID, `UPPER-KEBAB` |
 | `why` | yes | list of why IDs this feature serves |
 | `journey` | no | a journey name from `journeys.md` |
+| `milestone` | no | the milestone or release its whats ship in, such as `M2` or `v1.0` |
 | `owner` | no | person |
 
 Unknown keys are kept in the model and ignored by lint.
@@ -99,6 +100,7 @@ Inside `## What` (or `## Retired`), each top-level list item that starts with a 
 | `Follows` | rule IDs | rules this what must respect |
 | `Design` | design names, comma-separated | files in `designs/`, without `.html` |
 | `Seen by` | `customer`, `staff`, or `none` | who sees the result; `customer` needs a design |
+| `Milestone` | text | the milestone this what ships in, when it differs from its feature's |
 | `Retired` | text | date and reason, in `## Retired` only |
 
 Keys are matched case-insensitively. Unknown keys are kept and shown, not linted. Other sub-items are prose notes on the what.
@@ -237,6 +239,7 @@ Each issue has a stable `code`, a severity, a position, a one-sentence message t
 | `no-evidence` | warning | A ledger row with empty or unrecognised evidence, or evidence that doesn't fit the status (for example `live` with only `PR #N`) |
 | `unknown-status` | error | A ledger status not listed in `statuses.md`, or a ledger row for an ID that doesn't exist |
 | `retired-linked` | warning | An active what that `Needs` or `Follows` a retired one |
+| `needs-later` | warning | A what `Needs` a what whose milestone comes after its own |
 
 To silence one issue, put `<!-- intent: ignore <code> -->` on the line above it (in Markdown or HTML). Ignored issues are still listed in JSON, with `"ignored": true`.
 
@@ -301,3 +304,4 @@ These close gaps found by checking the spec against `examples/shopfront`. Each o
 16. **Component tags** in a design that have no component page are `broken-link`. A component page with no `tag:` in its header gets `<prefix><file name>`.
 17. **Who a link comes from.** A hashtag or file link comes from the innermost what or rule whose item holds it. Otherwise it comes from the file's why, feature or design. In files with no node of their own (such as `statuses.md`), it comes from the file path.
 18. **`journey:`** in a feature's frontmatter gives a `mentions` edge to the journey, and is a `broken-link` when no journey has that name.
+19. **Milestones** (added after Plumb's first pass over its own intent, FORMAT-1). A what ships in its own `Milestone:`, else its feature's `milestone:`, else none. Names sort naturally: runs of digits compare as numbers and the rest compares ignoring case, so `M1` < `M1.5` < `M2` < `M10` and `v1.2` < `v1.10`. `needs-later` compares two whats only when both have a milestone. `plumb plan` lists whats by milestone, with no milestone last.

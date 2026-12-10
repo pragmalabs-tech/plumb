@@ -21,6 +21,7 @@ pub fn run(ctx: &Ctx) -> Vec<Issue> {
     source_changed(ctx, &mut out);
     ledger(ctx, &mut out);
     retired_linked(ctx, &mut out);
+    needs_later(ctx, &mut out);
     out
 }
 
@@ -414,6 +415,77 @@ fn retired_linked(ctx: &Ctx, out: &mut Vec<Issue>) {
                 format!(
                     "{} {verb} {}, which is retired. Point it at the what that replaced {}, or rethink {}.",
                     e.from, e.to, e.to, e.from
+                ),
+                vec![e.from.clone(), e.to.clone()],
+            ));
+        }
+    }
+}
+
+fn milestone_of<'a>(ctx: &'a Ctx, id: &str) -> Option<&'a str> {
+    match &ctx.node(id)?.data {
+        NodeData::What(w) => w.milestone.as_deref(),
+        _ => None,
+    }
+}
+
+/// Milestones sort naturally: digits compare as numbers, so M1 < M1.5 < M2 < M10
+/// (format-spec §11.19).
+pub fn milestone_cmp(a: &str, b: &str) -> std::cmp::Ordering {
+    fn chunks(s: &str) -> Vec<Result<u64, String>> {
+        let mut out: Vec<Result<u64, String>> = Vec::new();
+        let mut cur = String::new();
+        let mut digits = false;
+        for c in s.chars() {
+            if !cur.is_empty() && c.is_ascii_digit() != digits {
+                let done = std::mem::take(&mut cur);
+                out.push(if digits {
+                    done.parse().map_err(|_| done.clone())
+                } else {
+                    Err(done.to_lowercase())
+                });
+            }
+            digits = c.is_ascii_digit();
+            cur.push(c);
+        }
+        if !cur.is_empty() {
+            out.push(if digits {
+                cur.parse().map_err(|_| cur.clone())
+            } else {
+                Err(cur.to_lowercase())
+            });
+        }
+        out
+    }
+    let (a, b) = (chunks(a), chunks(b));
+    for (x, y) in a.iter().zip(&b) {
+        let o = match (x, y) {
+            (Ok(x), Ok(y)) => x.cmp(y),
+            (Err(x), Err(y)) => x.cmp(y),
+            (Ok(_), Err(_)) => std::cmp::Ordering::Less,
+            (Err(_), Ok(_)) => std::cmp::Ordering::Greater,
+        };
+        if o.is_ne() {
+            return o;
+        }
+    }
+    a.len().cmp(&b.len())
+}
+
+fn needs_later(ctx: &Ctx, out: &mut Vec<Issue>) {
+    for e in ctx.edges.iter().filter(|e| e.kind == EdgeKind::Needs) {
+        let (Some(mine), Some(theirs)) = (milestone_of(ctx, &e.from), milestone_of(ctx, &e.to))
+        else {
+            continue;
+        };
+        if is_active(ctx, &e.from) && milestone_cmp(theirs, mine).is_gt() {
+            out.push(issue(
+                Code::NeedsLater,
+                e.file.as_ref().unwrap_or(&e.from),
+                e.at.unwrap_or(FILE_START),
+                format!(
+                    "{} ships in {mine} but needs {}, which ships in {theirs}. Move one of them, or drop the need.",
+                    e.from, e.to
                 ),
                 vec![e.from.clone(), e.to.clone()],
             ));

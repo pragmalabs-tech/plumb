@@ -125,3 +125,18 @@ fn plumb_lints_itself_clean() {
     let (code, out) = plumb(&["lint", &repo("").display().to_string()]);
     assert_eq!(code, 0, "{out}");
 }
+
+/// CLI-8: milestones in natural order, no milestone last.
+#[test]
+fn plan_orders_milestones() {
+    let (code, out) = plumb(&["plan", &repo("").display().to_string()]);
+    assert_eq!(code, 0);
+    let heads: Vec<&str> = out
+        .lines()
+        .filter(|l| !l.starts_with(' ') && !l.is_empty())
+        .map(|l| l.split_whitespace().next().unwrap_or(""))
+        .collect();
+    assert_eq!(heads, ["M1", "M1.5", "M2", "M3", "M4", "M5", "M6"]);
+    let (_, sf) = plumb(&["plan", &shopfront()]);
+    assert!(sf.starts_with("(no milestone)  11 whats · 4 live · 1 built · 4 agreed · 2 idea"));
+}

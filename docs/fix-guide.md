@@ -272,3 +272,23 @@ Read the retired what's Retired line. Propose the new link, or explain why {{id}
 Files: {{files}}
 {{rules}}
 ```
+
+## needs-later
+
+**Means:** a what needs another what that ships in a later milestone, so it can't be done on time.
+
+**Fix:** Move the needed what to the same or an earlier milestone, or move this one later.
+
+Ways to fix:
+1. Bring the needed what forward, if it is small enough for the earlier milestone.
+2. Move this what to the later milestone (`Milestone:` on the what, or `milestone:` on its feature).
+3. Drop the `Needs:` line if this what can be true without the other.
+
+Never: drop the need just to silence the issue when the dependency is real.
+
+```text
+{{message}}
+Read both whats. Say which is easier to move and why, or whether the need is real at all. Recommend one change. Don't edit until I pick one.
+Files: {{files}}
+{{rules}}
+```

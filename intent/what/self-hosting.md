@@ -2,6 +2,7 @@
 id: SELF
 why: [SELF-HOSTED]
 journey: lint
+milestone: M1
 owner: hien
 ---
 
@@ -27,6 +28,7 @@ If the format can't describe Plumb, it can't describe anyone's product. Using it
 - **SELF-4** Opening this repo in Plumb shows its own plan as a tree, in build order.
   - Done when: the Tree view of this repo shows the three whys and every feature, with needs lines between whats.
   - Needs: TREE-1
+  - Milestone: M5
 - **SELF-5** Problems found while using Plumb on itself become whats or issues here, not notes in chat.
   - Done when: each milestone review adds its findings as new whats or fixes in intent/.
 

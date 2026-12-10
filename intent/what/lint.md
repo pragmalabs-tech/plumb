@@ -2,6 +2,7 @@
 id: LINT
 why: [SELF-HOSTED, FAST-LOOP]
 journey: lint
+milestone: M1
 owner: hien
 ---
 
@@ -60,6 +61,12 @@ The loop starts with seeing a problem. A missed problem gets built; a false one 
 - **LINT-15** examples/shopfront gives exactly its nine expected issues.
   - Done when: the acceptance test matches expected-issues.json by code, severity, file, line, column and IDs.
   - Needs: LINT-3, LINT-4, LINT-5, LINT-6, LINT-7, LINT-8, LINT-9, LINT-10, LINT-11
+
+- **LINT-16** A what that needs one from a later milestone is reported as `needs-later`.
+  - Done when: a what in M1 that needs a what in M3 is reported at its Needs line, and one that needs a what in the same or an earlier milestone is not.
+  - Follows: RULE-FIX-SUGGESTED
+  - Needs: FORMAT-1
+  - Milestone: M1.5
 
 ## Notes
 

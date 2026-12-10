@@ -2,6 +2,7 @@
 id: READ
 why: [FAST-LOOP]
 journey: read
+milestone: M3
 owner: hien
 ---
 
@@ -26,7 +27,7 @@ People read intent far more often than they write it. Reading should feel like a
   - Done when: hovering REFERRAL-2 shows its agreed pill, referral-credit.md:17 and the clash with CHECKOUT-5.
   - Needs: READ-1
 - **READ-4** The card offers Open, Show in tree, and Send to terminal; sending types the place and never presses Enter.
-  - Done when: each button does exactly what the scope doc says, checked by hand on examples/shopfront.
+  - Done when: on REFERRAL-2's card in examples/shopfront, Open shows referral-credit.md at line 17, Show in tree selects REFERRAL-2 in the Tree view, and Send to terminal types "intent/what/referral-credit.md:17" at the prompt with no Enter.
   - Follows: RULE-ONE-RESULT, RULE-REAL-SHELL
   - Needs: READ-3
 - **READ-5** Each what shows its status from the ledger, and hovering the status shows the evidence.

@@ -250,6 +250,15 @@ Status: **done** (2026-12-10). 102 tests; one update in a 500-file repo takes 5.
 11. Tests: the shopfront acceptance test (comparison rules in spec §11), the `graph --json` snapshot, the never-panic sweep, the budget test.
 12. Run `plumb lint .` on this repo and fix Plumb's own intent until it has no errors.
 
+### M1.5: Plumb over its own intent
+
+Status: **done** for the engine part (2026-12-10). The GPUI spike is in `spikes/`.
+
+1. Analyse Plumb's own graph for what lint can't see yet: unused rules, `Needs:` cycles, build order across milestones, vague `Done when`.
+2. Fix the docs where the analysis found problems (READ-4's check, GUIDE-7 and SELF-4's milestones).
+3. Write each format gap as a what in `intent/what/format.md`. Build the ones that are clear (FORMAT-1: milestones, `needs-later`, `plumb plan`), and leave the policy ones as ideas for the team (FORMAT-2: evidence without PRs, FORMAT-3: unfollowed rules).
+4. GPUI spike: pin the source and versions, and open a window with the theme colours (architecture O1).
+
 ### M2–M6 (outline; each gets a task list when it starts)
 
 | M | Key work | Main risk and how it is handled |

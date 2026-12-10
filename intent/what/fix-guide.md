@@ -2,6 +2,7 @@
 id: GUIDE
 why: [FAST-LOOP, SELF-HOSTED]
 journey: fix
+milestone: M1
 owner: hien
 ---
 
@@ -16,7 +17,7 @@ Finding a problem is half the loop. People new to the format don't know the safe
 ## What
 
 - **GUIDE-1** Every lint code has a written fix: what it means, the ways to fix it, the recommended one, what never to do, and a prompt.
-  - Done when: the fix guide has a section for each of the 13 codes, and a test fails if a code has none.
+  - Done when: the fix guide has a section for every lint code, and a test fails if a code has none.
   - Follows: RULE-FIX-SUGGESTED
   - Needs: LINT-15
 - **GUIDE-2** `plumb lint` shows a one-line fix under each issue.
@@ -42,6 +43,7 @@ Finding a problem is half the loop. People new to the format don't know the safe
   - Done when: the Fix tab's prompt for the clash is the same text `plumb fix` prints, before the person edits it.
   - Follows: RULE-ONE-ENGINE, RULE-FIX-SUGGESTED
   - Needs: GUIDE-3, FIX-2
+  - Milestone: M6
 
 ## Notes
 
