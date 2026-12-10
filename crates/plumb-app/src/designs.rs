@@ -7,10 +7,18 @@ use gpui_kit::*;
 use plumb_core::NodeKind;
 use plumb_ui::{Button, Pill, Segment, Segmented, caption, id_label, mono, theme};
 
+use std::collections::HashMap;
+use std::path::PathBuf;
+
+use gpui_kit::prelude::FluentBuilder as _;
+
 use crate::app::{DockTab, Goto, Plumb, View};
 use crate::present;
+use crate::thumbs;
 
 const CARD_W: f32 = 300.;
+/// The height of a card's picture; the picture is as wide as the card, so this is its top.
+const PICTURE_H: f32 = 150.;
 
 impl Plumb {
     /// DESIGNS-7: writes `<intent>/designs/<spec>.html`, a design that shows the spec, and
@@ -46,6 +54,57 @@ impl Plumb {
         cx.notify();
     }
 
+    /// DESIGNS-8: the picture of each design that has one, by design name. Pictures not made
+    /// yet are started on background threads, and the view redraws as each one lands.
+    fn design_pictures(&mut self, cx: &mut Context<Self>) -> HashMap<String, PathBuf> {
+        let mut ready = HashMap::new();
+        if !thumbs::SUPPORTED {
+            return ready;
+        }
+        let Some(p) = self.project(cx) else {
+            return ready;
+        };
+        let mut todo: Vec<(PathBuf, PathBuf)> = vec![];
+        for n in
+            p.ws.graph()
+                .nodes
+                .iter()
+                .filter(|n| n.kind == NodeKind::Design)
+        {
+            let Some(out) =
+                p.ws.text(&n.file)
+                    .and_then(|t| thumbs::path_for(&n.file, t))
+            else {
+                continue;
+            };
+            if out.exists() {
+                ready.insert(n.id.to_string(), out);
+            } else if !self.pictures_pending.contains(&out) && !self.pictures_failed.contains(&out)
+            {
+                todo.push((p.abs(&n.file), out));
+            }
+        }
+        for (abs, out) in todo {
+            self.pictures_pending.insert(out.clone());
+            let task = cx.background_executor().spawn({
+                let out = out.clone();
+                async move { thumbs::make(&abs, &out) }
+            });
+            cx.spawn(async move |this, cx| {
+                let made = task.await;
+                let _ = this.update(cx, |this, cx| {
+                    this.pictures_pending.remove(&out);
+                    if made.is_err() {
+                        this.pictures_failed.insert(out);
+                    }
+                    cx.notify();
+                });
+            })
+            .detach();
+        }
+        ready
+    }
+
     /// The filter box, made the first time the view is drawn.
     pub fn design_filter(
         &mut self,
@@ -68,6 +127,7 @@ impl Plumb {
     pub fn render_designs(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let t = theme(cx).clone();
         let filter = self.design_filter(window, cx);
+        let pictures = self.design_pictures(cx);
         let query = filter.read(cx).value().to_string();
         let Some(p) = self.project(cx) else {
             return div().into_any_element();
@@ -177,7 +237,7 @@ impl Plumb {
                     .filter_map(|&i| {
                         let c = cards.get(i)?;
                         let sel = self.selected_design.as_deref() == Some(c.name.as_str());
-                        Some(design_card(c, sel, g, &mut n, cx))
+                        Some(design_card(c, sel, pictures.get(&c.name), g, &mut n, cx))
                     })
                     .collect();
                 els.push(
@@ -489,6 +549,7 @@ impl Plumb {
 fn design_card(
     c: &present::DesignCard,
     selected: bool,
+    picture: Option<&PathBuf>,
     g: &plumb_core::Graph,
     n: &mut usize,
     cx: &Context<Plumb>,
@@ -568,6 +629,35 @@ fn design_card(
                 cx.notify();
             }
         }))
+        // DESIGNS-8: the top of the design as Quick Look draws it, or its state names until
+        // the picture is made (and always where there is no Quick Look).
+        .child(
+            div()
+                .h(px(PICTURE_H))
+                .overflow_hidden()
+                .rounded(px(3.))
+                .bg(gpui_kit::white())
+                .map(|d| match picture {
+                    Some(path) => d.child(img(path.clone()).w_full().h(px(CARD_W - 26.))),
+                    None => d
+                        .bg(t.bg_chrome)
+                        .p(px(10.))
+                        .flex()
+                        .flex_col()
+                        .gap(px(4.))
+                        .children(c.states.iter().map(|s| {
+                            div()
+                                .px(px(8.))
+                                .py(px(3.))
+                                .rounded(px(3.))
+                                .border_1()
+                                .border_color(t.border)
+                                .text_size(px(11.))
+                                .text_color(t.text_faint)
+                                .child(s.to_uppercase())
+                        })),
+                }),
+        )
         .child(
             div()
                 .flex()

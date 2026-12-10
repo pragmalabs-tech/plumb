@@ -16,6 +16,7 @@ mod shot;
 mod source;
 mod state;
 mod terminal;
+mod thumbs;
 mod tree;
 
 use std::path::PathBuf;

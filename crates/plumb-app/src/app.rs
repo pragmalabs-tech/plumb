@@ -140,6 +140,9 @@ pub struct Plumb {
     pub selected_design: Option<String>,
     /// The Designs view shows component pages instead of designs (DESIGNS-6).
     pub design_components: bool,
+    /// Design pictures being made, and ones Quick Look couldn't make (DESIGNS-8).
+    pub pictures_pending: std::collections::HashSet<PathBuf>,
+    pub pictures_failed: std::collections::HashSet<PathBuf>,
     pub design_filter: Option<(Entity<gpui_kit::component::input::InputState>, Subscription)>,
     pub selected_node: Option<Id>,
     /// Folded project-panel folders, by key under the intent folder (SHELL-9).
@@ -195,6 +198,8 @@ impl Plumb {
             design_filter: None,
             selected_design: None,
             design_components: false,
+            pictures_pending: Default::default(),
+            pictures_failed: Default::default(),
             selected_node: None,
             folded: Default::default(),
             panel_focus: cx.focus_handle(),
