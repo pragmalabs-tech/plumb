@@ -4,6 +4,10 @@ Every release of Plumb, newest first. Versions follow [semantic versioning](http
 
 ## Unreleased
 
+## [0.1.1] - 2026-12-10
+
+The first published release: it contains everything listed under 0.1.0 below, which was tagged but never published.
+
 ### Fixed
 
 - Releases build on GitHub's `macos-latest` runners; the `macos-14` image is retired, so v0.1.0's tag built no Mac assets and published no release.
