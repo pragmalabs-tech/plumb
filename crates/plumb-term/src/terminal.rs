@@ -17,6 +17,7 @@ use alacritty_terminal::term::test::TermSize;
 use alacritty_terminal::term::{Config, Term, TermMode};
 use alacritty_terminal::tty;
 use alacritty_terminal::vte::ansi::{Color as AnsiColor, NamedColor};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use crate::{InputFilter, LinkDetector};
@@ -90,6 +91,8 @@ pub struct Terminal {
     hover_link: Option<(usize, std::ops::Range<usize>)>,
     mouse: Point<Pixels>,
     scroll_rest: f32,
+    /// The history scrollbar is being dragged (TERM-9).
+    dragging_bar: bool,
     _events: Task<()>,
 }
 
@@ -182,6 +185,7 @@ impl Terminal {
             hover_link: None,
             mouse: Point::default(),
             scroll_rest: 0.,
+            dragging_bar: false,
             _events: events,
         }
     }
@@ -342,6 +346,17 @@ impl Terminal {
         }
     }
 
+    /// Scrolls so the scrollbar thumb's middle is at window position `y`.
+    fn drag_bar_to(&mut self, y: Pixels) {
+        let track = f32::from(self.cell.height) * self.size.1 as f32;
+        let mut term = self.term.lock();
+        let history = term.grid().history_size();
+        let want =
+            crate::scrollbar::offset_at(f32::from(y - self.origin.y), history, self.size.1, track);
+        let now = term.grid().display_offset();
+        term.scroll_display(Scroll::Delta(want as i32 - now as i32));
+    }
+
     fn cell_at(&self, pos: Point<Pixels>) -> (AlacPoint, Side) {
         let x = f32::from(pos.x - self.origin.x).max(0.);
         let y = f32::from(pos.y - self.origin.y).max(0.);
@@ -379,6 +394,11 @@ impl Terminal {
 
     fn mouse_move(&mut self, ev: &MouseMoveEvent, _: &mut Window, cx: &mut Context<Self>) {
         self.mouse = ev.position;
+        if self.dragging_bar && ev.pressed_button == Some(MouseButton::Left) {
+            self.drag_bar_to(ev.position.y);
+            cx.notify();
+            return;
+        }
         self.update_hover_link(ev.modifiers.platform, cx);
         if !self.selecting || ev.pressed_button != Some(MouseButton::Left) {
             return;
@@ -392,6 +412,7 @@ impl Terminal {
 
     fn mouse_up(&mut self, _: &MouseUpEvent, _: &mut Window, cx: &mut Context<Self>) {
         self.selecting = false;
+        self.dragging_bar = false;
         let mut term = self.term.lock();
         if term.selection.as_ref().is_some_and(|s| s.is_empty()) {
             term.selection = None;
@@ -409,20 +430,25 @@ impl Terminal {
         if whole == 0. {
             return;
         }
+        let w = f32::from(self.cell.width).max(1.);
+        let h = f32::from(self.cell.height).max(1.);
+        let col = (f32::from(ev.position.x - self.origin.x) / w).max(0.) as usize;
+        let row = (f32::from(ev.position.y - self.origin.y) / h).max(0.) as usize;
         let mut term = self.term.lock();
-        if term.mode().contains(TermMode::ALT_SCREEN) {
-            // Full-screen programs (less, vim) get arrows instead of scrollback.
-            let key = if whole > 0. { b"\x1b[A" } else { b"\x1b[B" };
-            let bytes: Vec<u8> = key
-                .iter()
-                .copied()
-                .cycle()
-                .take(3 * whole.abs() as usize)
-                .collect();
-            drop(term);
-            self.send(bytes);
-        } else {
-            term.scroll_display(Scroll::Delta(whole as i32));
+        let mode = *term.mode();
+        let modes = crate::keys::MouseModes {
+            report: mode.intersects(TermMode::MOUSE_MODE),
+            sgr: mode.contains(TermMode::SGR_MOUSE),
+            alt_screen: mode.contains(TermMode::ALT_SCREEN),
+            alternate_scroll: mode.contains(TermMode::ALTERNATE_SCROLL),
+            app_cursor: mode.contains(TermMode::APP_CURSOR),
+        };
+        match crate::keys::wheel(modes, whole as i32, col, row, ev.modifiers.shift) {
+            crate::keys::Wheel::Send(bytes) => {
+                drop(term);
+                self.send(bytes);
+            }
+            crate::keys::Wheel::History => term.scroll_display(Scroll::Delta(whole as i32)),
         }
         cx.notify();
     }
@@ -622,8 +648,23 @@ impl Render for Terminal {
         let hover_link = self.hover_link.clone();
         let focused = self.focus.is_focused(window);
         let exited = self.exited;
+        let track = f32::from(self.cell.height) * self.size.1 as f32;
+        let bar = {
+            let term = self.term.lock();
+            crate::scrollbar::thumb(
+                term.grid().history_size(),
+                self.size.1,
+                term.grid().display_offset(),
+                track,
+            )
+        };
+        let thumb_color =
+            self.style
+                .foreground
+                .opacity(if self.dragging_bar { 0.45 } else { 0.25 });
         div()
             .id("terminal")
+            .relative()
             .key_context("Terminal")
             .track_focus(&self.focus)
             .on_action(cx.listener(Self::copy))
@@ -642,6 +683,38 @@ impl Render for Terminal {
                 CursorStyle::PointingHand
             } else {
                 CursorStyle::IBeam
+            })
+            .when_some(bar, |d, (top, h)| {
+                // TERM-9: a thin thumb on the right edge; drag it to move through the history.
+                d.child(
+                    div()
+                        .id("terminal-scrollbar")
+                        .absolute()
+                        .top(px(4.))
+                        .right(px(1.))
+                        .w(px(8.))
+                        .h(px(track))
+                        .cursor(CursorStyle::Arrow)
+                        .on_mouse_down(
+                            MouseButton::Left,
+                            cx.listener(|this, ev: &MouseDownEvent, _, cx| {
+                                cx.stop_propagation();
+                                this.dragging_bar = true;
+                                this.drag_bar_to(ev.position.y);
+                                cx.notify();
+                            }),
+                        )
+                        .child(
+                            div()
+                                .absolute()
+                                .top(px(top))
+                                .right(px(1.))
+                                .w(px(5.))
+                                .h(px(h))
+                                .rounded(px(3.))
+                                .bg(thumb_color),
+                        ),
+                )
             })
             .child(
                 canvas(

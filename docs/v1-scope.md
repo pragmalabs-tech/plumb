@@ -121,6 +121,8 @@ The prompts come from `docs/fix-guide.md`, one section per issue code. The engin
 | `@ID` while typing | When `@` + a known ID is followed by space or Enter, the app replaces it with `@path:line` before forwarding the key. The app owns the keystrokes it sends to the PTY, so this works in any program, `claude` included |
 | IDs and `path:line` in output | Detected in the visible grid. ⌘-hover underlines them, ⌘-click opens them. Same behaviour as Zed's terminal links |
 | `+` | A new terminal tab. Fix with Claude also creates tabs |
+| Mouse wheel | Scrolls the history. In a program that asked for the mouse, the program gets the wheel instead; in a full-screen program that didn't (`less`), it gets ↑/↓. ⇧ + wheel always scrolls the history |
+| Scrollbar | A thin thumb on the right edge when there is history above. Dragging it scrolls through the history; typing returns to the prompt |
 
 ## Keyboard
 

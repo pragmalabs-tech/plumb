@@ -5,11 +5,12 @@
 //! generic and knows nothing about intent.
 
 mod keys;
+mod scrollbar;
 mod terminal;
 
 use std::ops::Range;
 
-pub use keys::to_bytes;
+pub use keys::{MouseModes, Wheel, to_bytes, wheel};
 pub use terminal::{Copy, Paste, Terminal, TerminalEvent, TerminalOptions, TerminalStyle, keymap};
 
 /// Sees each word as it is finished, before the keys reach the PTY.

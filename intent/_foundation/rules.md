@@ -15,10 +15,10 @@ What every Plumb spec must respect. Each rule comes from a section of the docs, 
   - Source hash: d779226
 - **RULE-ONE-RESULT** Every control has exactly one result, written in the scope doc before it is built.
   - Source: docs/v1-scope.md#every-control-and-what-it-does
-  - Source hash: 8c06a88
+  - Source hash: 0cdb3ec
 - **RULE-REAL-SHELL** The terminal is the person's own shell; the only thing Plumb rewrites is `@ID`.
   - Source: docs/v1-scope.md#terminal-right-dock
-  - Source hash: 4979d08
+  - Source hash: 3bf636b
 - **RULE-QUIET-LOOK** Every screen is native, quiet and dark, with the colours and sizes from the design reference.
   - Source: design/README.md#look
   - Source hash: 726a98d
