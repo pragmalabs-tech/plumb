@@ -7,7 +7,7 @@ use gpui_kit::*;
 use plumb_core::NodeKind;
 use plumb_ui::{Pill, caption, id_label, mono, theme};
 
-use crate::app::{Plumb, View};
+use crate::app::{DockTab, Goto, Plumb, View};
 use crate::present;
 
 const CARD_W: f32 = 300.;
@@ -124,7 +124,11 @@ impl Plumb {
                 // A design in two groups is drawn in each.
                 let row: Vec<AnyElement> = ix
                     .iter()
-                    .filter_map(|&i| Some(design_card(cards.get(i)?, g, &mut n, cx)))
+                    .filter_map(|&i| {
+                        let c = cards.get(i)?;
+                        let sel = self.selected_design.as_deref() == Some(c.name.as_str());
+                        Some(design_card(c, sel, g, &mut n, cx))
+                    })
                     .collect();
                 els.push(
                     div()
@@ -161,12 +165,143 @@ impl Plumb {
             .into_any_element()
     }
 
+    /// The dock's Design tab (DESIGNS-5): the selected design's states with their specs and
+    /// rules, its components and its issues. Every ID and file in it opens.
     pub fn render_design_panel(&mut self, _: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        div()
+        let t = theme(cx).clone();
+        let Some(p) = self.project(cx) else {
+            return div().into_any_element();
+        };
+        let g = p.ws.graph();
+        let Some(d) = self
+            .selected_design
+            .as_deref()
+            .and_then(|id| present::design_detail(g, id))
+        else {
+            return div()
+                .p(px(12.))
+                .text_color(t.text_muted)
+                .child("Click a design to see it here. Double-click opens it in the browser.")
+                .into_any_element();
+        };
+        let mut n = 0usize;
+        let mut id_link = |id: &String, cx: &Context<Self>| {
+            n += 1;
+            let to = g.node(id).map(present::link_to);
+            div()
+                .id(("dpanel-link", n))
+                .px(px(5.))
+                .rounded(px(3.))
+                .bg(t.bg_chrome)
+                .hover(|s| s.bg(t.bg_hover_row))
+                .child(id_label(id.clone(), cx))
+                .on_click(cx.listener(move |this, _, w, cx| {
+                    if let Some(to) = &to {
+                        this.go_to(to, w, cx);
+                    }
+                }))
+        };
+        let section = |title: &str, cx: &Context<Self>| {
+            div()
+                .pt(px(14.))
+                .pb(px(4.))
+                .child(caption(title.to_owned(), cx))
+        };
+        let mut body = div()
+            .id("design-panel")
+            .flex_1()
+            .overflow_y_scroll()
             .p(px(12.))
-            .text_color(theme(cx).text_muted)
-            .child("Each card shows a design's states and the specs and rules it links to. Click an ID to open it.")
-            .into_any_element()
+            .flex()
+            .flex_col()
+            .child(
+                div()
+                    .text_size(px(15.))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(d.title.clone()),
+            )
+            .child(
+                mono(
+                    match &d.short_id {
+                        Some(s) => format!("{s} · {}", d.file),
+                        None => d.file.clone(),
+                    },
+                    cx,
+                )
+                .text_color(t.text_faint),
+            )
+            .child(section("STATES · from data-state", cx));
+        for (name, specs, rules) in &d.states {
+            let mut row = div()
+                .flex()
+                .flex_wrap()
+                .items_center()
+                .gap(px(6.))
+                .py(px(3.))
+                .child(div().w(px(80.)).text_color(t.text).child(name.clone()));
+            for id in specs.iter().chain(rules) {
+                row = row.child(id_link(id, cx));
+            }
+            if specs.is_empty() && rules.is_empty() {
+                row = row.child(div().text_color(t.text_faint).child("no links"));
+            }
+            body = body.child(row);
+        }
+        if !d.components.is_empty() {
+            body = body.child(section("COMPONENTS · from <sf-*>", cx));
+            for (tag, file) in &d.components {
+                n += 1;
+                let f = file.clone();
+                body = body.child(
+                    plumb_ui::Row::new(("dpanel-comp", n))
+                        .child(mono(tag.clone(), cx).text_color(t.link))
+                        .child(div().flex_1())
+                        .child(
+                            // `system/input.html`: the folder and name are enough here.
+                            mono(
+                                file.as_deref().map_or("no page".into(), |f| {
+                                    f.rsplit('/')
+                                        .take(2)
+                                        .collect::<Vec<_>>()
+                                        .into_iter()
+                                        .rev()
+                                        .collect::<Vec<_>>()
+                                        .join("/")
+                                }),
+                                cx,
+                            )
+                            .text_color(t.text_faint),
+                        )
+                        .on_click(cx.listener(move |this, _, w, cx| {
+                            if let Some(f) = &f {
+                                this.open(f, Goto::Top, w, cx);
+                            }
+                        })),
+                );
+            }
+        }
+        if !d.issues.is_empty() {
+            body = body.child(section("ISSUES", cx));
+            for (ix, message) in &d.issues {
+                n += 1;
+                let ix = *ix;
+                body = body.child(
+                    div()
+                        .id(("dpanel-issue", n))
+                        .py(px(3.))
+                        .rounded(px(3.))
+                        .text_color(t.warn)
+                        .hover(|s| s.bg(t.bg_hover_row))
+                        .child(format!("⚠ {message}"))
+                        .on_click(cx.listener(move |this, _, w, cx| {
+                            this.issue_filter = None;
+                            this.set_view(View::Issues, cx);
+                            this.select_issue(ix, w, cx);
+                        })),
+                );
+            }
+        }
+        body.into_any_element()
     }
 }
 
@@ -174,6 +309,7 @@ impl Plumb {
 /// (DESIGNS-1, DESIGNS-2). `n` numbers the clickable parts so their ids stay unique.
 fn design_card(
     c: &present::DesignCard,
+    selected: bool,
     g: &plumb_core::Graph,
     n: &mut usize,
     cx: &Context<Plumb>,
@@ -226,7 +362,11 @@ fn design_card(
                 })),
         );
     }
+    *n += 1;
+    let name = c.name.clone();
+    let file = g.node(&c.name).map(|n| n.file.to_string());
     div()
+        .id(("design-card", *n))
         .w(px(CARD_W))
         .flex()
         .flex_col()
@@ -234,8 +374,21 @@ fn design_card(
         .p(px(12.))
         .rounded(px(4.))
         .border_1()
-        .border_color(t.border)
+        .border_color(if selected { t.accent } else { t.border })
         .bg(t.bg_panel)
+        // DESIGNS-5: click shows it in the Design tab; double-click opens it in the browser.
+        .on_click(cx.listener(move |this, ev: &ClickEvent, w, cx| {
+            if ev.click_count() >= 2 {
+                if let Some(f) = &file {
+                    this.open(f, Goto::Top, w, cx);
+                }
+            } else {
+                this.selected_design = Some(name.clone());
+                this.dock_open = true;
+                this.dock_tab = DockTab::Panel;
+                cx.notify();
+            }
+        }))
         .child(
             div()
                 .flex()

@@ -123,6 +123,11 @@ pub fn run(view: Entity<Plumb>, window: &mut Window, cx: &mut App) {
                         ),
                         "source" => this.toggle_source(window, cx),
                         "save" => this.save(window, cx),
+                        // `dselect NAME`: click a design's card (DESIGNS-5).
+                        "dselect" => {
+                            this.selected_design = Some(arg.clone());
+                            cx.notify();
+                        }
                         // `dfilter TEXT`: type into the Designs filter (DESIGNS-4).
                         "dfilter" => {
                             let f = this.design_filter(window, cx);

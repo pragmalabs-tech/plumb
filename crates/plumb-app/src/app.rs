@@ -136,6 +136,8 @@ pub struct Plumb {
     /// Folded groups in the Designs view, by feature ID ("" is Not linked).
     pub folded_design_groups: std::collections::BTreeSet<String>,
     /// The Designs view's filter box (DESIGNS-4), made on first use.
+    /// The design selected in the Designs view, shown in the dock's Design tab (DESIGNS-5).
+    pub selected_design: Option<String>,
     pub design_filter: Option<(Entity<gpui_kit::component::input::InputState>, Subscription)>,
     pub selected_node: Option<Id>,
     /// Folded project-panel folders, by key under the intent folder (SHELL-9).
@@ -189,6 +191,7 @@ impl Plumb {
             folded_codes: vec![],
             folded_design_groups: Default::default(),
             design_filter: None,
+            selected_design: None,
             selected_node: None,
             folded: Default::default(),
             panel_focus: cx.focus_handle(),

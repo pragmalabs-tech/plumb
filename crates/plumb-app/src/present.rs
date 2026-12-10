@@ -233,6 +233,54 @@ pub fn design_cards(g: &Graph, statuses: &[String]) -> Vec<DesignCard> {
         .collect()
 }
 
+/// What the dock's Design tab shows for one design (DESIGNS-5).
+pub struct DesignDetail {
+    pub title: String,
+    pub short_id: Option<String>,
+    pub file: String,
+    /// Each state with the specs and rules it links to, in document order.
+    pub states: Vec<(String, Vec<String>, Vec<String>)>,
+    /// Each component it uses: tag and the file of its page, if there is one.
+    pub components: Vec<(String, Option<String>)>,
+    /// Its file's issues that aren't ignored: index into `Graph::issues`, and the message.
+    pub issues: Vec<(usize, String)>,
+}
+
+pub fn design_detail(g: &Graph, id: &str) -> Option<DesignDetail> {
+    let n = g.node(id).filter(|n| n.kind == NodeKind::Design)?;
+    let NodeData::Design(d) = &n.data else {
+        return None;
+    };
+    Some(DesignDetail {
+        title: n.title.clone().unwrap_or_else(|| n.id.to_string()),
+        short_id: d.short_id.clone(),
+        file: n.file.to_string(),
+        states: d
+            .states
+            .iter()
+            .map(|s| {
+                (
+                    s.name.clone(),
+                    s.specs.iter().map(|x| x.to_string()).collect(),
+                    s.rules.iter().map(|x| x.to_string()).collect(),
+                )
+            })
+            .collect(),
+        components: d
+            .components
+            .iter()
+            .map(|c| (c.to_string(), g.node(c).map(|n| n.file.to_string())))
+            .collect(),
+        issues: g
+            .issues
+            .iter()
+            .enumerate()
+            .filter(|(_, i)| !i.ignored && *i.file == *n.file)
+            .map(|(ix, i)| (ix, i.message.clone()))
+            .collect(),
+    })
+}
+
 /// The Designs view's groups (DESIGNS-2): `(key, title, card indexes)`, one per feature
 /// that has designs, in graph order, then "Not linked" for designs that show no spec. A
 /// design that shows specs of two features is in both.
@@ -380,6 +428,25 @@ mod tests {
         assert_eq!(names("CHECKOUT-6"), ["coupon-field"]);
         assert_eq!(names("rule-a11y"), ["coupon-field", "signup-google"]);
         assert_eq!(names("  ").len(), 4);
+        // DESIGNS-5.
+        let d = design_detail(ws.graph(), "coupon-field").expect("detail");
+        let states: Vec<&str> = d.states.iter().map(|s| s.0.as_str()).collect();
+        assert_eq!(states, ["empty", "valid", "invalid"]);
+        assert_eq!(d.states[1].1, ["CHECKOUT-5"]);
+        let comps: Vec<(&str, Option<&str>)> = d
+            .components
+            .iter()
+            .map(|(c, f)| (c.as_str(), f.as_deref()))
+            .collect();
+        assert_eq!(
+            comps,
+            [
+                ("sf-input", Some("intent/designs/system/input.html")),
+                ("sf-button", Some("intent/designs/system/button.html")),
+                ("sf-message", Some("intent/designs/system/message.html")),
+            ]
+        );
+        assert!(design_detail(ws.graph(), "CHECKOUT-5").is_none());
     }
 
     #[test]
