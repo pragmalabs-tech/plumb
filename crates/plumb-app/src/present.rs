@@ -262,6 +262,19 @@ pub fn design_groups(g: &Graph, cards: &[DesignCard]) -> Vec<(String, String, Ve
     out
 }
 
+/// Whether a card matches the Designs filter (DESIGNS-4): the text, ignoring case, is in
+/// its name, short ID, a feature, a spec or a rule. An empty filter matches every card.
+pub fn design_matches(c: &DesignCard, filter: &str) -> bool {
+    let q = filter.trim().to_lowercase();
+    q.is_empty()
+        || std::iter::once(&c.name)
+            .chain(c.short_id.iter())
+            .chain(&c.features)
+            .chain(&c.specs)
+            .chain(&c.rules)
+            .any(|s| s.to_lowercase().contains(&q))
+}
+
 /// `D-COUPON · 3 states: empty, valid, invalid`.
 pub fn design_summary(c: &DesignCard) -> String {
     let states = match c.states.len() {
@@ -356,6 +369,17 @@ mod tests {
         // DESIGNS-3: CHECKOUT-5 is built but CHECKOUT-6 an idea, so coupon-field is an idea.
         let status: Vec<Option<&str>> = cards.iter().map(|c| c.status.as_deref()).collect();
         assert_eq!(status, [Some("live"), Some("idea"), None, Some("agreed")]);
+        // DESIGNS-4.
+        let names = |q: &str| -> Vec<&str> {
+            cards
+                .iter()
+                .filter(|c| design_matches(c, q))
+                .map(|c| c.name.as_str())
+                .collect()
+        };
+        assert_eq!(names("CHECKOUT-6"), ["coupon-field"]);
+        assert_eq!(names("rule-a11y"), ["coupon-field", "signup-google"]);
+        assert_eq!(names("  ").len(), 4);
     }
 
     #[test]

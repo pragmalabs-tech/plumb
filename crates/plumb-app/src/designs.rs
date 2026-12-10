@@ -1,6 +1,8 @@
 //! The Designs view (M13): every design in the repo as a card, with its states and the
 //! specs and rules it links to (DESIGNS-1).
 
+use gpui_kit::component::Sizable as _;
+use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::*;
 use plumb_core::NodeKind;
 use plumb_ui::{Pill, caption, id_label, mono, theme};
@@ -11,13 +13,44 @@ use crate::present;
 const CARD_W: f32 = 300.;
 
 impl Plumb {
-    pub fn render_designs(&mut self, _: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+    /// The filter box, made the first time the view is drawn.
+    pub fn design_filter(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Entity<InputState> {
+        if let Some((f, _)) = &self.design_filter {
+            return f.clone();
+        }
+        let f = cx.new(|cx| InputState::new(window, cx).placeholder("Filter: name, spec, rule…"));
+        let sub = cx.subscribe(&f, |_, _, ev: &InputEvent, cx| {
+            if matches!(ev, InputEvent::Change) {
+                cx.notify();
+            }
+        });
+        self.design_filter = Some((f.clone(), sub));
+        f
+    }
+
+    pub fn render_designs(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let t = theme(cx).clone();
+        let filter = self.design_filter(window, cx);
+        let query = filter.read(cx).value().to_string();
         let Some(p) = self.project(cx) else {
             return div().into_any_element();
         };
         let g = p.ws.graph();
-        let cards = present::design_cards(g, &p.ws.status_order());
+        let all = present::design_cards(g, &p.ws.status_order());
+        let total = all.len();
+        let cards: Vec<_> = all
+            .into_iter()
+            .filter(|c| present::design_matches(c, &query))
+            .collect();
+        let count = if cards.len() == total {
+            format!("{total} designs")
+        } else {
+            format!("{} of {total} designs", cards.len())
+        };
         let components = g
             .nodes
             .iter()
@@ -34,10 +67,26 @@ impl Plumb {
             .child(caption("DESIGNS", cx))
             .child(div().flex_1())
             .child(
+                // DESIGNS-4: Esc clears the filter.
+                div()
+                    .w(px(220.))
+                    .mr(px(12.))
+                    .capture_key_down({
+                        let f = filter.clone();
+                        move |e: &KeyDownEvent, w, cx| {
+                            if e.keystroke.key == "escape" {
+                                f.update(cx, |f, cx| f.set_value("", w, cx));
+                                cx.stop_propagation();
+                            }
+                        }
+                    })
+                    .child(Input::new(&filter).small()),
+            )
+            .child(
                 div()
                     .text_size(px(12.))
                     .text_color(t.text_muted)
-                    .child(format!("{} designs · {components} components", cards.len())),
+                    .child(format!("{count} · {components} components")),
             );
 
         let mut n = 0usize;

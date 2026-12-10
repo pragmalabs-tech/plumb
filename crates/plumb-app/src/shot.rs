@@ -123,6 +123,11 @@ pub fn run(view: Entity<Plumb>, window: &mut Window, cx: &mut App) {
                         ),
                         "source" => this.toggle_source(window, cx),
                         "save" => this.save(window, cx),
+                        // `dfilter TEXT`: type into the Designs filter (DESIGNS-4).
+                        "dfilter" => {
+                            let f = this.design_filter(window, cx);
+                            f.update(cx, |f, cx| f.set_value(arg.clone(), window, cx));
+                        }
                         // `copy N`: click Copy on block N of the open tab (READ-9).
                         "copy" => {
                             let tab = this.tabs.get(this.active).map(|t| t.path.clone());
