@@ -23,7 +23,7 @@ If the format can't describe Plumb, it can't describe anyone's product. Using it
   - Done when: editing the budgets section of the architecture doc reports source-changed on RULE-BUDGETS.
   - Needs: LINT-10
 - **SELF-3** Every merged change says which whats it makes true, and the ledger shows them as built with evidence.
-  - Done when: each M1 what has a ledger row with PR evidence, and its commits carry a matching What trailer.
+  - Done when: each built M1 what has a ledger row with PR or commit evidence, and that PR or commit carries a matching What trailer.
   - Needs: SELF-1
 - **SELF-4** Opening this repo in Plumb shows its own plan as a tree, in build order.
   - Done when: the Tree view of this repo shows the three whys and every feature, with needs lines between whats.
