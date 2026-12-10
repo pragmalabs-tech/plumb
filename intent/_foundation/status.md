@@ -108,3 +108,10 @@ Plumb's own ledger. Until the GitHub Action exists, whoever lands the work adds 
 | MENU-3 | built | 2026-12-10 | commit 56be4a3 |
 | MENU-4 | built | 2026-12-10 | commit 56be4a3 |
 | SHELL-11 | built | 2026-12-10 | commit 7e8ce01 |
+| DOCS-1 | built | 2026-12-10 | commit c764398 |
+| DOCS-2 | built | 2026-12-10 | commit c764398 |
+| DOCS-3 | built | 2026-12-10 | commit 3906a48 |
+| DOCS-4 | built | 2026-12-10 | commit e249bd0 |
+| DECIDE-1 | built | 2026-12-10 | commit 3dc797a |
+| DECIDE-2 | built | 2026-12-10 | commit 3dc797a |
+| DECIDE-3 | built | 2026-12-10 | commit 3dc797a |
