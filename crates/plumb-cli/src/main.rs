@@ -42,6 +42,7 @@ enum Cmd {
 fn main() -> ExitCode {
     match parse_args().and_then(run) {
         Ok(code) => code,
+        Err(msg) if msg.is_empty() => ExitCode::SUCCESS,
         Err(msg) => {
             eprintln!("plumb: {msg}");
             ExitCode::from(2)
@@ -132,7 +133,13 @@ fn exit_for(graph: &Graph) -> ExitCode {
 
 fn run(cmd: Cmd) -> Result<ExitCode, String> {
     let mut out = std::io::stdout().lock();
-    let w = |r: std::io::Result<()>| r.map_err(|e| e.to_string());
+    // A closed pipe (`plumb plan | head`) ends quietly: the reader has what it wanted.
+    let w = |r: std::io::Result<()>| {
+        r.map_err(|e| match e.kind() {
+            std::io::ErrorKind::BrokenPipe => String::new(),
+            _ => e.to_string(),
+        })
+    };
     match cmd {
         Cmd::Help => {
             w(writeln!(out, "{USAGE}"))?;
