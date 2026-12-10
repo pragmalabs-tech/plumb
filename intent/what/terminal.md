@@ -40,3 +40,13 @@ Fixes happen in Claude Code, and Claude Code runs in a terminal. Keeping it besi
 - **TERM-7** The + button opens another terminal tab.
   - Done when: two tabs run separate shells, and closing one leaves the other running.
   - Needs: TERM-1
+- **TERM-8** Scrolling in a program that handles the mouse itself, such as `claude`, scrolls that program, and scrolling in the shell scrolls the history.
+  - Done when: in a `claude` session longer than the screen, the wheel scrolls back to the first message; in zsh after `seq 1 5000`, the wheel scrolls back to 1.
+  - Milestone: M10
+  - Follows: RULE-REAL-SHELL
+  - Needs: TERM-1
+- **TERM-9** A scrollbar shows where the view is in the history and can be dragged.
+  - Done when: after `seq 1 5000` a thumb appears at the bottom, dragging it to the top shows line 1, and typing returns to the prompt.
+  - Milestone: M10
+  - Follows: RULE-QUIET-LOOK
+  - Needs: TERM-1

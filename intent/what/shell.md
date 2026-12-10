@@ -45,3 +45,20 @@ First impressions decide whether Plumb stays open. The window has to be fast, ca
   - Done when: the gallery shows every shared control, and the shell screens use only those controls.
   - Follows: RULE-SAME-LOOK, RULE-QUIET-LOOK, RULE-UI-APART
   - Needs: SHELL-1
+- **SHELL-9** Folders in the project panel fold and unfold on click, and the folder of the file being opened unfolds itself.
+  - Done when: clicking `what/` hides its files and shows ▸, clicking it again shows them with ▾, and opening a file in a folded folder from ⌘P unfolds that folder.
+  - Milestone: M10
+  - Needs: SHELL-1
+- **SHELL-10** The dock can be dragged from 300 px wide up to half the window.
+  - Done when: on a 1440 px wide window the dock drags to 720 px and no wider, and to 300 px and no narrower.
+  - Milestone: M10
+  - Needs: SHELL-1
+- **SHELL-11** Plumb reopens a repo the way it was left: open tabs, dock width and folded folders.
+  - Done when: after quitting with three tabs open, the dock at 600 px and `_foundation/` folded, reopening the repo shows the same.
+  - Milestone: M10
+  - Follows: RULE-LOCAL-WRITES
+  - Needs: SHELL-9, SHELL-10
+- **SHELL-12** The project panel works from the keyboard.
+  - Done when: with the panel focused, ↑ and ↓ move the selection, → and ← unfold and fold a folder, and Enter opens the file.
+  - Milestone: M10
+  - Needs: SHELL-9

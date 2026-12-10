@@ -28,3 +28,8 @@ Files show one feature at a time. Deciding what to fix first needs the whole pic
 - **TREE-4** Lines between nodes always match the files.
   - Done when: removing a why from a feature's frontmatter and saving removes that line from the tree.
   - Needs: TREE-1, SOURCE-4
+- **TREE-5** Every node shows its title and line in full or ending in "…", never cut off at the top or bottom; the full text is in the Selected tab.
+  - Done when: in Plumb's own tree, FAST-LOOP, FEELS-NATIVE and SELF-HOSTED show their whole title and target line with nothing cut vertically, and a feature title too long for its box ends in "…".
+  - Milestone: M10
+  - Follows: RULE-QUIET-LOOK
+  - Needs: TREE-1
