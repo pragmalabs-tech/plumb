@@ -97,3 +97,14 @@ Plumb's own ledger. Until the GitHub Action exists, whoever lands the work adds 
 | NAMING-4 | built | 2026-12-10 | commit a16d54c |
 | NAMING-5 | built | 2026-12-10 | commit a16d54c |
 | NAMING-6 | built | 2026-12-10 | commit a16d54c |
+| TREE-5 | built | 2026-12-10 | commit 8ef3052 |
+| TREE-6 | built | 2026-12-10 | commit 8ef3052 |
+| SHELL-9 | built | 2026-12-10 | commit 5f1aca6 |
+| SHELL-12 | built | 2026-12-10 | commit 5f1aca6 |
+| SHELL-10 | built | 2026-12-10 | commit 693a8bb |
+| TERM-9 | built | 2026-12-10 | commit 11cb9ca |
+| MENU-1 | built | 2026-12-10 | commit 56be4a3 |
+| MENU-2 | built | 2026-12-10 | commit 56be4a3 |
+| MENU-3 | built | 2026-12-10 | commit 56be4a3 |
+| MENU-4 | built | 2026-12-10 | commit 56be4a3 |
+| SHELL-11 | built | 2026-12-10 | commit 7e8ce01 |
