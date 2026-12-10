@@ -289,7 +289,55 @@ impl Plumb {
                 )))
                 .children(pill)
                 .into_any_element(),
-            BlockKind::Code { lang } => {
+            BlockKind::Code {
+                mermaid: Some(Ok(chart)),
+                ..
+            } => {
+                // READ-10: a flowchart drawn as boxes and arrows; wide ones scroll sideways.
+                let copied = self.copied.as_ref() == Some(&(path.to_owned(), bi));
+                let text = b.text.clone();
+                let key = (path.to_owned(), bi);
+                div()
+                    .mb(px(10.))
+                    .rounded(px(4.))
+                    .border_1()
+                    .border_color(t.border)
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .h(px(26.))
+                            .pl(px(10.))
+                            .pr(px(4.))
+                            .border_b_1()
+                            .border_color(t.border)
+                            .child(mono("mermaid", cx).text_color(t.text_faint))
+                            .child(div().flex_1())
+                            .child(
+                                Button::new(("copy", bi), if copied { "Copied" } else { "Copy" })
+                                    .kind(plumb_ui::ButtonKind::Ghost)
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        this.copy_code(text.clone(), key.clone(), cx)
+                                    })),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .id(("diagram", bi))
+                            .overflow_x_scroll()
+                            .flex()
+                            .justify_center()
+                            .p(px(8.))
+                            .child(present::diagram(chart)),
+                    )
+                    .into_any_element()
+            }
+            BlockKind::Code { lang, mermaid } => {
+                // READ-11: Mermaid that can't be drawn shows as code, under one line saying why.
+                let why = match mermaid {
+                    Some(Err(p)) => Some(present::mermaid_problem(p, b.line)),
+                    _ => None,
+                };
                 // READ-8: the language at the top right and the code coloured by it; no
                 // label and plain text when Plumb doesn't know the language.
                 let known = lang
@@ -318,6 +366,13 @@ impl Plumb {
                             .children(
                                 known.map(|l| mono(l.to_owned(), cx).text_color(t.text_faint)),
                             )
+                            .children(why.map(|w| {
+                                div()
+                                    .pl(px(10.))
+                                    .text_size(px(12.))
+                                    .text_color(t.warn)
+                                    .child(w)
+                            }))
                             .child(div().flex_1())
                             .child(
                                 Button::new(("copy", bi), if copied { "Copied" } else { "Copy" })

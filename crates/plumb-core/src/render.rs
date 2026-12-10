@@ -27,6 +27,8 @@ pub enum BlockKind {
     /// string, lowercased (`rust` for ```` ```Rust ignore ````), or `None`.
     Code {
         lang: Option<String>,
+        /// For a `mermaid` block: the flowchart, or why it can't be drawn (READ-10, READ-11).
+        mermaid: Option<Result<crate::mermaid::Flowchart, crate::mermaid::Problem>>,
     },
     Rule,
     /// A table row. `cells` are ranges in the block's text.
@@ -185,6 +187,11 @@ impl Builder<'_> {
         if let Some(mut b) = self.cur.take() {
             while b.text.ends_with('\n') {
                 b.text.pop();
+            }
+            if let BlockKind::Code { lang, mermaid } = &mut b.kind
+                && lang.as_deref() == Some("mermaid")
+            {
+                *mermaid = Some(crate::mermaid::parse(&b.text));
             }
             if !b.text.trim().is_empty() || b.kind == BlockKind::Rule {
                 self.blocks.push(b);
@@ -374,7 +381,13 @@ pub fn render(
                         .map(str::to_lowercase),
                     CodeBlockKind::Indented => None,
                 };
-                b.start(BlockKind::Code { lang }, r.start)
+                b.start(
+                    BlockKind::Code {
+                        lang,
+                        mermaid: None,
+                    },
+                    r.start,
+                )
             }
             Event::Start(Tag::BlockQuote(_)) => b.quote += 1,
             Event::End(TagEnd::BlockQuote(_)) => {
@@ -649,7 +662,7 @@ mod tests {
             .blocks
             .iter()
             .filter_map(|b| match &b.kind {
-                BlockKind::Code { lang } => Some(lang.as_deref()),
+                BlockKind::Code { lang, .. } => Some(lang.as_deref()),
                 _ => None,
             })
             .collect();

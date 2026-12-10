@@ -6,9 +6,9 @@ use std::ops::Range;
 use std::rc::Rc;
 
 use gpui_kit::{
-    App, ElementId, Font, FontStyle, FontWeight, Hsla, InteractiveText, IntoElement, ParentElement,
-    Pixels, Point, RenderOnce, SharedString, Styled, StyledText, TextRun, UnderlineStyle, Window,
-    div, font, px, relative,
+    App, ElementId, Font, FontFeatures, FontStyle, FontWeight, Hsla, InteractiveText, IntoElement,
+    ParentElement, Pixels, Point, RenderOnce, SharedString, Styled, StyledText, TextRun,
+    UnderlineStyle, Window, div, font, px, relative,
 };
 
 use crate::theme::{Theme, theme};
@@ -215,6 +215,10 @@ fn run_for(
         if s.highlight {
             background_color = Some(t.bg_selected);
         }
+    }
+    // Code shows what is written: no ligatures turning `-->` into an arrow.
+    if f.family == t.mono_font {
+        f.features = FontFeatures::disable_ligatures();
     }
     TextRun {
         len,

@@ -307,6 +307,37 @@ impl Render for Gallery {
                             ),
                         ),
                     )
+                    .child(section("Diagram", cx).child({
+                        use plumb_ui::{Diagram, DiagramEdge, DiagramNode, Flow, Line, NodeShape};
+                        let node = |label: &str, shape| DiagramNode {
+                            label: label.to_owned().into(),
+                            shape,
+                        };
+                        let edge = |from, to, label: Option<&str>, line| DiagramEdge {
+                            from,
+                            to,
+                            label: label.map(|l| l.to_owned().into()),
+                            line,
+                            arrow: true,
+                        };
+                        Diagram::new(
+                            vec![
+                                node("Start", NodeShape::Circle),
+                                node("Read intent", NodeShape::Box),
+                                node("Issues?", NodeShape::Diamond),
+                                node("Fix with Claude", NodeShape::Box),
+                                node("Ship", NodeShape::Round),
+                            ],
+                            vec![
+                                edge(0, 1, Some("open repo"), Line::Solid),
+                                edge(1, 2, None, Line::Solid),
+                                edge(2, 3, Some("yes"), Line::Solid),
+                                edge(2, 4, Some("no"), Line::Dotted),
+                                edge(3, 1, None, Line::Thick),
+                            ],
+                            Flow::Down,
+                        )
+                    }))
                     .child(
                         section("Status bar", cx).child(
                             status_bar(cx)

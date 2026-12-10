@@ -175,7 +175,9 @@ A small design system. It takes plain data and callbacks, so any GPUI app could 
 | `segmented` | `Rendered | Source`, the view switcher (with disabled "later" items) | title bar, breadcrumb |
 | `tab_strip` | 32 px tabs with close and an active underline | main tabs, dock tabs, terminal tabs |
 | `row` | list and tree rows: selected, hover, 2 px accent bar, trailing badge | project panel, issues, links tab |
-| `rich_text` | runs of text with style and an optional link payload; dotted and wavy underlines; hover and click per run | Read view, hover card, Links tab |
+| `rich_text` | runs of text with style and an optional link payload; dotted and wavy underlines; hover and click per run; syntax colours under the runs | Read view, hover card, Links tab |
+| `code` | syntax colours for a piece of code, from the tree-sitter highlighter and theme Source uses, cached per text | code blocks in Read |
+| `diagram` | a flowchart from plain nodes and edges: layers by longest path, ordered to cross less, loops routed outside | Mermaid in Read |
 | `hover_card` | 300 ms delayed card, the only shadow in the app | Read, Source, Tree |
 | `chip` | removable chip | Fix tab context, terminal context chip |
 | `split` | resizable panels with min/max (dock 300 px to half the window) | shell |

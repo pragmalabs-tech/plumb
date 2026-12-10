@@ -10,6 +10,8 @@ Every release of Plumb, newest first. Versions follow [semantic versioning](http
 - The Designs view (⌘4): every design in the repo as a card with its states and the specs and rules it links to. Click an ID to open it (DESIGNS-1).
 - Code blocks in Read show their language in a bar above the code and colour the code the way Source does, for Rust, Bash, JSON, TOML, YAML, HTML, CSS, JavaScript, TypeScript, Python, Go and Markdown (READ-8).
 - Code blocks have a Copy button, and long lines scroll sideways instead of wrapping (READ-9).
+- Mermaid flowcharts in Markdown are drawn as diagrams: boxes, diamonds and circles, labelled and dotted or thick edges, in any direction, with loops routed around the side. Other Mermaid diagrams, and flowcharts with a mistake, show as code under one line saying why, with the line and column of the mistake (READ-10, READ-11).
+- Monospace text shows exactly what is written: no ligatures turning `-->` into an arrow.
 
 ## [0.2.0] - 2026-12-10
 

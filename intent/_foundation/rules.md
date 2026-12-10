@@ -30,7 +30,7 @@ What every Plumb spec must respect. Each rule comes from a section of the docs, 
   - Source hash: ebfe381
 - **RULE-SAME-LOOK** A control that appears in two places looks and behaves the same in both.
   - Source: docs/architecture.md#7-plumb-ui-the-reusable-layer
-  - Source hash: eb97395
+  - Source hash: 96d01a0
 - **RULE-ONE-ENGINE** The command line, CI and the app read intent with one engine and give the same answers; the app never reads intent text on its own.
   - Source: docs/architecture.md#1-goals-that-shape-every-choice
   - Source hash: 598637e

@@ -211,6 +211,56 @@ pub fn design_summary(c: &DesignCard) -> String {
     }
 }
 
+/// A parsed Mermaid flowchart as plumb-ui diagram data (READ-10).
+pub fn diagram(f: &plumb_core::mermaid::Flowchart) -> plumb_ui::Diagram {
+    use plumb_core::mermaid::{Direction, Shape, Stroke};
+    use plumb_ui::{DiagramEdge, DiagramNode, Flow, Line, NodeShape};
+    let nodes = f
+        .nodes
+        .iter()
+        .map(|n| DiagramNode {
+            label: n.label.clone().into(),
+            shape: match n.shape {
+                Shape::Box => NodeShape::Box,
+                Shape::Round => NodeShape::Round,
+                Shape::Circle => NodeShape::Circle,
+                Shape::Diamond => NodeShape::Diamond,
+            },
+        })
+        .collect();
+    let edges = f
+        .edges
+        .iter()
+        .map(|e| DiagramEdge {
+            from: e.from,
+            to: e.to,
+            label: e.label.clone().map(Into::into),
+            line: match e.stroke {
+                Stroke::Solid => Line::Solid,
+                Stroke::Dotted => Line::Dotted,
+                Stroke::Thick => Line::Thick,
+            },
+            arrow: e.arrow,
+        })
+        .collect();
+    let flow = match f.direction {
+        Direction::Down => Flow::Down,
+        Direction::Up => Flow::Up,
+        Direction::Right => Flow::Right,
+        Direction::Left => Flow::Left,
+    };
+    plumb_ui::Diagram::new(nodes, edges, flow)
+}
+
+/// Why a Mermaid block shows as code (READ-11). `fence_line` is the file line of the
+/// opening fence, so a problem's place is a file line.
+pub fn mermaid_problem(p: &plumb_core::mermaid::Problem, fence_line: u32) -> String {
+    match p.at {
+        Some((line, col)) => format!("Line {}, column {col}: {}", fence_line + line, p.message),
+        None => p.message.clone(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

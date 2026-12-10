@@ -23,6 +23,7 @@ pub mod ids;
 pub mod link;
 pub mod lint;
 pub mod md;
+pub mod mermaid;
 pub mod migrate;
 pub mod model;
 pub mod patch;
