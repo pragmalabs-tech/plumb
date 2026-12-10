@@ -11,12 +11,16 @@
 - **Plumb lints itself clean**: 3 whys, 11 features, 81 whats, 14 rules. CI runs the check.
 - **The self-improvement loop works.** Editing architecture §6 made Plumb flag RULE-FEW-DEPS; after rechecking the rule, `plumb rehash` cleared it.
 
+- **M1.5 is done.**
+  - Plumb's own graph was analysed; the gaps found are written up in `intent/what/format.md`.
+  - Milestones are in the format, with `needs-later` and `plumb plan`.
+  - GPUI is pinned: `gpui-kit =0.13.0` on Rust 1.100.1. The spike opens Plumb's layout from the `plumb-ui` tokens, first frame in about 124 ms, binary 16.2 MB.
+
 ## Next
 
-- M1.5: use the engine on Plumb's own docs. Fix what it finds, and note what the format can't express.
-- Ledger rows for the M1 whats, once this work lands through a PR (evidence `PR #N`).
-- A short GPUI spike to pin versions (architecture O1).
-- Then M2.
+- Decide FORMAT-2 (evidence without PRs), then add ledger rows for the built M1 and M1.5 whats.
+- Decide FORMAT-3 (report rules nothing follows).
+- M2: add the root `rust-toolchain.toml` (1.100.1), add gpui-kit to `plumb-ui` and `plumb-app`, then build the shell.
 
 ## Not built yet (on purpose)
 
@@ -31,3 +35,4 @@
 - 2026-12-10: Fix suggestions live in `docs/fix-guide.md` and belong to the engine, so the CLI and the app give the same advice in any repo.
 - 2026-12-10: Architecture decisions show up in intent as rules sourced from `docs/architecture.md`.
 - 2026-12-10: A hand-written HTML scanner replaces html5ever, and golden files replace insta. Both mean fewer dependencies (RULE-FEW-DEPS).
+- 2026-12-10: GPUI comes only through `gpui-kit =0.13.0`; it needs Rust 1.100.1 (architecture §6, O1).

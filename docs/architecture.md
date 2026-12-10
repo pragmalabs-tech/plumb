@@ -145,11 +145,16 @@ Each one is here because writing it ourselves would be bigger or riskier.
 | `lexopt` | cli | Four subcommands do not need clap. Saves ~0.5 MB and compile time. *Changes CLAUDE.md's "clap"; recorded here* |
 | *none*: hand-written HTML scanner | core | Designs only need tags, attributes, comments and text. About 200 lines in `html.rs` replace `html5ever` and its ~10 crates, and give exact columns where html5ever gives only lines |
 | *none*: golden file | tests | `tests/snapshots/shopfront-graph.json`, rewritten with `PLUMB_BLESS=1` after review. No snapshot crate needed |
-| `gpui`, `gpui-component` | ui, app | the UI toolkit; dock, tabs, tree, editor |
+| `gpui-kit` (=0.13.0) | ui, app | GPUI plus gpui-component through one exact pin: the UI toolkit, with dock, tabs, tree and editor |
 | `alacritty_terminal` | term | PTY and grid. Zed's terminal is GPL: read it for the approach, copy nothing |
 | `notify` + `notify-debouncer-mini` | app | file watching |
 
-**GPUI pinning (decide at the start of M2).** As of December 2026, gpui-component 0.5.x is on crates.io with a dependency on `gpui ^0.2`, but its README still points to the Zed git repo. Longbridge's `gpui-kit` 0.6 looks like the successor layer. At M2 start: run `cargo search gpui-component gpui-kit gpui`, read the current gpui-component README, pick one source, pin exact versions (or exact git revs), and write the result here. Until then no crate depends on GPUI, so M1 builds in seconds.
+**GPUI pinning (decided in the M1.5 spike, 2026-12-10).** Depend on **`gpui-kit = "=0.13.0"`** and nothing else from the GPUI family. gpui-kit pins the matching GPUI snapshot (`gpui-pre =0.3.16`, published weekly by Longbridge) and re-exports GPUI (`gpui_kit::*`), `platform`, `base` and `component`. It also turns on `runtime_shaders`, so no Xcode Metal compiler is needed.
+- GPUI on crates.io (`gpui 0.3.0`) is not what gpui-component builds against. Don't mix the two.
+- gpui-pre needs **Rust 1.100** and doesn't declare it. The spike pins `rust-toolchain.toml` to 1.100.1, and the workspace adopts that pin when GPUI arrives in M2.
+- Docs lag the code: gpui-kit's own doc example no longer compiles, because opening a window is now async (`detach_and_log_err`). Read the source, not only the docs, when bumping.
+- Measured: release binary 16.2 MB with gpui-component and its assets; about 124 ms to the first frame (warm). Both are within budget (§5).
+- Bump policy: move the pin on purpose, one minor version at a time, with the gallery and the spike as the check. Never float.
 
 ## 7. plumb-ui: the reusable layer
 
@@ -252,7 +257,7 @@ Status: **done** (2026-12-10). 102 tests; one update in a 500-file repo takes 5.
 
 ### M1.5: Plumb over its own intent
 
-Status: **done** for the engine part (2026-12-10). The GPUI spike is in `spikes/`.
+Status: **done** (2026-12-10). The GPUI spike is `spikes/gpui-window/` (run it with `cargo run --release` there).
 
 1. Analyse Plumb's own graph for what lint can't see yet: unused rules, `Needs:` cycles, build order across milestones, vague `Done when`.
 2. Fix the docs where the analysis found problems (READ-4's check, GUIDE-7 and SELF-4's milestones).
@@ -273,7 +278,7 @@ Status: **done** for the engine part (2026-12-10). The GPUI spike is in `spikes/
 
 | # | Decision | When |
 |---|---|---|
-| O1 | GPUI source and pins (gpui-component 0.5 + gpui 0.2 from crates.io, Zed git, or gpui-kit 0.6) | M2 start |
-| O2 | Rendered Markdown: our own `rich_text` over core `Block`s (proposed), or gpui-component's Markdown view if it supports styled, interactive link spans | M3 start, one-hour spike |
+| O1 | ~~GPUI source and pins~~ **Decided:** `gpui-kit =0.13.0`, Rust 1.100.1 (§6) | done in M1.5 |
+| O2 | Rendered Markdown: our own `rich_text` over core `Block`s (proposed), or gpui-component's Markdown view if it supports styled, interactive link spans. gpui-component 0.13 also renders HTML, which may later cover the design pages that are out of scope for v1 | M3 start, one-hour spike |
 | O3 | Exact `claude` permission flags for Fix with Claude | M6 start |
 | O4 | Fonts: bundle JetBrains Mono and Source Serif 4 (about 1 MB), system UI font for UI text | M2 |

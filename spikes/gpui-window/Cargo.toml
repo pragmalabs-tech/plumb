@@ -1,0 +1,21 @@
+# Spike for M1.5 (architecture O1): pin GPUI and open a window with Plumb's colours.
+# Outside the workspace on purpose, so engine builds stay fast.
+[package]
+name = "gpui-window-spike"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+# gpui-kit pins the matching GPUI release and re-exports GPUI, gpui-base and
+# gpui-component (its README), so this is the one pin.
+gpui-kit = "=0.13.0"
+# The design tokens, reused as plain data (plumb-ui has no GPUI dependency yet).
+plumb-ui = { path = "../../crates/plumb-ui" }
+
+[profile.release]
+lto = "thin"
+codegen-units = 16
+strip = true

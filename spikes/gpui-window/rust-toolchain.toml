@@ -1,0 +1,4 @@
+# gpui-pre 0.3.16 needs Rust 1.100 (it uses drop_guard, unstable in 1.99) and does not say so.
+[toolchain]
+channel = "1.100.1"
+profile = "minimal"
