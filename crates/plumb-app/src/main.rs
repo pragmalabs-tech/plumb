@@ -3,6 +3,7 @@
 
 mod app;
 mod issues;
+mod panel;
 mod present;
 mod project;
 mod quick_open;

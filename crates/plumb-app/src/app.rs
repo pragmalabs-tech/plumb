@@ -131,6 +131,11 @@ pub struct Plumb {
     pub issue_filter: Option<String>,
     pub folded_codes: Vec<plumb_core::Code>,
     pub selected_node: Option<Id>,
+    /// Folded project-panel folders, by key under the intent folder (SHELL-9).
+    pub folded: std::collections::BTreeSet<String>,
+    /// The project panel's keyboard focus and the row it has selected (SHELL-12).
+    pub panel_focus: FocusHandle,
+    pub panel_sel: Option<String>,
     pub tree_scroll: ScrollHandle,
     /// Set by Show in tree: the next tree frame scrolls the selected node into view (TREE-6).
     pub tree_reveal: bool,
@@ -162,6 +167,9 @@ impl Plumb {
             issue_filter: None,
             folded_codes: vec![],
             selected_node: None,
+            folded: Default::default(),
+            panel_focus: cx.focus_handle(),
+            panel_sel: None,
             tree_scroll: ScrollHandle::new(),
             tree_reveal: false,
             selected_issue: None,
@@ -275,6 +283,11 @@ impl Plumb {
         let Some(project) = self.project.as_ref() else {
             return;
         };
+        // SHELL-9: the folders holding an opened file unfold, so it shows in the panel.
+        let root = project.read(cx).ws.config().root.clone();
+        for dir in crate::panel::ancestors(path, &root) {
+            self.folded.remove(&dir);
+        }
         if path.ends_with(".html") || path.ends_with(".htm") {
             let abs = project.read(cx).abs(path);
             cx.open_with_system(&abs);

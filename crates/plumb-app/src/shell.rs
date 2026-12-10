@@ -85,7 +85,11 @@ impl Plumb {
             })
     }
 
-    pub fn render_project_panel(&mut self, _: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+    pub fn render_project_panel(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let t = theme(cx).clone();
         let Some(p) = self.project(cx) else {
             return div().into_any_element();
@@ -101,27 +105,44 @@ impl Plumb {
             .map(|t| t.path.clone())
             .filter(|_| self.view == View::Read);
         let mut rows: Vec<AnyElement> = vec![];
-        let mut open_dirs: Vec<String> = vec![];
-        for (n, path) in p.files.iter().enumerate() {
-            let rel = path.strip_prefix(&format!("{root}/")).unwrap_or(path);
-            let parts: Vec<&str> = rel.split('/').collect();
-            let dirs = parts.len().saturating_sub(1);
-            for (d, dir) in parts.iter().take(dirs).enumerate() {
-                let key = parts[..=d].join("/");
-                if open_dirs.get(d) != Some(&key) {
-                    open_dirs.truncate(d);
-                    open_dirs.push(key.clone());
+        let entries = crate::panel::entries(&p.files, &root, &self.folded);
+        let focused = self.panel_focus.is_focused(window);
+        let keyed = |id: &str| focused && self.panel_sel.as_deref() == Some(id);
+        for (n, e) in entries.iter().cloned().enumerate() {
+            let (path, name, depth) = match e {
+                crate::panel::Entry::Dir {
+                    key,
+                    name,
+                    depth,
+                    folded,
+                } => {
+                    // SHELL-9: a click folds or unfolds the folder.
+                    let sel = keyed(&key);
                     rows.push(
                         plumb_ui::Row::new(SharedString::from(format!("dir-{key}")))
-                            .depth(d + 1)
-                            .child(div().text_color(t.text_faint).child("▾"))
-                            .child(div().text_color(t.text_muted).child(format!("{dir}/")))
+                            .depth(depth)
+                            .selected(sel)
+                            .child(div().w(px(10.)).text_color(t.text_faint).child(if folded {
+                                "▸"
+                            } else {
+                                "▾"
+                            }))
+                            .child(div().text_color(t.text_muted).child(format!("{name}/")))
+                            .on_click(cx.listener(move |this, _, w, cx| {
+                                if !this.folded.remove(&key) {
+                                    this.folded.insert(key.clone());
+                                }
+                                this.panel_sel = Some(key.clone());
+                                w.focus(&this.panel_focus, cx);
+                                cx.notify();
+                            }))
                             .into_any_element(),
                     );
+                    continue;
                 }
-            }
-            open_dirs.truncate(dirs);
-            let name = parts.last().copied().unwrap_or(rel).to_owned();
+                crate::panel::Entry::File { path, name, depth } => (path, name, depth),
+            };
+            let rel = path.strip_prefix(&format!("{root}/")).unwrap_or(&path);
             let count = counts.get(path.as_str()).copied().unwrap_or(0);
             let ledger = rel == "_foundation/status.md";
             let open_path = path.clone();
@@ -155,8 +176,9 @@ impl Plumb {
                 None
             };
             let mut row = plumb_ui::Row::new(("file", n))
-                .depth(dirs + 1)
-                .selected(active.as_deref() == Some(path.as_str()))
+                .depth(depth)
+                .selected(keyed(&path) || (!focused && active.as_deref() == Some(path.as_str())))
+                .child(div().w(px(10.)))
                 .child(
                     div()
                         .overflow_hidden()
@@ -164,9 +186,10 @@ impl Plumb {
                         .whitespace_nowrap()
                         .child(name),
                 )
-                .on_click(
-                    cx.listener(move |this, _, w, cx| this.open(&open_path, Goto::Top, w, cx)),
-                );
+                .on_click(cx.listener(move |this, _, w, cx| {
+                    this.panel_sel = Some(open_path.clone());
+                    this.open(&open_path, Goto::Top, w, cx);
+                }));
             if let Some(b) = badge {
                 row = row.badge(b);
             }
@@ -174,6 +197,35 @@ impl Plumb {
         }
         div()
             .id("project-panel")
+            .track_focus(&self.panel_focus)
+            .on_key_down(cx.listener(move |this, ev: &KeyDownEvent, w, cx| {
+                use crate::panel::Action;
+                let k = &ev.keystroke;
+                if k.modifiers.modified() {
+                    return;
+                }
+                let action = crate::panel::key(&entries, this.panel_sel.as_deref(), &k.key);
+                if action == Action::None {
+                    return;
+                }
+                cx.stop_propagation();
+                match action {
+                    Action::Select(id) => this.panel_sel = Some(id),
+                    Action::Fold(key) => {
+                        this.folded.insert(key);
+                    }
+                    Action::Unfold(key) => {
+                        this.folded.remove(&key);
+                    }
+                    Action::Open(path) => {
+                        this.open(&path, Goto::Top, w, cx);
+                        // Keep the keyboard in the panel, as Zed does.
+                        w.focus(&this.panel_focus, cx);
+                    }
+                    Action::None => {}
+                }
+                cx.notify();
+            }))
             .flex()
             .flex_col()
             .flex_none()

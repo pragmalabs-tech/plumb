@@ -51,6 +51,10 @@ Each control has a defined result. If you can't say what a button does in one li
 | Click a file | Opens it in a tab: Markdown in Read, HTML in the system browser, anything else in Source |
 | ⚠ badge on a file | The issue count for that file. Clicking it opens Issues filtered to the file |
 | `ledger` hint on `status.md` | None; it's a label |
+| Click a folder | Folds it (▸, its files hidden) or unfolds it (▾). Opening a file in a folded folder unfolds it |
+| ↑ ↓ (panel focused) | Moves the selection one row |
+| → / ← (panel focused) | On a folder: unfolds / folds it, or steps into it / to the folder above when it already is. On a file, ← goes to its folder |
+| Enter (panel focused) | Opens the selected file, or folds or unfolds the selected folder |
 
 ### Read view (default for `.md`)
 

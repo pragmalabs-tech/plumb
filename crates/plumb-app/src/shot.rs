@@ -1,6 +1,6 @@
 //! Dev only (feature `shot`): play `PLUMB_STEPS` and save frames to `PLUMB_SHOT` (a folder).
 //! Steps are separated by `|`: `open PATH`, `goto ID`, `view read|tree|issues`, `source`,
-//! `hover LABEL`, `select ID`, `issue N`, `type TEXT`, `wait MS`, `shot NAME`, `quit`.
+//! `hover LABEL`, `select ID`, `fold KEY`, `focus panel`, `key NAME`, `issue N`, `type TEXT`, `wait MS`, `shot NAME`, `quit`.
 
 use std::path::PathBuf;
 use std::time::Duration;
@@ -31,6 +31,22 @@ pub fn run(view: Entity<Plumb>, window: &mut Window, cx: &mut App) {
                     let ms = arg.parse().unwrap_or(300);
                     cx.background_executor()
                         .timer(Duration::from_millis(ms))
+                        .await;
+                    continue;
+                }
+                if cmd == "key" {
+                    // One named key, such as `down` or `enter`.
+                    let _ = cx.update(|window, cx| {
+                        window.dispatch_keystroke(
+                            Keystroke {
+                                key: arg.clone(),
+                                ..Default::default()
+                            },
+                            cx,
+                        );
+                    });
+                    cx.background_executor()
+                        .timer(Duration::from_millis(150))
                         .await;
                     continue;
                 }
@@ -91,6 +107,16 @@ pub fn run(view: Entity<Plumb>, window: &mut Window, cx: &mut App) {
                                     Some((HoverKey::Link(path, li), point(px(520.), px(300.))));
                                 cx.notify();
                             }
+                        }
+                        "focus" if arg == "panel" => {
+                            window.focus(&this.panel_focus, cx);
+                            cx.notify();
+                        }
+                        "fold" => {
+                            if !this.folded.remove(&arg) {
+                                this.folded.insert(arg.clone());
+                            }
+                            cx.notify();
                         }
                         "select" => {
                             this.selected_node = Some(arg.as_str().into());
