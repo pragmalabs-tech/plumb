@@ -148,7 +148,7 @@ Each one is here because writing it ourselves would be bigger or riskier.
 | `lexopt` | cli | Four subcommands do not need clap. Saves ~0.5 MB and compile time. *Changes CLAUDE.md's "clap"; recorded here* |
 | *none*: hand-written HTML scanner | core | Designs only need tags, attributes, comments and text. About 200 lines in `html.rs` replace `html5ever` and its ~10 crates, and give exact columns where html5ever gives only lines |
 | *none*: golden file | tests | `tests/snapshots/shopfront-graph.json`, rewritten with `PLUMB_BLESS=1` after review. No snapshot crate needed |
-| `gpui-kit` (=0.13.0) | ui, app | GPUI plus gpui-component through one exact pin: the UI toolkit, with dock, tabs, tree and editor. The app turns on `tree-sitter-markdown`: without a highlighter the editor draws no diagnostics |
+| `gpui-kit` (=0.13.0) | ui, app | GPUI plus gpui-component through one exact pin: the UI toolkit, with dock, tabs, tree and editor. The app turns on `tree-sitter-markdown`: without a highlighter the editor draws no diagnostics. It also turns on the grammars for code blocks in Read (READ-8): Rust, Bash, TOML, YAML, HTML, CSS, JavaScript, TypeScript, Python and Go, with JSON built in. They add about 5 MB (16 → 21.4 MB release binary); add a language only when a repo needs it |
 | `alacritty_terminal` | term | PTY and grid. Zed's terminal is GPL: read it for the approach, copy nothing |
 | `notify` | app | file watching. The 50 ms debounce is ten lines in `project.rs`, so no debouncer crate |
 | `async-channel` | app | watcher thread → UI task. Already in GPUI's tree |

@@ -7,6 +7,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use plumb_core::EdgeKind;
 use plumb_core::render::{Block, BlockKind, Doc, LinkTo};
+use plumb_ui::code;
 use plumb_ui::tokens::{Tone, size as sz};
 use plumb_ui::{
     Button, HoverCard, Look, Pill, RichText, Span, TextBase, caption, id_label, mono, theme, tip,
@@ -288,13 +289,34 @@ impl Plumb {
                 )))
                 .children(pill)
                 .into_any_element(),
-            BlockKind::Code => div()
-                .mb(px(10.))
-                .p(px(10.))
-                .rounded(px(4.))
-                .bg(t.bg_chrome)
-                .child(self.rich(("t", bi), path, b, doc, all, TextBase::mono(cx), cx))
-                .into_any_element(),
+            BlockKind::Code { lang } => {
+                // READ-8: the language at the top right and the code coloured by it; no
+                // label and plain text when Plumb doesn't know the language.
+                let known = lang
+                    .as_deref()
+                    .filter(|l| code::known_language(l).is_some());
+                let colors = known
+                    .map(|l| code::colors(l, &b.text, cx).to_vec())
+                    .unwrap_or_default();
+                div()
+                    .relative()
+                    .mb(px(10.))
+                    .p(px(10.))
+                    .rounded(px(4.))
+                    .bg(t.bg_chrome)
+                    .child(
+                        self.rich(("t", bi), path, b, doc, all, TextBase::mono(cx), cx)
+                            .colors(colors),
+                    )
+                    .children(known.map(|l| {
+                        div()
+                            .absolute()
+                            .top(px(6.))
+                            .right(px(10.))
+                            .child(mono(l.to_owned(), cx).text_color(t.text_faint))
+                    }))
+                    .into_any_element()
+            }
             BlockKind::Rule => div().my(px(12.)).h(px(1.)).bg(t.border).into_any_element(),
             BlockKind::Row { header, cells } => div()
                 .flex()

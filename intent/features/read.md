@@ -63,6 +63,6 @@ People read intent far more often than they write it. Reading should feel like a
 
 ## Notes
 
-READ-8 uses the tree-sitter highlighter that gpui-component already has for Source, with a short list of languages turned on (Rust, Bash, JSON, TOML, YAML, HTML, CSS, JavaScript, TypeScript, Python, Go and Markdown). The release app must stay under SHELL-7's 30 MB.
+READ-8 uses the tree-sitter highlighter that gpui-component already has for Source, with a short list of languages turned on (Rust, Bash, JSON, TOML, YAML, HTML, CSS, JavaScript, TypeScript, Python, Go and Markdown). They took the release binary from 16 to 21.4 MB; it must stay under SHELL-7's 30 MB.
 
 READ-10 draws Mermaid without a web view or Node. `plumb-core` parses the flowchart subset (`flowchart` or `graph`, `TD`/`TB`/`LR`/`RL`/`BT`, nodes with `[ ]`, `( )`, `{ }` and `(( ))`, edges `-->`, `---`, `-.->`, `==>`, with or without `|label|`) into nodes and edges. The Read view lays them out in layers and paints them the way Tree paints its edges. Styling lines (`classDef`, `style`, `click`) are skipped.

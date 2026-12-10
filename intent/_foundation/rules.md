@@ -39,7 +39,7 @@ What every Plumb spec must respect. Each rule comes from a section of the docs, 
   - Source hash: f1ee0f9
 - **RULE-FEW-DEPS** Every dependency is listed with the reason it earns its place; anything else is written in a few lines or left out.
   - Source: docs/architecture.md#6-dependencies
-  - Source hash: 173a9dd
+  - Source hash: b90dd12
 - **RULE-FIX-SUGGESTED** Every issue, in any repo, comes with a suggested fix from the fix guide, the same in the command line, the app and the prompt for Claude.
   - Source: docs/fix-guide.md#fix-guide
   - Source hash: d42ffaa

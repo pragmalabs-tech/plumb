@@ -112,6 +112,7 @@ pub struct RichText {
     id: ElementId,
     text: SharedString,
     spans: Vec<Span>,
+    colors: Vec<(Range<usize>, Hsla)>,
     base: TextBase,
     on_click: Option<OnLink>,
     on_hover: Option<OnHover>,
@@ -128,10 +129,18 @@ impl RichText {
             id: id.into(),
             text: text.into(),
             spans,
+            colors: vec![],
             base,
             on_click: None,
             on_hover: None,
         }
+    }
+
+    /// Syntax colours under the spans: they colour plain and code text, never a link,
+    /// an ID or a broken link, which keep their own colour.
+    pub fn colors(mut self, colors: Vec<(Range<usize>, Hsla)>) -> Self {
+        self.colors = colors;
+        self
     }
 
     /// Called with the span's `link` when a link is clicked.
@@ -150,10 +159,16 @@ impl RichText {
     }
 }
 
-fn run_for(len: usize, span: Option<&Span>, base: &TextBase, t: &Theme) -> TextRun {
+fn run_for(
+    len: usize,
+    span: Option<&Span>,
+    syntax: Option<Hsla>,
+    base: &TextBase,
+    t: &Theme,
+) -> TextRun {
     let mut f: Font = font(base.family.clone());
     f.weight = base.weight;
-    let mut color = base.color;
+    let mut color = syntax.unwrap_or(base.color);
     let mut underline = None;
     let mut background_color = None;
     if let Some(s) = span {
@@ -211,12 +226,23 @@ fn run_for(len: usize, span: Option<&Span>, base: &TextBase, t: &Theme) -> TextR
     }
 }
 
-/// Text runs covering all of `text`, split where spans start and end. Spans that overlap or
-/// fall outside the text are clipped; later spans win.
-pub fn runs(text: &str, spans: &[Span], base: &TextBase, t: &Theme) -> Vec<TextRun> {
+/// Text runs covering all of `text`, split where spans and colours start and end. Spans
+/// that overlap or fall outside the text are clipped; later spans win, and so do later
+/// colours.
+pub fn runs(
+    text: &str,
+    spans: &[Span],
+    colors: &[(Range<usize>, Hsla)],
+    base: &TextBase,
+    t: &Theme,
+) -> Vec<TextRun> {
     let mut cuts: Vec<usize> = vec![0, text.len()];
-    for s in spans {
-        for at in [s.range.start, s.range.end] {
+    let ranges = spans
+        .iter()
+        .map(|s| &s.range)
+        .chain(colors.iter().map(|c| &c.0));
+    for r in ranges {
+        for at in [r.start, r.end] {
             if at <= text.len() && text.is_char_boundary(at) {
                 cuts.push(at);
             }
@@ -231,7 +257,12 @@ pub fn runs(text: &str, spans: &[Span], base: &TextBase, t: &Theme) -> Vec<TextR
                     .iter()
                     .rev()
                     .find(|s| s.range.start <= a && b <= s.range.end);
-                Some(run_for(b - a, span, base, t))
+                let syntax = colors
+                    .iter()
+                    .rev()
+                    .find(|c| c.0.start <= a && b <= c.0.end)
+                    .map(|c| c.1);
+                Some(run_for(b - a, span, syntax, base, t))
             }
             _ => None,
         })
@@ -241,7 +272,7 @@ pub fn runs(text: &str, spans: &[Span], base: &TextBase, t: &Theme) -> Vec<TextR
 impl RenderOnce for RichText {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let t = theme(cx).clone();
-        let text_runs = runs(&self.text, &self.spans, &self.base, &t);
+        let text_runs = runs(&self.text, &self.spans, &self.colors, &self.base, &t);
         let styled = StyledText::new(self.text.clone()).with_runs(text_runs);
         let links: Vec<(Range<usize>, usize)> = self
             .spans
@@ -302,9 +333,33 @@ mod tests {
                 ..Default::default()
             },
         ];
-        let r = runs("see REF-1 for more", &spans, &base, &t);
+        let r = runs("see REF-1 for more", &spans, &[], &base, &t);
         assert_eq!(r.iter().map(|r| r.len).collect::<Vec<_>>(), vec![4, 5, 9]);
         assert_eq!(r.iter().map(|r| r.len).sum::<usize>(), 18);
         assert!(r[1].underline.is_some());
+    }
+
+    #[test]
+    fn syntax_colours_plain_text_but_not_links() {
+        let t = Theme::dark(&[]);
+        let base = TextBase {
+            family: "x".into(),
+            size: px(13.),
+            color: t.text,
+            weight: FontWeight::NORMAL,
+            line_height: 1.4,
+        };
+        let spans = vec![Span {
+            range: 4..9,
+            look: Look::Link,
+            link: Some(0),
+            ..Default::default()
+        }];
+        let green = gpui_kit::hsla(0.3, 0.5, 0.5, 1.);
+        let r = runs("see REF-1 here", &spans, &[(0..14, green)], &base, &t);
+        assert_eq!(r.iter().map(|r| r.len).collect::<Vec<_>>(), vec![4, 5, 5]);
+        assert_eq!(r[0].color, green);
+        assert_eq!(r[1].color, t.link);
+        assert_eq!(r[2].color, green);
     }
 }

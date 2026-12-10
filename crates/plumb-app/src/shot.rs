@@ -78,7 +78,14 @@ pub fn run(view: Entity<Plumb>, window: &mut Window, cx: &mut App) {
                 let cmd = cmd.to_owned();
                 let _ = cx.update(|window, cx| {
                     view.update(cx, |this, cx| match cmd.as_str() {
-                        "open" => this.open(&arg, Goto::Top, window, cx),
+                        // `open PATH` or `open PATH:LINE`.
+                        "open" => match arg
+                            .rsplit_once(':')
+                            .and_then(|(p, l)| Some((p, l.parse().ok()?)))
+                        {
+                            Some((p, l)) => this.open(p, Goto::Line(l), window, cx),
+                            None => this.open(&arg, Goto::Top, window, cx),
+                        },
                         // `link LABEL N`: follow the Nth (from 0) link with that label in the
                         // open tab, as a click would.
                         "link" => {

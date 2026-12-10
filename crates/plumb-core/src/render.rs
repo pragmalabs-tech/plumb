@@ -4,7 +4,7 @@
 
 use std::ops::Range;
 
-use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd};
+use pulldown_cmark::{CodeBlockKind, Event, Options, Parser, Tag, TagEnd};
 use serde::Serialize;
 
 use crate::file::{FileModel, Target, resolve_relative};
@@ -23,7 +23,11 @@ pub enum BlockKind {
     Item {
         depth: u32,
     },
-    Code,
+    /// A fenced or indented code block. `lang` is the first word of the fence's info
+    /// string, lowercased (`rust` for ```` ```Rust ignore ````), or `None`.
+    Code {
+        lang: Option<String>,
+    },
     Rule,
     /// A table row. `cells` are ranges in the block's text.
     Row {
@@ -361,7 +365,17 @@ pub fn render(
                 let depth = b.list;
                 b.start(BlockKind::Item { depth }, r.start);
             }
-            Event::Start(Tag::CodeBlock(_)) => b.start(BlockKind::Code, r.start),
+            Event::Start(Tag::CodeBlock(kind)) => {
+                let lang = match kind {
+                    CodeBlockKind::Fenced(info) => info
+                        .split(|c: char| c.is_whitespace() || c == ',' || c == '{')
+                        .next()
+                        .filter(|w| !w.is_empty())
+                        .map(str::to_lowercase),
+                    CodeBlockKind::Indented => None,
+                };
+                b.start(BlockKind::Code { lang }, r.start)
+            }
             Event::Start(Tag::BlockQuote(_)) => b.quote += 1,
             Event::End(TagEnd::BlockQuote(_)) => {
                 b.flush();
@@ -622,6 +636,24 @@ mod tests {
                 (l.label == label).then_some((b, s, l))
             })
         })
+    }
+
+    #[test]
+    fn code_block_language() {
+        let root =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/shopfront");
+        let ws = Workspace::open(&root).expect("open shopfront");
+        let text = "```Rust ignore\nfn a() {}\n```\n\n```\nplain\n```\n\n    indented\n\n```html,no_run\n<p>\n```\n";
+        let d = ws.render_text("docs/x.md", text);
+        let langs: Vec<Option<&str>> = d
+            .blocks
+            .iter()
+            .filter_map(|b| match &b.kind {
+                BlockKind::Code { lang } => Some(lang.as_deref()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(langs, [Some("rust"), None, None, Some("html")]);
     }
 
     #[test]
