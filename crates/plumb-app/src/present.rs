@@ -233,6 +233,54 @@ pub fn design_cards(g: &Graph, statuses: &[String]) -> Vec<DesignCard> {
         .collect()
 }
 
+/// One component in the Designs view's Components switch (DESIGNS-6).
+pub struct ComponentCard {
+    pub tag: String,
+    pub title: String,
+    pub file: String,
+    pub variants: Vec<String>,
+    /// The designs that use it, in graph order.
+    pub used_by: Vec<String>,
+}
+
+pub fn component_cards(g: &Graph) -> Vec<ComponentCard> {
+    use plumb_core::EdgeKind;
+    g.nodes
+        .iter()
+        .filter(|n| n.kind == NodeKind::Component)
+        .map(|n| {
+            let mut used_by: Vec<String> = g
+                .edges
+                .iter()
+                .filter(|e| e.kind == EdgeKind::Uses && e.to == n.id)
+                .map(|e| e.from.to_string())
+                .collect();
+            used_by.sort_by_key(|d| g.nodes.iter().position(|x| *x.id == **d));
+            used_by.dedup();
+            ComponentCard {
+                tag: n.id.to_string(),
+                title: n.title.clone().unwrap_or_else(|| n.id.to_string()),
+                file: n.file.to_string(),
+                variants: match &n.data {
+                    NodeData::Component(c) => c.variants.clone(),
+                    _ => vec![],
+                },
+                used_by,
+            }
+        })
+        .collect()
+}
+
+/// Whether a component matches the Designs filter: its tag, title, or a design using it.
+pub fn component_matches(c: &ComponentCard, filter: &str) -> bool {
+    let q = filter.trim().to_lowercase();
+    q.is_empty()
+        || std::iter::once(&c.tag)
+            .chain(std::iter::once(&c.title))
+            .chain(&c.used_by)
+            .any(|s| s.to_lowercase().contains(&q))
+}
+
 /// What the dock's Design tab shows for one design (DESIGNS-5).
 pub struct DesignDetail {
     pub title: String,
@@ -447,6 +495,13 @@ mod tests {
             ]
         );
         assert!(design_detail(ws.graph(), "CHECKOUT-5").is_none());
+        // DESIGNS-6.
+        let comps = component_cards(ws.graph());
+        let tags: Vec<&str> = comps.iter().map(|c| c.tag.as_str()).collect();
+        assert_eq!(tags, ["sf-button", "sf-input", "sf-message"]);
+        let msg = &comps[2];
+        assert_eq!(msg.variants, ["success", "error", "info"]);
+        assert_eq!(msg.used_by, ["coupon-field", "referral-banner"]);
     }
 
     #[test]

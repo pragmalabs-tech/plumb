@@ -12,6 +12,7 @@ Every release of Plumb, newest first. Versions follow [semantic versioning](http
 - Each design card shows how far the design has got: the least advanced status among the specs it shows (DESIGNS-3).
 - A filter box in the Designs view keeps the designs whose name, short ID, feature, spec or rule matches; Esc clears it (DESIGNS-4).
 - Clicking a design's card shows it in the dock's Design tab: its states with their specs and rules, its components and its issues, each of which opens. Double-clicking the card opens the design in the browser (DESIGNS-5).
+- A Screens | Components switch in the Designs view lists the component pages, each with its variants and the designs that use it (DESIGNS-6).
 - Code blocks in Read show their language in a bar above the code and colour the code the way Source does, for Rust, Bash, JSON, TOML, YAML, HTML, CSS, JavaScript, TypeScript, Python, Go and Markdown (READ-8).
 - Code blocks have a Copy button, and long lines scroll sideways instead of wrapping (READ-9).
 - Mermaid flowcharts in Markdown are drawn as diagrams: boxes, diamonds and circles, labelled and dotted or thick edges, in any direction, with loops routed around the side. Other Mermaid diagrams, and flowcharts with a mistake, show as code under one line saying why, with the line and column of the mistake (READ-10, READ-11).

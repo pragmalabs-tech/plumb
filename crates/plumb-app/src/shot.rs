@@ -128,6 +128,11 @@ pub fn run(view: Entity<Plumb>, window: &mut Window, cx: &mut App) {
                             this.selected_design = Some(arg.clone());
                             cx.notify();
                         }
+                        // `dcomponents`: switch the Designs view to Components (DESIGNS-6).
+                        "dcomponents" => {
+                            this.design_components = true;
+                            cx.notify();
+                        }
                         // `dfilter TEXT`: type into the Designs filter (DESIGNS-4).
                         "dfilter" => {
                             let f = this.design_filter(window, cx);

@@ -138,6 +138,8 @@ pub struct Plumb {
     /// The Designs view's filter box (DESIGNS-4), made on first use.
     /// The design selected in the Designs view, shown in the dock's Design tab (DESIGNS-5).
     pub selected_design: Option<String>,
+    /// The Designs view shows component pages instead of designs (DESIGNS-6).
+    pub design_components: bool,
     pub design_filter: Option<(Entity<gpui_kit::component::input::InputState>, Subscription)>,
     pub selected_node: Option<Id>,
     /// Folded project-panel folders, by key under the intent folder (SHELL-9).
@@ -192,6 +194,7 @@ impl Plumb {
             folded_design_groups: Default::default(),
             design_filter: None,
             selected_design: None,
+            design_components: false,
             selected_node: None,
             folded: Default::default(),
             panel_focus: cx.focus_handle(),

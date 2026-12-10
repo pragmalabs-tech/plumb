@@ -129,7 +129,7 @@ The prompts come from `docs/fix-guide.md`, one section per issue code. The engin
 | Group header | A feature, or Not linked for designs that show no spec. Clicking folds the group |
 | Status on a card | Read-only: the least advanced status among the specs the design shows (statuses.md order). None when it shows no spec |
 | Warning on a card | Its lint issue. Clicking opens Issues at that issue |
-| Screens \| Components | Screens shows designs; Components shows the component pages in `designs/system/`, each with its variants and the designs that use it |
+| Screens \| Components | Screens shows designs; Components shows the component pages in `designs/system/`, each with its variants and the designs that use it. Double-clicking a component opens its page in the browser |
 | Filter box | Keeps the cards whose name, short ID, feature, spec or rule matches. Esc clears it |
 | **New design** on a spec that needs one | Writes `intent/designs/<spec-id>.html` with the design header and one state linked to the spec, then opens it in Source |
 | Picture on a card | Made by Quick Look from the HTML and cached in `~/Library/Caches/Plumb/`. The state names stand in while it is made, and on Linux |

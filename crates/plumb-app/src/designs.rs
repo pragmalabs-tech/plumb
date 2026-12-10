@@ -5,7 +5,7 @@ use gpui_kit::component::Sizable as _;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::*;
 use plumb_core::NodeKind;
-use plumb_ui::{Pill, caption, id_label, mono, theme};
+use plumb_ui::{Pill, Segment, Segmented, caption, id_label, mono, theme};
 
 use crate::app::{DockTab, Goto, Plumb, View};
 use crate::present;
@@ -65,6 +65,23 @@ impl Plumb {
             .border_b_1()
             .border_color(t.border)
             .child(caption("DESIGNS", cx))
+            .child(div().w(px(12.)))
+            .child(
+                Segmented::new(
+                    "design-kind",
+                    vec![Segment::new("Screens"), Segment::new("Components")],
+                    usize::from(self.design_components),
+                )
+                .on_select({
+                    let this = cx.entity().downgrade();
+                    move |i, _, cx| {
+                        let _ = this.update(cx, |this, cx| {
+                            this.design_components = i == 1;
+                            cx.notify();
+                        });
+                    }
+                }),
+            )
             .child(div().flex_1())
             .child(
                 // DESIGNS-4: Esc clears the filter.
@@ -140,7 +157,87 @@ impl Plumb {
                 );
             }
         }
-        if cards.is_empty() {
+        if self.design_components {
+            // DESIGNS-6: component pages, each with its variants and the designs using it.
+            els.clear();
+            let comps: Vec<_> = present::component_cards(g)
+                .into_iter()
+                .filter(|c| present::component_matches(c, &query))
+                .collect();
+            let mut row = div().flex().flex_wrap().gap(px(12.));
+            for c in &comps {
+                n += 1;
+                let file = c.file.clone();
+                let mut used = div().flex().flex_wrap().gap(px(6.));
+                for d in &c.used_by {
+                    n += 1;
+                    let to = g.node(d).map(present::link_to);
+                    used = used.child(
+                        div()
+                            .id(("comp-user", n))
+                            .px(px(5.))
+                            .rounded(px(3.))
+                            .bg(t.bg_chrome)
+                            .hover(|s| s.bg(t.bg_hover_row))
+                            .child(mono(d.clone(), cx).text_color(t.link))
+                            .on_click(cx.listener(move |this, _, w, cx| {
+                                if let Some(to) = &to {
+                                    this.go_to(to, w, cx);
+                                }
+                            })),
+                    );
+                }
+                if c.used_by.is_empty() {
+                    used = used.child(div().text_color(t.text_faint).child("Used by no design"));
+                }
+                row = row.child(
+                    div()
+                        .id(("comp-card", n))
+                        .w(px(CARD_W))
+                        .flex()
+                        .flex_col()
+                        .gap(px(8.))
+                        .p(px(12.))
+                        .rounded(px(4.))
+                        .border_1()
+                        .border_color(t.border)
+                        .bg(t.bg_panel)
+                        .child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .child(mono(c.tag.clone(), cx).text_color(t.text))
+                                .child(div().flex_1())
+                                .child(
+                                    div()
+                                        .text_size(px(12.))
+                                        .text_color(t.text_faint)
+                                        .child(c.title.clone()),
+                                ),
+                        )
+                        .child(div().text_size(px(12.)).text_color(t.text_muted).child(
+                            match c.variants.len() {
+                                0 => "no variants".to_owned(),
+                                1 => format!("1 variant: {}", c.variants.join(", ")),
+                                k => format!("{k} variants: {}", c.variants.join(", ")),
+                            },
+                        ))
+                        .child(used)
+                        // Double-click opens the component page in the browser.
+                        .on_click(cx.listener(move |this, ev: &ClickEvent, w, cx| {
+                            if ev.click_count() >= 2 {
+                                this.open(&file, Goto::Top, w, cx);
+                            }
+                        })),
+                );
+            }
+            if comps.is_empty() {
+                row = row.child(div().text_color(t.text_muted).child(
+                    "No components. A component page is an HTML file in intent/designs/system/.",
+                ));
+            }
+            els.push(row.into_any_element());
+        } else if cards.is_empty() {
             els.push(
                 div()
                     .text_color(t.text_muted)
