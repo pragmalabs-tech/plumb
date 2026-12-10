@@ -1,0 +1,299 @@
+# Intent format, v0.1
+
+This is the contract between the files people and agents write, and the parser that reads them. The parser, the CLI, CI and the app all use one engine and must agree with this document. When code and this document disagree, fix one of them in the same change.
+
+The worked example is `examples/shopfront/`. Its expected lint output is `examples/shopfront/expected-issues.json`.
+
+## 1. Ideas in one paragraph
+
+A repo keeps its **intent** next to its code, in plain files under `intent/`. A **why** is a result the business wants, with a number. A **feature** file groups **whats** and says which whys it serves. A **what** is one thing that should be true for a user, with a **Done when** check. **Rules** apply across features. **Designs** are plain HTML files that show the states of a what. **Status** (idea → agreed → built → live) is never typed next to a what; it lives in one ledger, and every change needs evidence. Links can be written from one side only; the parser computes the reverse.
+
+## 2. Folder layout
+
+```
+intent/
+  _foundation/
+    statuses.md     the status list and what evidence each needs
+    status.md       the ledger (one table)
+    rules.md        business rules, RULE-*
+    glossary.md     terms, plus "How words" used by the says-how check
+    journeys.md     customer journeys, used as lowercase hashtags
+  why/*.md          one why per file
+  what/*.md         one feature per file, containing its whats
+  designs/*.html    one design per file
+  designs/system/   tokens.css, components.js, one HTML page per component
+```
+
+- File names are kebab-case. They are not IDs; IDs live inside files.
+- Anything outside `intent/` is never written by intent tools. Docs outside it (for example `docs/billing.md`) can be linked as sources.
+- Unknown files under `intent/` are ignored, not errors.
+
+## 3. Markdown dialect
+
+CommonMark plus GFM tables. The parser keeps byte offsets and line/column for every node it extracts, because lint, the editor and edit-by-position all need them.
+
+### 3.1 Frontmatter
+
+YAML between `---` lines at the very top. Required in `why/` and `what/` files.
+
+Why file:
+
+| Key | Required | Meaning |
+|---|---|---|
+| `id` | yes | `UPPER-KEBAB`, unique across the repo |
+| `metric` | yes | what is measured |
+| `target` | yes | target value and date, free text |
+| `now` | no | current value, free text |
+| `owner` | no | person |
+
+Feature file:
+
+| Key | Required | Meaning |
+|---|---|---|
+| `id` | yes | feature ID, `UPPER-KEBAB` |
+| `why` | yes | list of why IDs this feature serves |
+| `journey` | no | a journey name from `journeys.md` |
+| `owner` | no | person |
+
+Unknown keys are kept in the model and ignored by lint.
+
+### 3.2 Document shape
+
+- The first `# Heading` is the title.
+- The first paragraph after the title is the one-liner shown in cards and hover.
+- Known `##` sections:
+
+| Section | In | Meaning |
+|---|---|---|
+| `## Why` | feature | prose, why this feature exists |
+| `## What` | feature | the list of whats |
+| `## Not doing` | feature | explicit non-goals, prose or list |
+| `## Notes` | any | free text; how-words and bare IDs are allowed here |
+| `## Retired` | feature | whats that are no longer true on purpose |
+| `## Problem` | why | prose |
+| `## Rules`, `## Statuses`, `## Terms`, `## How words` | foundation | see section 5 |
+
+Other `##` sections are kept as prose and not linted.
+
+### 3.3 A what
+
+Inside `## What` (or `## Retired`), each top-level list item that starts with a bold ID is a what:
+
+```markdown
+- **CHECKOUT-5** Only one coupon applies per order; a second replaces the first.
+  - Done when: a second code swaps in and the total updates.
+  - Clashes: REFERRAL-2
+  - Follows: RULE-VAT
+  - Design: coupon-field
+```
+
+- ID: `[A-Z][A-Z0-9]*-[0-9]+`. Unique across the repo. The prefix is free; it usually matches the feature ID. Numbers are never reused, even after retiring.
+- Text: the rest of the line. One sentence, an outcome a user would notice.
+- Sub-items of the form `Key: value` are fields. Known keys:
+
+| Key | Value | Meaning |
+|---|---|---|
+| `Done when` | text | how to check the what is true. Required for every what. |
+| `Clashes` | IDs, comma-separated | this what conflicts with those |
+| `Needs` | IDs | this what can't be true unless those are |
+| `Follows` | rule IDs | rules this what must respect |
+| `Design` | design names, comma-separated | files in `designs/`, without `.html` |
+| `Seen by` | `customer`, `staff`, or `none` | who sees the result; `customer` needs a design |
+| `Retired` | text | date and reason, in `## Retired` only |
+
+Keys are matched case-insensitively. Unknown keys are kept and shown, not linted. Other sub-items are prose notes on the what.
+
+### 3.4 Links
+
+There are three ways to link, and all of them produce the same edge in the graph:
+
+1. **Fields**: bare IDs or design names in `Clashes`, `Needs`, `Follows`, `Design`, and in frontmatter `why`.
+2. **Hashtags** anywhere in prose: `#CHECKOUT-5`, `#RULE-VAT`, `#GROW-ORDERS`, `#design/coupon-field`, and lowercase `#checkout` for a journey. A hashtag inside a code span or code block is not a link.
+3. **Markdown links** to files, such as `[Billing](../../docs/billing.md)`. Relative to the file, and checked for existence.
+
+Bare IDs in prose are not links. That keeps history notes like "CHECKOUT-3 was merged into CHECKOUT-5" from becoming broken links.
+
+Write a link on one side only. The parser stores each edge once with its source position and gives every node both its outgoing and its incoming links.
+
+## 4. Designs
+
+Designs are plain HTML that opens in a browser from disk with no build step.
+
+```html
+<!doctype html>
+<!-- intent: design · id: D-COUPON -->
+<link rel="stylesheet" href="system/tokens.css">
+<script type="module" src="system/components.js"></script>
+
+<section data-state="valid" data-what="CHECKOUT-5" data-rule="RULE-VAT">
+  <sf-input value="SPRING10" tone="success"></sf-input>
+  <sf-message tone="success">SPRING10 applied</sf-message>
+</section>
+```
+
+- **Name**: the file name without `.html`. That's what `Design:` and `#design/…` point to.
+- **Comment header**: `<!-- intent: design · id: D-… -->` is optional and only gives the design a short ID.
+- **States**: each element with `data-state` is one state, in document order.
+- **Linked whats**: `data-what` takes one or more IDs, space-separated. It links that state to those whats.
+- **Rules**: `data-rule` works the same way for rules.
+- **Hashtags**: hashtags in text nodes are links, as in Markdown.
+- **Components**: any tag that starts with `sf-` (the prefix is configurable later) is a component. It resolves to `designs/system/<tag without prefix>.html`, and a design that uses one links to it.
+- **Component pages**: files in `designs/system/*.html` start with `<!-- intent: component · tag: sf-input -->`. Their `data-state` sections list the variants.
+
+The app shows designs rendered. Rendering HTML is not GPUI's job: for v1, open the file in the system browser, or show a static screenshot (see `v1-scope.md`). The parser only reads attributes and text.
+
+## 5. Foundation files
+
+### 5.1 `statuses.md`
+
+A `## Statuses` list of bold names with an `Evidence:` sub-item. Default set: `idea`, `agreed`, `built`, `live`, `retired`. The list order is the status order. A repo may rename or add statuses; the parser reads them from here and doesn't hard-code them. What the evidence means is set in config (section 8), because CI has to check it.
+
+### 5.2 `status.md`: the ledger
+
+The first GFM table with the columns `What | Status | Since | Evidence`.
+
+- One row per what that is past `idea`. A what with no row is `idea`.
+- `Since` is an ISO date.
+- Evidence forms in v1: `review PR #N`, `PR #N`, `deploy #N`. Several are allowed, separated by commas.
+- Status comes only from here. The parser never reads a status written next to a what.
+- Later, a GitHub Action writes rows: a PR review approval makes a what `agreed`, a merged PR whose commits have a `What: ID` trailer makes it `built`, and a deployment that includes that PR makes it `live`.
+
+### 5.3 `rules.md`
+
+`## Rules` holds a list of bold `RULE-*` IDs, each followed by text. Optional sub-items:
+
+- `Source: path#heading-slug`: a doc outside `intent/` that the rule comes from.
+- `Source hash: 7 hex`: the first 7 hex characters of the SHA-256 of that source section when the rule was last checked.
+
+The source section is the text from the heading line up to the next heading at the same or a higher level, trimmed. When the hash differs, the parser reports `source-changed`. The parser does not judge whether the meaning conflicts; Claude does that through "Fix with Claude". After checking, the fix updates the hash.
+
+### 5.4 `glossary.md`
+
+- `## Terms`: a list of bold terms with a definition each. Hover on a term shows it (later).
+- `## How words`: a comma-separated list. A what's text or `Done when` containing one of these words is reported as `says-how`. Matching is whole-word and case-insensitive. Text under `## Notes` is ignored.
+
+### 5.5 `journeys.md`
+
+A list of bold lowercase names. `journey:` in frontmatter and lowercase hashtags must name one of them.
+
+## 6. The model the parser produces (`intent.json`)
+
+`plumb graph --json` prints this. The app keeps the same structure in memory. It has a `version` field, and fields are only added, never renamed.
+
+```json
+{
+  "version": 1,
+  "root": "intent",
+  "nodes": [
+    { "kind": "why", "id": "GROW-ORDERS", "title": "Grow paid orders", "file": "intent/why/grow-paid-orders.md",
+      "span": {"line": 1, "col": 1, "end_line": 15, "end_col": 1},
+      "fields": {"metric": "paid orders per week", "target": "+15% by 2027-03-31", "now": "+9%"} },
+    { "kind": "feature", "id": "CHECKOUT", "title": "Checkout", "summary": "Customers can pay…",
+      "file": "intent/what/checkout.md", "why": ["GROW-ORDERS"], "journey": "checkout" },
+    { "kind": "what", "id": "CHECKOUT-5", "feature": "CHECKOUT", "text": "Only one coupon applies per order; a second replaces the first.",
+      "done_when": "a second code swaps in and the total updates.", "retired": false,
+      "status": "built", "status_since": "2026-12-08", "evidence": ["PR #318"],
+      "file": "intent/what/checkout.md", "span": {"line": 25, "col": 1, "end_line": 29, "end_col": 1},
+      "fields": {"Seen by": null} },
+    { "kind": "rule", "id": "RULE-VAT", "text": "Prices shown to customers include VAT." },
+    { "kind": "design", "id": "coupon-field", "short_id": "D-COUPON", "file": "intent/designs/coupon-field.html",
+      "states": [{"name": "valid", "whats": ["CHECKOUT-5"], "rules": [], "line": 19}], "components": ["sf-input", "sf-message"] },
+    { "kind": "component", "id": "sf-input", "file": "intent/designs/system/input.html", "variants": ["default", "success", "error", "disabled", "loading"] },
+    { "kind": "journey", "id": "checkout" },
+    { "kind": "doc", "id": "docs/billing.md", "file": "docs/billing.md" }
+  ],
+  "edges": [
+    { "from": "CHECKOUT", "to": "GROW-ORDERS", "kind": "serves", "file": "intent/what/checkout.md", "line": 3, "col": 7 },
+    { "from": "CHECKOUT-5", "to": "REFERRAL-2", "kind": "clashes", "file": "intent/what/checkout.md", "line": 27, "col": 14 },
+    { "from": "CHECKOUT-5", "to": "coupon-field", "kind": "design", "line": 29 },
+    { "from": "coupon-field", "to": "CHECKOUT-5", "kind": "shows", "line": 19 },
+    { "from": "coupon-field", "to": "sf-input", "kind": "uses" },
+    { "from": "CHECKOUT", "to": "RULE-REFUND", "kind": "mentions", "line": 36 }
+  ],
+  "issues": [ { "code": "clash", "severity": "error", "file": "…", "line": 27, "col": 14, "message": "…", "ids": ["CHECKOUT-5", "REFERRAL-2"] } ]
+}
+```
+
+Edge kinds: `serves` (feature → why), `contains` (feature → what), `clashes`, `needs`, `follows`, `design` (what → design), `shows` (design state → what), `applies` (design state → rule), `uses` (design → component), `mentions` (any hashtag), `links` (Markdown link to a file), `source` (rule → doc).
+
+Lines and columns are 1-based, and columns count characters, not bytes. Every node and edge that came from text has a position.
+
+## 7. Lint rules
+
+Each issue has a stable `code`, a severity, a position, a one-sentence message that says what to do, and the IDs involved. The app's Issues view groups issues by code.
+
+| Code | Severity | Fires when |
+|---|---|---|
+| `parse` | error | Frontmatter is not valid YAML, a required key is missing, or a bold ID is malformed |
+| `duplicate-id` | error | The same ID is defined twice, including retired whats |
+| `broken-link` | error | A field, hashtag, `data-what`/`data-rule`, design name or Markdown link points at nothing |
+| `clash` | error | A `Clashes` pair where both whats are `agreed` or later |
+| `missing-done-when` | warning | A what (not retired) has no `Done when` |
+| `needs-design` | warning | `Seen by: customer` with no `Design` and no design whose `data-what` names it |
+| `says-how` | warning | A what's text or `Done when` contains a how word |
+| `orphan-design` | warning | A design that no what links to and that links to no what |
+| `orphan-why` | warning | A why that no feature lists in `why:` |
+| `source-changed` | warning | A rule's `Source hash` no longer matches its source section |
+| `no-evidence` | warning | A ledger row with empty or unrecognised evidence, or evidence that doesn't fit the status (for example `live` with only `PR #N`) |
+| `unknown-status` | error | A ledger status not listed in `statuses.md`, or a ledger row for an ID that doesn't exist |
+| `retired-linked` | warning | An active what that `Needs` or `Follows` a retired one |
+
+To silence one issue, put `<!-- intent: ignore <code> -->` on the line above it (in Markdown or HTML). Ignored issues are still listed in JSON, with `"ignored": true`.
+
+`examples/shopfront` must produce exactly the 9 issues in `expected-issues.json`. Make that an integration test.
+
+## 8. Config: `intent.toml` (optional, repo root)
+
+```toml
+root = "intent"
+component_prefix = "sf-"
+[evidence]
+agreed = "review PR #N"
+built = "PR #N"
+live = "deploy #N"
+```
+
+Every value has a default, so a repo with no `intent.toml` behaves like the example.
+
+## 9. Writing rules, for people and agents
+
+- To change what a what means, edit it in place; git keeps the history. To stop it being true on purpose, move it to `## Retired` with `Retired:`. Never delete a what that has been agreed or later.
+- New what: the next free number in that prefix. To find the next free number, the parser looks at every ID that has ever existed in the current files, retired whats included.
+- Two branches that create the same ID trigger `duplicate-id` on merge. Renumber the what that has no ledger row.
+- Never edit files outside `intent/` (code aside). Link to them instead.
+- A what says what a user gets, not how it's built. Detail about how goes in `## Notes` or in code.
+
+## 10. What the parser must guarantee
+
+- **Deterministic**: the same files always give byte-identical JSON. Nodes are sorted by file, then by position.
+- **Tolerant**: one bad file never stops the rest from parsing. Its problem becomes an issue.
+- **Incremental**: re-parsing one changed file must not need the others to be read again. Links and lint are then recomputed over the in-memory model. The target is under 50 ms for 500 files.
+- **Positions round-trip**: an edit-by-position patch (`replace span with text`) applied to the file and parsed again gives the expected node.
+
+## 11. Clarifications (decided while planning v1)
+
+These close gaps found by checking the spec against `examples/shopfront`. Each one gets a test in `plumb-core`.
+
+1. **One `says-how` per field, matched by list order.** For each what, the text and `Done when` are checked separately. The word reported is the first one in the `## How words` list that appears in the field (whole-word, case-insensitive). The position is its first occurrence. That is why CHECKOUT-6 ("Cache … Redis") reports `Redis` at col 41: Redis comes before `cache` in the list.
+2. **How words** are read only from list items under `## How words`, split on commas and trimmed. Prose in that section is ignored.
+3. **Where an issue points.**
+   - Link-like issues (`broken-link`, `clash`, and edges in general) point at the value: `Clashes: REFERRAL-2` → the `R`.
+   - What-level issues (`missing-done-when`, `needs-design`, `duplicate-id`) point at the list marker of the what.
+   - Field-level issues (`source-changed`) point at the field key: `Source hash:` → the `S`.
+   - File-level issues (`orphan-design`, `orphan-why`) point at 1:1.
+   - Ledger issues (`no-evidence`, `unknown-status`) point at col 1 of the row.
+4. **Source section and hash.** The section is the heading line through the line before the next heading of the same or a higher level (or end of file). The section is trimmed of leading and trailing whitespace and hashed as UTF-8 with SHA-256. `Source hash` is the first 7 lowercase hex characters. Check: `docs/billing.md#refunds` gives `a879d11`.
+5. **Heading slugs** follow GitHub: lowercase, keep letters, digits, spaces, `-` and `_`, drop everything else, then spaces → `-`. `## 10. What the parser must guarantee` → `10-what-the-parser-must-guarantee`.
+6. **Hashtags.** A `#` starts a hashtag only at the start of a text run or after whitespace, `(` or `[`. So `billing.md#refunds` and URLs are not hashtags.
+   - `#design/<name>` links to a design.
+   - Lowercase (`#checkout`) links to a journey. If no journey matches, that's `broken-link`.
+   - Uppercase with at least one `-` (`#RULE-VAT`, `#CHECKOUT-5`) links to an ID. If no ID matches, that's `broken-link`.
+   - Uppercase with no `-` (`#CHECKOUT`, `#N`) is a link only if that ID exists, and is otherwise ignored. That lets feature IDs be tagged, and keeps `review PR #N` in `statuses.md` quiet.
+7. **Status order and "agreed or later".** Order is the list order in `statuses.md`. A what is active when it is not under `## Retired` and its status is not one named `retired`. `clash` fires only when both whats are active and at `agreed` or later. A what under `## Retired` with no ledger row has status `retired` and needs no evidence.
+8. **Evidence patterns** come from `intent.toml` `[evidence]`. When a status has no entry there, the pattern is the `Evidence:` text in `statuses.md` up to the first `(`, trimmed. `N` matches one or more digits, and patterns are tried longest first, so `review PR #N` wins over `PR #N`. A status with neither (such as `idea`) needs no evidence.
+9. **Design header**: the first HTML comment whose text starts with `intent:`, with `key: value` pairs split on `·`.
+10. **Markdown links** are checked only when relative: no scheme and not starting with `#` or `/`. The `#fragment` is dropped before checking that the file exists. The target becomes a `doc` node with its repo-relative path as the ID.
+11. **Duplicate IDs**: the first definition in output order (file, then offset) wins. Each later one gets a `duplicate-id` issue.
+12. **Ignore comments** are matched by line, in any file type: an issue is ignored when the line directly above its line holds `<!-- intent: ignore <code> -->` with its code.
+13. **Lint acceptance test.** The test compares `code`, `severity`, `file`, `line`, `col` and `ids` as a set. Messages are not compared, because the fixture's messages include hand-written rewrite suggestions. `plumb lint` sorts its output by file, line, col and code.
+14. **CLI.** `[path]` is the repo root (default `.`), and the intent folder is `<path>/<root from intent.toml>`. Exit code `0` means no unignored errors (warnings are fine), `1` means errors, and `2` means a usage or I/O failure.

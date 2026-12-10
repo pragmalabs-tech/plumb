@@ -1,0 +1,13 @@
+[package]
+name = "plumb-ui"
+description = "Plumb's look: design tokens and GPUI primitives. Never depends on plumb-core."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+# GPUI and gpui-component are added at M2 start, pinned exactly (architecture O1).
+[dependencies]
+
+[lints]
+workspace = true

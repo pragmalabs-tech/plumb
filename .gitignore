@@ -1,0 +1,33 @@
+# Rust
+/target/
+**/*.rs.bk
+*.pdb
+
+# insta: pending snapshots are reviewed, never committed
+*.snap.new
+*.pending-snap
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# Editors
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# Claude Code: shared settings are committed, personal ones are not
+.claude/settings.local.json
+
+# Local env and secrets
+.env
+.env.*
+!.env.example
+
+# Build output of the app bundle
+/dist/
+*.dmg

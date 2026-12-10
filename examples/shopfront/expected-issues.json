@@ -1,0 +1,103 @@
+{
+  "root": "intent",
+  "issues": [
+    {
+      "code": "clash",
+      "severity": "error",
+      "file": "intent/what/checkout.md",
+      "line": 27,
+      "col": 14,
+      "message": "CHECKOUT-5 clashes with REFERRAL-2, and both are agreed or later. One of them must change.",
+      "ids": [
+        "CHECKOUT-5",
+        "REFERRAL-2"
+      ]
+    },
+    {
+      "code": "source-changed",
+      "severity": "warning",
+      "file": "intent/_foundation/rules.md",
+      "line": 11,
+      "col": 5,
+      "message": "docs/billing.md#refunds changed since RULE-REFUND was checked (now a879d11, rule says 5d1c0a2). The rule may no longer match its source.",
+      "ids": [
+        "RULE-REFUND"
+      ]
+    },
+    {
+      "code": "broken-link",
+      "severity": "error",
+      "file": "intent/what/referral-credit.md",
+      "line": 16,
+      "col": 13,
+      "message": "Design: referral-banner-v2 points to intent/designs/referral-banner-v2.html, which doesn't exist.",
+      "ids": [
+        "REFERRAL-1"
+      ]
+    },
+    {
+      "code": "orphan-design",
+      "severity": "warning",
+      "file": "intent/designs/referral-banner.html",
+      "line": 1,
+      "col": 1,
+      "message": "No what links to this design (no Design: line and no data-what).",
+      "ids": []
+    },
+    {
+      "code": "orphan-why",
+      "severity": "warning",
+      "file": "intent/why/fewer-support-tickets.md",
+      "line": 1,
+      "col": 1,
+      "message": "No feature lists FEWER-TICKETS in its why:.",
+      "ids": [
+        "FEWER-TICKETS"
+      ]
+    },
+    {
+      "code": "missing-done-when",
+      "severity": "warning",
+      "file": "intent/what/referral-credit.md",
+      "line": 21,
+      "col": 1,
+      "message": "REFERRAL-3 has no Done when.",
+      "ids": [
+        "REFERRAL-3"
+      ]
+    },
+    {
+      "code": "needs-design",
+      "severity": "warning",
+      "file": "intent/what/referral-credit.md",
+      "line": 17,
+      "col": 1,
+      "message": "REFERRAL-2 is seen by customers but has no Design.",
+      "ids": [
+        "REFERRAL-2"
+      ]
+    },
+    {
+      "code": "says-how",
+      "severity": "warning",
+      "file": "intent/what/checkout.md",
+      "line": 30,
+      "col": 41,
+      "message": "CHECKOUT-6 says how, not what (\"Redis\"). Rewrite it as an outcome, e.g. \"Checking a coupon takes under 300 ms\", or move the detail to ## Notes.",
+      "ids": [
+        "CHECKOUT-6"
+      ]
+    },
+    {
+      "code": "no-evidence",
+      "severity": "warning",
+      "file": "intent/_foundation/status.md",
+      "line": 13,
+      "col": 1,
+      "message": "RETRY-1 is marked live with no evidence. Live needs deploy #N.",
+      "ids": [
+        "RETRY-1"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+---
+id: READ
+why: [FAST-LOOP]
+journey: read
+owner: hien
+---
+
+# Read intent with live links
+
+Markdown opens rendered, and every ID, hashtag, field and file link in it can be hovered and followed.
+
+## Why
+
+People read intent far more often than they write it. Reading should feel like a document, with links that answer "what is this?" without leaving the page.
+
+## What
+
+- **READ-1** A Markdown file opens rendered, with every link the parser found styled as a link.
+  - Done when: checkout.md shows its IDs, field values and the Billing link with a dotted underline.
+  - Follows: RULE-READ-FIRST, RULE-QUIET-LOOK
+  - Needs: SHELL-1, PARSE-6
+- **READ-2** Clicking a link opens its target, scrolled to it, and the target flashes once.
+  - Done when: clicking REFERRAL-2 opens referral-credit.md at that what with one flash.
+  - Needs: READ-1
+- **READ-3** Hovering a link for 300 ms shows a card with the ID, status, place, text and clashes.
+  - Done when: hovering REFERRAL-2 shows its agreed pill, referral-credit.md:17 and the clash with CHECKOUT-5.
+  - Needs: READ-1
+- **READ-4** The card offers Open, Show in tree, and Send to terminal; sending types the place and never presses Enter.
+  - Done when: each button does exactly what the scope doc says, checked by hand on examples/shopfront.
+  - Follows: RULE-ONE-RESULT, RULE-REAL-SHELL
+  - Needs: READ-3
+- **READ-5** Each what shows its status from the ledger, and hovering the status shows the evidence.
+  - Done when: CHECKOUT-5 shows built, and hovering it shows PR #318.
+  - Needs: READ-1
+- **READ-6** A broken link has a wavy orange underline, and its card explains the problem and offers Fix with Claude.
+  - Done when: REFERRAL-1's design link is wavy, and its card shows the issue message.
+  - Needs: READ-3
+- **READ-7** The Links tab lists what the current file points to and what points to it, grouped by kind.
+  - Done when: checkout.md's Links tab shows REFERRAL-2 under clashes and coupon-field under designs.
+  - Needs: READ-1

@@ -1,0 +1,370 @@
+//! The model `plumb graph --json` prints and the app keeps in memory
+//! (format-spec §6). Fields are only ever added, never renamed.
+//!
+//! Field order in these structs is the JSON key order; keep it stable.
+
+use std::collections::BTreeMap;
+use std::sync::Arc;
+
+use serde::Serialize;
+
+use crate::text::{Pos, Span};
+
+/// An ID, a design name, a journey name or a repo-relative doc path. Cheap to clone.
+pub type Id = Arc<str>;
+
+/// A repo-relative path with `/` separators, such as `intent/what/checkout.md`.
+pub type RelPath = Arc<str>;
+
+pub const MODEL_VERSION: u32 = 1;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum NodeKind {
+    Why,
+    Feature,
+    What,
+    Rule,
+    Design,
+    Component,
+    Journey,
+    Doc,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Node {
+    pub kind: NodeKind,
+    pub id: Id,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub summary: Option<String>,
+    pub file: RelPath,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub span: Option<Span>,
+    #[serde(flatten)]
+    pub data: NodeData,
+}
+
+/// The fields that depend on the node's kind.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(untagged)]
+pub enum NodeData {
+    Why(WhyData),
+    Feature(FeatureData),
+    What(WhatData),
+    Rule(RuleData),
+    Design(DesignData),
+    Component(ComponentData),
+    /// Journeys and docs carry nothing beyond the common fields.
+    None(Empty),
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+pub struct Empty {}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+pub struct WhyData {
+    /// `metric`, `target`, `now`, `owner` and any unknown frontmatter keys.
+    pub fields: BTreeMap<String, String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+pub struct FeatureData {
+    pub why: Vec<Id>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub journey: Option<Id>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub fields: BTreeMap<String, String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+pub struct WhatData {
+    pub feature: Id,
+    pub text: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub done_when: Option<String>,
+    pub retired: bool,
+    /// From the ledger only. A what with no row is the first status (`idea`).
+    pub status: Id,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub status_since: Option<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub evidence: Vec<String>,
+    /// Unknown field keys, kept and shown, not linted.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub fields: BTreeMap<String, String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+pub struct RuleData {
+    pub text: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub source: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub source_hash: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+pub struct DesignData {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub short_id: Option<String>,
+    pub states: Vec<DesignState>,
+    pub components: Vec<Id>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+pub struct DesignState {
+    pub name: String,
+    pub whats: Vec<Id>,
+    pub rules: Vec<Id>,
+    pub line: u32,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+pub struct ComponentData {
+    pub variants: Vec<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum EdgeKind {
+    /// feature → why
+    Serves,
+    /// feature → what
+    Contains,
+    Clashes,
+    Needs,
+    Follows,
+    /// what → design
+    Design,
+    /// design state → what
+    Shows,
+    /// design state → rule
+    Applies,
+    /// design → component
+    Uses,
+    /// any hashtag
+    Mentions,
+    /// Markdown link to a file
+    Links,
+    /// rule → doc
+    Source,
+}
+
+/// One link, stored once with the position where it was written.
+/// `Graph` gives every node both its outgoing and incoming edges.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Edge {
+    pub from: Id,
+    pub to: Id,
+    pub kind: EdgeKind,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub file: Option<RelPath>,
+    #[serde(flatten, skip_serializing_if = "Option::is_none")]
+    pub at: Option<Pos>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Severity {
+    Error,
+    Warning,
+}
+
+/// Lint codes (format-spec §7). The names are stable: tools and ignore comments use them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Code {
+    Parse,
+    DuplicateId,
+    BrokenLink,
+    Clash,
+    MissingDoneWhen,
+    NeedsDesign,
+    SaysHow,
+    OrphanDesign,
+    OrphanWhy,
+    SourceChanged,
+    NoEvidence,
+    UnknownStatus,
+    RetiredLinked,
+}
+
+impl Code {
+    pub const ALL: [Code; 13] = [
+        Code::Parse,
+        Code::DuplicateId,
+        Code::BrokenLink,
+        Code::Clash,
+        Code::MissingDoneWhen,
+        Code::NeedsDesign,
+        Code::SaysHow,
+        Code::OrphanDesign,
+        Code::OrphanWhy,
+        Code::SourceChanged,
+        Code::NoEvidence,
+        Code::UnknownStatus,
+        Code::RetiredLinked,
+    ];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Code::Parse => "parse",
+            Code::DuplicateId => "duplicate-id",
+            Code::BrokenLink => "broken-link",
+            Code::Clash => "clash",
+            Code::MissingDoneWhen => "missing-done-when",
+            Code::NeedsDesign => "needs-design",
+            Code::SaysHow => "says-how",
+            Code::OrphanDesign => "orphan-design",
+            Code::OrphanWhy => "orphan-why",
+            Code::SourceChanged => "source-changed",
+            Code::NoEvidence => "no-evidence",
+            Code::UnknownStatus => "unknown-status",
+            Code::RetiredLinked => "retired-linked",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Code> {
+        Code::ALL.into_iter().find(|c| c.as_str() == s)
+    }
+
+    pub fn severity(self) -> Severity {
+        match self {
+            Code::Parse
+            | Code::DuplicateId
+            | Code::BrokenLink
+            | Code::Clash
+            | Code::UnknownStatus => Severity::Error,
+            _ => Severity::Warning,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Issue {
+    pub code: Code,
+    pub severity: Severity,
+    pub file: RelPath,
+    #[serde(flatten)]
+    pub pos: Pos,
+    /// One sentence that says what to do.
+    pub message: String,
+    pub ids: Vec<Id>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub ignored: bool,
+}
+
+impl Issue {
+    /// Output order (format-spec §11.13): file, line, col, code.
+    pub fn sort_key(&self) -> (&str, Pos, Code) {
+        (&self.file, self.pos, self.code)
+    }
+}
+
+/// The whole model. Derived: rebuilt from the per-file models after every change.
+#[derive(Debug, Clone, Serialize)]
+pub struct Graph {
+    pub version: u32,
+    pub root: String,
+    pub nodes: Vec<Node>,
+    pub edges: Vec<Edge>,
+    pub issues: Vec<Issue>,
+}
+
+impl Graph {
+    pub fn empty(root: impl Into<String>) -> Self {
+        Graph {
+            version: MODEL_VERSION,
+            root: root.into(),
+            nodes: Vec::new(),
+            edges: Vec::new(),
+            issues: Vec::new(),
+        }
+    }
+
+    pub fn error_count(&self) -> usize {
+        self.issues
+            .iter()
+            .filter(|i| !i.ignored && i.severity == Severity::Error)
+            .count()
+    }
+
+    pub fn node(&self, id: &str) -> Option<&Node> {
+        // A by-id index arrives with `link` (architecture §4.2); linear is fine until then.
+        self.nodes.iter().find(|n| &*n.id == id)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn code_names_round_trip() {
+        for c in Code::ALL {
+            assert_eq!(Code::parse(c.as_str()), Some(c));
+            assert_eq!(
+                serde_json::to_value(c).unwrap(),
+                serde_json::Value::from(c.as_str())
+            );
+        }
+    }
+
+    #[test]
+    fn severities_match_spec_table() {
+        let errors: Vec<_> = Code::ALL
+            .into_iter()
+            .filter(|c| c.severity() == Severity::Error)
+            .map(Code::as_str)
+            .collect();
+        assert_eq!(
+            errors,
+            [
+                "parse",
+                "duplicate-id",
+                "broken-link",
+                "clash",
+                "unknown-status"
+            ]
+        );
+    }
+
+    #[test]
+    fn issue_json_matches_expected_issues_shape() {
+        let issue = Issue {
+            code: Code::Clash,
+            severity: Severity::Error,
+            file: "intent/what/checkout.md".into(),
+            pos: Pos { line: 27, col: 14 },
+            message: "m".into(),
+            ids: vec!["CHECKOUT-5".into(), "REFERRAL-2".into()],
+            ignored: false,
+        };
+        assert_eq!(
+            serde_json::to_string(&issue).unwrap(),
+            r#"{"code":"clash","severity":"error","file":"intent/what/checkout.md","line":27,"col":14,"message":"m","ids":["CHECKOUT-5","REFERRAL-2"]}"#
+        );
+    }
+
+    #[test]
+    fn node_json_is_flat() {
+        let node = Node {
+            kind: NodeKind::Rule,
+            id: "RULE-VAT".into(),
+            title: None,
+            summary: None,
+            file: "intent/_foundation/rules.md".into(),
+            span: None,
+            data: NodeData::Rule(RuleData {
+                text: "Prices shown to customers include VAT.".into(),
+                ..Default::default()
+            }),
+        };
+        assert_eq!(
+            serde_json::to_string(&node).unwrap(),
+            r#"{"kind":"rule","id":"RULE-VAT","file":"intent/_foundation/rules.md","text":"Prices shown to customers include VAT."}"#
+        );
+    }
+}

@@ -1,0 +1,46 @@
+---
+id: SHELL
+why: [FEELS-NATIVE, FAST-LOOP]
+journey: open
+owner: hien
+---
+
+# Open a repo in a native window
+
+Opening a folder shows its intent at once, in a quiet window that looks and feels like the person's editor.
+
+## Why
+
+First impressions decide whether Plumb stays open. The window has to be fast, calm, and laid out the same way every time.
+
+## What
+
+- **SHELL-1** Opening a folder shows the project panel, tabs, view switcher, right dock and status bar.
+  - Done when: ⌘O on examples/shopfront shows the layout from the read screen, at the sizes in the design reference.
+  - Follows: RULE-QUIET-LOOK
+  - Needs: PARSE-1
+- **SHELL-2** Each file in the project panel shows how many issues it has; clicking the count shows those issues.
+  - Done when: checkout.md shows 2, and clicking it opens Issues filtered to that file.
+  - Needs: SHELL-1, LINT-15
+- **SHELL-3** Edits made outside Plumb show up within 200 ms.
+  - Done when: saving a file in another editor updates the status bar count within 200 ms.
+  - Follows: RULE-BUDGETS
+  - Needs: PARSE-5
+- **SHELL-4** The status bar shows issue counts, what the repo contains, and how long ago it was read.
+  - Done when: examples/shopfront shows "9 issues · intent: 4 whys · 4 features · 11 whats · 5 rules".
+  - Needs: SHELL-1
+- **SHELL-5** Views that are not built yet show as disabled, with a "later" tooltip.
+  - Done when: Board, Designs and Agent can't be clicked and show the tooltip on hover.
+  - Follows: RULE-ONE-RESULT
+  - Needs: SHELL-1
+- **SHELL-6** ⌘P finds a file by name or a what by ID.
+  - Done when: typing CHECKOUT-5 and pressing Enter opens checkout.md at that what.
+  - Needs: SHELL-1
+- **SHELL-7** Plumb opens fast and stays light.
+  - Done when: cold start to first frame is under 300 ms, and the release app is under 30 MB.
+  - Follows: RULE-BUDGETS
+  - Needs: SHELL-1
+- **SHELL-8** Every control that appears in more than one place looks and behaves the same everywhere.
+  - Done when: the gallery shows every shared control, and the shell screens use only those controls.
+  - Follows: RULE-SAME-LOOK, RULE-QUIET-LOOK
+  - Needs: SHELL-1

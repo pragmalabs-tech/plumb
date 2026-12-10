@@ -1,0 +1,23 @@
+<!doctype html>
+<!-- intent: design · id: D-TOTALS -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Checkout totals</title>
+<link rel="stylesheet" href="system/tokens.css">
+<script type="module" src="system/components.js"></script>
+</head>
+<body class="sf-page">
+<h1>Checkout totals</h1>
+<p>The summary above the pay button. Prices include VAT, see #RULE-VAT.</p>
+
+<section data-state="default" data-what="CHECKOUT-1" data-rule="RULE-PRICE">
+  <dl class="sf-totals">
+    <dt>Items</dt><dd>€84.00</dd>
+    <dt>Delivery</dt><dd>€4.90</dd>
+    <dt>Total, VAT included</dt><dd><strong>€88.90</strong></dd>
+  </dl>
+  <sf-button>Pay €88.90</sf-button>
+</section>
+</body>
+</html>

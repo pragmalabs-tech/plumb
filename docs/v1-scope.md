@@ -1,0 +1,141 @@
+# Plumb v1 prototype: scope and flows
+
+Plumb wraps a git repo (GitHub stays the host) and Claude Code (it runs in the built-in terminal). It does one job: it makes the **why** and **what** of a product easy to read, link, check and fix. It doesn't host code, run agents on its own, or replace PRs.
+
+The first prototype proves this loop: **open a repo → read intent with live links → see problems → fix them with Claude in the terminal → see the problems go away.**
+
+## Milestones, in order
+
+Each milestone ends with something that runs and has tests. Don't start one until the one before it works.
+
+| # | Milestone | Done when |
+|---|---|---|
+| M1 | `plumb-core` crate and `plumb` CLI | `plumb lint examples/shopfront` prints exactly the 9 issues in `expected-issues.json`, `plumb graph --json` is deterministic, and the tests pass |
+| M2 | App shell | Opening a folder shows the window: project panel, tabs, view switcher, right dock, status bar. Edits made outside the app re-parse within 200 ms |
+| M3 | Read view and Source | Markdown renders with link styling and a hover card; ⌘/ flips to Source at the same what; saving re-parses |
+| M4 | Terminal in the right dock | A zsh runs in the repo root, with a context chip, Insert, `@ID` expansion, and IDs in output turned into links |
+| M5 | Tree view | why → feature → what, with status pills and clash borders; selecting a node shows it in the dock |
+| M6 | Issues view and Fix with Claude | Issues are grouped by code; Fix with Claude opens a terminal tab on a new branch and runs `claude` with an editable prompt |
+
+## Out of scope for v1
+
+Board view, the rendered design and component pages, the Designs gallery, the Agent kit screen, the GitHub Action that writes the ledger, "Fix all", multi-repo, settings UI, themes other than dark. The screens for these are in `design/` so the layout leaves room for them, but nothing for them gets built.
+
+Design links in v1 open the HTML file in the system browser. That's enough to prove the links work.
+
+## Layout (all views)
+
+```
+┌ title bar: traffic lights · repo name · branch ·· view switcher ·· Terminal toggle ┐
+│ project │ tabs                                          │ right dock              │
+│ panel   │ breadcrumb · Rendered | Source                │ [Panel tab][Terminal]   │
+│ 240px   │ main view                                     │ 300–440px, resizable    │
+├─────────┴───────────────────────────────────────────────┴─────────────────────────┤
+│ status bar: ⚠ N issues · intent: whys · features · whats · rules · parsed N ms ago │
+└───────────────────────────────────────────────────────────────────────────────────┘
+```
+
+- **Look**: Zed, not a web page. Dark, quiet chrome, 12–13 px Inter for UI, JetBrains Mono for code and IDs, and a serif (Source Serif 4) only for rendered prose. Colours are in `design/README.md`.
+- **Right dock**: a tab strip with two tabs. The first is the current view's panel (Links on Read, Intent on Source, Selected on Tree, Fix with Claude on Issues). The second is always **Terminal**. The terminal is one session that persists across views; switching tabs or views never kills it.
+- **View switcher**: Read · Tree · Issues N. Board, Designs and Agent are shown disabled with a "later" tooltip.
+
+## Every control and what it does
+
+Each control has a defined result. If you can't say what a button does in one line, don't add it.
+
+### Project panel
+
+| Control | Result |
+|---|---|
+| Click a file | Opens it in a tab: Markdown in Read, HTML in the system browser, anything else in Source |
+| ⚠ badge on a file | The issue count for that file. Clicking it opens Issues filtered to the file |
+| `ledger` hint on `status.md` | None; it's a label |
+
+### Read view (default for `.md`)
+
+| Control | Result |
+|---|---|
+| Link (dotted underline) | Every ID, hashtag, field value and file link the parser found. Click opens the target in a tab, scrolled to its span, and the target flashes once |
+| Hover a link for 300 ms | A card with the ID, status pill, `file:line`, the text, and its clashes. Buttons: **Open ↵**, **Show in tree** (Tree view, node selected), **Send to terminal** (types `path:line` at the prompt, never presses Enter) |
+| Status pill next to a what | Read-only, from the ledger. Hover shows the evidence |
+| Broken link | Wavy orange underline. Hover shows the issue message, and the card's button is **Fix with Claude** |
+| Rendered \| Source, ⌘/ | Switches to Source with the cursor on the same what. ⌘/ again comes back at the same place |
+| Links tab in the dock | Outgoing and incoming links for the current file, grouped by kind. Click opens |
+
+### Source view
+
+| Control | Result |
+|---|---|
+| Editor | Plain text editor with Markdown highlighting. gpui-component's editor is fine |
+| Inlay after a what line | Status and evidence (`● built · PR #318`), read-only |
+| Wavy underline | A lint issue at that span. Hover shows the message |
+| Save, ⌘S | Writes the file and re-parses. Issues update everywhere |
+| Problems panel (bottom) | Issues for this file. Click puts the cursor on the issue |
+| Intent tab in the dock | What the parser read for the what under the cursor, including the JSON |
+
+### Tree view
+
+| Control | Result |
+|---|---|
+| Node | Click selects it, and the dock's Selected tab shows its details. Double-click opens it in Read |
+| Orange border | The what is in a clash |
+| Edges | Drawn from the parsed graph, never stored |
+
+### Issues view
+
+| Control | Result |
+|---|---|
+| Group header | An issue code and its count. Clicking folds the group |
+| Issue row | Click selects it and fills the Fix with Claude tab. Double-click opens the file at the issue |
+| **Fix with Claude** on a row | Selects the row and focuses the Fix tab |
+| Fix tab: context chips | The files that go with the prompt: the issue's file, the files of linked IDs, and `_foundation/rules.md` when a rule is involved. Each chip can be removed |
+| Fix tab: prompt | An editable textarea pre-filled from a template per issue code (below) |
+| **Send to Claude** | Opens a new terminal tab and runs `git switch -c intent/fix-<code>-<id>`, then `claude "<prompt>"`, limited to edits under `intent/` (see CLAUDE.md). The person watches and answers Claude there. When Claude stops, the app re-parses and the issue goes away if it's fixed. Committing is the person's job, in the terminal |
+| **Copy prompt** | Copies the prompt with its file list |
+| **Ignore…** | Adds `<!-- intent: ignore <code> -->` on the line above the issue, after asking for confirmation. Ignored issues are hidden but still counted in the status bar as "N ignored" |
+
+Prompt template, for a clash:
+
+```
+CHECKOUT-5 (one coupon per order) clashes with REFERRAL-2 (credit stacks with one coupon). Both are agreed.
+Read the files below. Reply with three ways to resolve it and the one you recommend.
+Don't edit anything until I pick one. Then edit only files in intent/, and never code.
+Files: @intent/what/checkout.md @intent/what/referral-credit.md @intent/_foundation/rules.md
+```
+
+Write one template for each issue code. Keep them in `crates/plumb-app/src/prompts/*.md` so they can be changed without touching code.
+
+### Terminal (right dock)
+
+| Control | Result |
+|---|---|
+| ⌃` | Shows the dock with the Terminal tab focused, from anywhere. Pressed again, it returns focus to where it was |
+| Shell | The user's `$SHELL` in the repo root, with no wrapper and no changed prompt |
+| Context chip | Shows the current context: the what under the cursor in Read or Source, the selected node in Tree, or the selected issue |
+| **Insert ⌘⇧I** | Types the context as `path:line` at the cursor. Never presses Enter |
+| `@ID` while typing | When `@` + a known ID is followed by space or Enter, the app replaces it with `@path:line` before forwarding the key. The app owns the keystrokes it sends to the PTY, so this works in any program, `claude` included |
+| IDs and `path:line` in output | Detected in the visible grid. ⌘-hover underlines them, ⌘-click opens them. Same behaviour as Zed's terminal links |
+| `+` | A new terminal tab. Fix with Claude also creates tabs |
+
+## Keyboard
+
+| Key | Action |
+|---|---|
+| ⌘O | Open repo folder |
+| ⌘P | Quick open by file name or ID (`CHECKOUT-5` jumps to the what) |
+| ⌘/ | Rendered ↔ Source |
+| ⌘1 / ⌘2 / ⌘3 | Read / Tree / Issues |
+| ⌃` | Terminal |
+| ⌘⇧I | Insert context into the terminal |
+| ⌘S | Save |
+| ⌘W | Close tab |
+
+## Decided defaults
+
+These were open questions. They're decided now so the work isn't blocked; change them only with a reason.
+
+- **IDs** are free prefix plus number, unique across the repo, and never reused. A clash between branches is caught by `duplicate-id`; renumber the what that has no ledger row.
+- **Whats** live only inside feature files, under `## What`. There are no standalone what files.
+- **Status** is read only from the ledger. In v1 the app reads it and lints it, but never writes it.
+- **Evidence** forms are `review PR #N`, `PR #N` and `deploy #N`. They're checked against the status for shape only; GitHub isn't called in v1.
+- **The app writes** only files under `intent/` that the person edits in Source. Fix with Claude edits on a branch. The app never commits or pushes.

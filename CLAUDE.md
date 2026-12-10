@@ -1,0 +1,79 @@
+# Plumb
+
+A native desktop app (Rust + GPUI, styled like Zed) for managing the **why** and **what** of a product. They live as plain files in the product's own repo, under `intent/`. Plumb is a wrapper: git and GitHub stay the source of truth, and Claude Code runs in Plumb's built-in terminal. No lock-in: delete the app and the files still make sense.
+
+**This repo is the first one built with Plumb.** Its own plan is in `intent/`, in the format it implements, and `plumb lint .` runs on it.
+
+## Read these before writing code
+
+1. `docs/format-spec.md`: the file format and the parser contract. §11 has the clarifications decided while planning. This is the most important document.
+2. `docs/v1-scope.md`: milestones, every control and what it does, and what is out of scope.
+3. `docs/architecture.md`: crates, types, budgets, dependencies, the reusable UI layer, and the self-hosting loop.
+4. `intent/`: what Plumb must do, as whys, features and whats. Find the whats for the milestone you are working on.
+5. `design/README.md`, then `design/screens/` (PNG for the look, HTML for exact sizes and colours).
+6. `examples/shopfront/`: the fixture repo and `expected-issues.json`.
+
+## Build order
+
+Milestones M1 to M6 in `docs/v1-scope.md`, one at a time. M1 (core + CLI) has no UI and must be solid first. Everything else is a view over its model.
+
+## Workspace layout
+
+```
+crates/
+  plumb-core/   parse, model, link, lint, patch. No UI, no GPUI, no threads
+  plumb-cli/    binary `plumb`: lint, graph --json, show <ID>, status <ID>
+  plumb-ui/     theme + primitives on GPUI. Never depends on plumb-core
+  plumb-term/   terminal widget. Never depends on plumb-core
+  plumb-app/    the desktop app, joins everything
+intent/                Plumb's own intent
+examples/shopfront/    fixture (its issues are deliberate; do not "fix" them)
+docs/  design/
+```
+
+The format keeps its own names (`intent/`, `intent.toml`, `<!-- intent: … -->`). Only the tool is called Plumb.
+
+## Technical choices
+
+See `docs/architecture.md` §6 for every dependency and the reason for it. In short:
+
+- `pulldown-cmark` with `into_offset_iter()`, plus a `LineIndex` (columns count chars).
+- Frontmatter split by hand, parsed with `saphyr` (`MarkedYaml` for positions).
+- `html5ever` tokenizer only, no DOM.
+- `sha2`, `serde`/`serde_json`, `toml`, `lexopt` (not clap), `insta`, `notify`.
+- No regex crate, no async runtime.
+- GPUI: pin the source and exact versions at M2 start (architecture §6 / O1). Until then no crate depends on GPUI.
+- Terminal: `alacritty_terminal`. Zed's terminal crates are GPL: read them for the approach and copy nothing.
+- macOS first. Linux should compile. Windows isn't needed for v1.
+
+## Rules for plumb-core
+
+- Never panic on user files. Every problem becomes an issue with a position. `unwrap`, `expect` and indexing are denied by clippy in this crate.
+- Deterministic output: nodes are sorted by file, then by offset.
+- `plumb lint examples/shopfront --json` matches `expected-issues.json` under the comparison rules in format-spec §11.13. That's the M1 acceptance test.
+- Incremental: re-parse the changed file, then rebuild links and lint in memory. Budgets are in architecture §5.
+- Expose the model as plain Rust structs. The app never re-parses text.
+
+## Rules for the UI
+
+- `plumb-ui` holds the look: tokens from `design/README.md`, primitives, rich text, hover card. It never imports intent types. Map domain data to UI data in `plumb-app/src/present.rs`.
+- Every new primitive goes in the gallery example (`cargo run -p plumb-ui --example gallery`).
+- Read before you write: Markdown opens **Rendered**, and ⌘/ switches to Source.
+- Every button has exactly the result written in `docs/v1-scope.md`. If a control seems missing, add it to the doc and to `intent/` first.
+- Native, quiet, dark, like Zed. No web-style cards, shadows (except the hover card) or big radii.
+- The terminal is a real shell. The only rewrite is `@ID` expansion.
+- **Fix with Claude** runs `claude` in a terminal tab, on a new branch, allowed to edit only `intent/`. The app never commits, pushes, or edits files outside `intent/`.
+
+## Self-hosting loop
+
+- Before starting a piece of work, find its what in `intent/what/`. If none exists, add one (the next free number, with a `Done when`) before writing code.
+- End each commit message with one trailer line per what it makes true: `What: PARSE-3`.
+- When a what is done, add its ledger row in `intent/_foundation/status.md` in the same PR (`built`, `PR #N`).
+- When you change a doc section that a rule names in `Source:`, `plumb lint .` reports `source-changed`. Recheck the rule, then update its `Source hash`.
+- `plumb lint .` must report no errors before each commit, from the end of M1 on.
+
+## Working style
+
+- Small commits, one milestone at a time. Run `cargo fmt`, `cargo clippy --all-targets -- -D warnings` and `cargo test` before each commit.
+- When the format spec is unclear, choose the simplest reading, add it to format-spec §11, and add a test.
+- Keep `docs/progress.md` short: what works, what's next, and decisions made.

@@ -1,0 +1,29 @@
+<!doctype html>
+<!-- intent: design · id: D-COUPON -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Coupon field</title>
+<link rel="stylesheet" href="system/tokens.css">
+<script type="module" src="system/components.js"></script>
+</head>
+<body class="sf-page">
+<h1>Coupon field</h1>
+<p>Where a customer types a coupon at checkout. #checkout</p>
+
+<section data-state="empty" data-what="CHECKOUT-6" data-rule="RULE-A11Y">
+  <sf-input placeholder="Coupon code"></sf-input>
+  <sf-button variant="secondary">Apply</sf-button>
+</section>
+
+<section data-state="valid" data-what="CHECKOUT-5">
+  <sf-input value="SPRING10" tone="success"></sf-input>
+  <sf-message tone="success">SPRING10 applied</sf-message>
+</section>
+
+<section data-state="invalid" data-what="CHECKOUT-6" data-rule="RULE-COPY">
+  <sf-input value="SPRNG10" tone="error"></sf-input>
+  <sf-message tone="error">This code isn't valid. Check the spelling and try again.</sf-message>
+</section>
+</body>
+</html>

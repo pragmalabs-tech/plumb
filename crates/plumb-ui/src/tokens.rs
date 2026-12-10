@@ -1,0 +1,86 @@
+//! Design tokens from `design/README.md`. The one place colours and sizes are written down.
+//! `theme` (M2) turns these into GPUI colours.
+
+/// An sRGB colour as `0xRRGGBB`.
+pub type Rgb = u32;
+
+pub mod color {
+    use super::Rgb;
+
+    pub const BG_APP: Rgb = 0x111214;
+    pub const BG_EDITOR: Rgb = 0x191A1D;
+    pub const BG_PANEL: Rgb = 0x1E2024;
+    pub const BG_CHROME: Rgb = 0x232529;
+    pub const BG_SELECTED: Rgb = 0x2A3550;
+    pub const BG_HOVER_ROW: Rgb = 0x252A36;
+    pub const BORDER: Rgb = 0x2E3138;
+    pub const BORDER_STRONG: Rgb = 0x383B43;
+    pub const TEXT: Rgb = 0xE3E5E8;
+    pub const TEXT_MUTED: Rgb = 0x9DA3AE;
+    pub const TEXT_FAINT: Rgb = 0x6B7280;
+    pub const ACCENT: Rgb = 0x8AB4F8;
+    pub const LINK: Rgb = 0xAECBFA;
+    pub const LINK_UNDERLINE: Rgb = 0x6B7FAF;
+    pub const ID: Rgb = 0xF2B28A;
+    pub const WARN: Rgb = 0xE8925A;
+}
+
+/// A pill's colours. The app maps statuses to tones; this crate knows only tones.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Tone {
+    Idea,
+    Agreed,
+    Built,
+    Live,
+    /// For statuses a repo adds itself.
+    Neutral,
+}
+
+impl Tone {
+    /// `(background, foreground)`.
+    pub const fn colors(self) -> (Rgb, Rgb) {
+        match self {
+            Tone::Idea | Tone::Neutral => (0x26282D, 0xC5C9D0),
+            Tone::Agreed => (0x1F2A44, 0xAECBFA),
+            Tone::Built => (0x2A2140, 0xD6C8F7),
+            Tone::Live => (0x1B2A20, 0x9FD3A8),
+        }
+    }
+}
+
+/// Sizes in logical pixels.
+pub mod size {
+    pub const TITLE_BAR: f32 = 36.;
+    pub const TAB_STRIP: f32 = 32.;
+    pub const STATUS_BAR: f32 = 24.;
+    pub const PROJECT_PANEL: f32 = 240.;
+    pub const DOCK_MIN: f32 = 300.;
+    pub const DOCK_MAX: f32 = 440.;
+    pub const BUTTON_HEIGHT: f32 = 24.;
+    pub const BUTTON_RADIUS: f32 = 4.;
+    pub const PILL_RADIUS: f32 = 9.;
+    pub const ROW_ACCENT_BAR: f32 = 2.;
+    pub const HOVER_DELAY_MS: u64 = 300;
+
+    const _: () = assert!(DOCK_MIN < DOCK_MAX);
+}
+
+pub mod font {
+    pub const UI: &str = ".SystemUIFont";
+    pub const UI_SIZE: f32 = 13.;
+    pub const CAPTION_SIZE: f32 = 11.;
+    pub const MONO: &str = "JetBrains Mono";
+    pub const MONO_SIZE: f32 = 12.;
+    pub const PROSE: &str = "Source Serif 4";
+    pub const PROSE_SIZE: f32 = 15.;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn neutral_matches_idea() {
+        assert_eq!(Tone::Neutral.colors(), Tone::Idea.colors());
+    }
+}

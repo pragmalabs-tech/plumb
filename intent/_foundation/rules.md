@@ -1,0 +1,33 @@
+# Rules
+
+What every Plumb what must respect. Each rule comes from a section of the docs, so when the docs change, `plumb lint .` says which rules to recheck.
+
+## Rules
+
+- **RULE-DETERMINISTIC** The same files always give byte-identical output, sorted by file and then by position.
+  - Source: docs/format-spec.md#10-what-the-parser-must-guarantee
+  - Source hash: 49c2502
+- **RULE-TOLERANT** One bad file never stops the rest from being read; its problem becomes an issue with a position.
+  - Source: docs/format-spec.md#10-what-the-parser-must-guarantee
+  - Source hash: 49c2502
+- **RULE-LOCAL-WRITES** Plumb writes only files under `intent/`, only when the person saves or approves, and never commits or pushes.
+  - Source: docs/v1-scope.md#decided-defaults
+  - Source hash: b765de9
+- **RULE-ONE-RESULT** Every control has exactly one result, written in the scope doc before it is built.
+  - Source: docs/v1-scope.md#every-control-and-what-it-does
+  - Source hash: 8ae8e1b
+- **RULE-REAL-SHELL** The terminal is the person's own shell; the only thing Plumb rewrites is `@ID`.
+  - Source: docs/v1-scope.md#terminal-right-dock
+  - Source hash: a7c9db3
+- **RULE-QUIET-LOOK** Every screen is native, quiet and dark, with the colours and sizes from the design reference.
+  - Source: design/README.md#look
+  - Source hash: ea362c2
+- **RULE-READ-FIRST** Markdown opens rendered; the source is one key away.
+  - Source: CLAUDE.md#rules-for-the-ui
+  - Source hash: ffd003f
+- **RULE-BUDGETS** Plumb stays inside its speed and size budgets, and each budget is checked by a test or in CI.
+  - Source: docs/architecture.md#5-budgets-tested-not-hoped-for
+  - Source hash: ebfe381
+- **RULE-SAME-LOOK** A control that appears in two places looks and behaves the same in both.
+  - Source: docs/architecture.md#7-plumb-ui-the-reusable-layer
+  - Source hash: 7dbd7e4

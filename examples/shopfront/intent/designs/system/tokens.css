@@ -1,0 +1,12 @@
+:root {
+  --sf-font: Inter, system-ui, sans-serif;
+  --sf-radius-8: 8px;
+  --sf-gray-50: #f7f7f8; --sf-gray-300: #d4d6db; --sf-gray-700: #3f434b; --sf-gray-900: #17181b;
+  --sf-blue-600: #2f6fe4; --sf-green-600: #1f8a4c; --sf-orange-700: #b4531a;
+  --sf-space-2: 8px; --sf-space-3: 12px; --sf-space-4: 16px;
+}
+.sf-page { font-family: var(--sf-font); color: var(--sf-gray-900); background: #fff; margin: 32px; max-width: 420px; }
+.sf-page section { display: flex; flex-wrap: wrap; gap: var(--sf-space-2); margin: var(--sf-space-4) 0; padding: var(--sf-space-4); border: 1px dashed var(--sf-gray-300); border-radius: var(--sf-radius-8); }
+.sf-page section::before { content: attr(data-state) " · " attr(data-what); width: 100%; font-size: 11px; color: #8a8f98; text-transform: uppercase; letter-spacing: .05em; }
+.sf-totals { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; margin: 0; width: 100%; }
+.sf-totals dd { margin: 0; text-align: right; }

@@ -1,0 +1,29 @@
+---
+id: TREE
+why: [FAST-LOOP]
+journey: read
+owner: hien
+---
+
+# See why, feature and what as a tree
+
+The whole repo's intent on one screen: which whats serve which whys, and where they clash.
+
+## Why
+
+Files show one feature at a time. Deciding what to fix first needs the whole picture.
+
+## What
+
+- **TREE-1** The tree shows every why, the features that serve it, and their whats, each what with its status.
+  - Done when: examples/shopfront shows 4 whys, 4 features and the active whats with their status pills.
+  - Needs: SHELL-1, PARSE-6
+- **TREE-2** Whats in a clash have an orange border.
+  - Done when: CHECKOUT-5 and REFERRAL-2 have the border, and no other what does.
+  - Needs: TREE-1
+- **TREE-3** Clicking a node shows its details in the dock; double-clicking opens it in Read.
+  - Done when: clicking GROW-ORDERS fills the Selected tab, and double-clicking opens grow-paid-orders.md.
+  - Needs: TREE-1
+- **TREE-4** Lines between nodes always match the files.
+  - Done when: removing a why from a feature's frontmatter and saving removes that line from the tree.
+  - Needs: TREE-1, SOURCE-4

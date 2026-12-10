@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Source: edit checkout.md</title>
+</head>
+<body>
+
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#111214}
+a{color:#8AB4F8;text-decoration:none}a:hover{color:#AECBFA}
+button{font-family:inherit;cursor:default}
+.mono{font-family:'JetBrains Mono',ui-monospace,monospace}
+.serif{font-family:'Source Serif 4',Georgia,serif}
+.cap{font-size:11px;font-weight:600;letter-spacing:0.05em;color:#9DA3AE}
+.btn{height:24px;padding:0 10px;border-radius:4px;border:1px solid #383B43;background:#232529;color:#E3E5E8;font-size:12px}
+.ln{display:flex;height:20px;align-items:center;white-space:pre}
+.no{width:44px;flex-shrink:0;text-align:right;padding-right:14px;color:#5B606B;box-sizing:border-box}
+.k{color:#8AB4F8}.v{color:#9FD3A8}.h{color:#E3E5E8;font-weight:600}.m{color:#6B7280}.id{color:#F2B28A;font-weight:600}.f{color:#C4A7F5}.lk{color:#8AB4F8;text-decoration:underline}
+.hint{margin-left:12px;font-family:Inter,sans-serif;font-size:11px;padding:0 7px;border-radius:9px;background:#26282D;color:#9DA3AE}
+.warn{text-decoration:underline wavy #E8925A;text-underline-offset:3px}
+.ilink{color:#AECBFA;text-decoration:underline dotted #6B7FAF;text-underline-offset:3px}
+.tag{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:11px;color:#AECBFA;background:#1F2A44;border-radius:4px;padding:1px 6px;white-space:nowrap}
+.row{height:24px;display:flex;align-items:center;gap:6px;padding:0 8px;border-radius:4px;color:#C5C9D0;font-size:12.5px;white-space:nowrap}
+</style>
+
+<div style="width: 1440px; height: 900px; display: flex; flex-direction: column; font-family: -apple-system, 'Segoe UI', Inter, sans-serif; font-size: 13px; color: #E3E5E8; background: #191A1D; overflow: hidden; border: 1px solid #34373E; box-sizing: border-box; border-radius: 10px; user-select: none">
+<header style="height: 36px; flex-shrink: 0; display: flex; align-items: center; gap: 14px; padding: 0 12px; background: #232529; border-bottom: 1px solid #2E3138; font-size: 12.5px">
+<span style="display: flex; gap: 8px" aria-hidden="true"><span style="width: 12px; height: 12px; border-radius: 6px; background: #FF5F57"></span><span style="width: 12px; height: 12px; border-radius: 6px; background: #FEBC2E"></span><span style="width: 12px; height: 12px; border-radius: 6px; background: #28C840"></span></span>
+<span style="font-weight: 600">shopfront</span><span class="mono" style="color: #9DA3AE; font-size: 12px">⎇ main</span>
+<nav aria-label="Views" style="margin: 0 auto; display: flex; border: 1px solid #383B43; border-radius: 5px; overflow: hidden; font-size: 12px"><span aria-current="page" style="padding: 2px 14px; background: #3B3F4A; color: #FFFFFF">Read</span><a href="03-tree.html" style="padding: 2px 14px; color: #9DA3AE">Tree</a><a href="05-board-later.html" style="padding: 2px 14px; color: #9DA3AE">Board</a><a href="07-designs-later.html" style="padding: 2px 14px; color: #9DA3AE">Designs</a><a href="04-issues.html" style="padding: 2px 14px; color: #9DA3AE">Issues 9</a><a href="11-agent-kit-later.html" style="padding: 2px 14px; color: #9DA3AE">Agent</a></nav><button aria-pressed="true" class="btn" style="display: flex; align-items: center; gap: 6px"><span class="mono">&gt;_</span>Terminal<span class="mono" style="color: #8A909B">⌃`</span></button></header>
+<div style="flex: 1; display: flex; min-height: 0">
+<aside aria-label="Project panel" style="width: 240px; flex-shrink: 0; background: #1E2024; border-right: 1px solid #2E3138; display: flex; flex-direction: column; padding: 6px 4px">
+<div class="cap" style="height: 26px; display: flex; align-items: center; padding: 0 8px">SHOPFRONT</div>
+<div class="row" style="padding-left: 8px; "><span style="color:#8A909B;font-size:9px;width:10px">▸</span><span style="color: #E3E5E8">src</span></div>
+<div class="row" style="padding-left: 8px; "><span style="color:#8A909B;font-size:9px;width:10px">▾</span><span style="color: #E3E5E8">intent</span></div>
+<div class="row" style="padding-left: 22px; "><span style="color:#8A909B;font-size:9px;width:10px">▾</span><span style="color: #E3E5E8">_foundation</span></div>
+<div class="row" style="padding-left: 36px; "><span style="width:10px"></span><span style="color: #C5C9D0">glossary.md</span></div>
+<div class="row" style="padding-left: 36px; "><span style="width:10px"></span><span style="color: #C5C9D0">journeys.md</span></div>
+<div class="row" style="padding-left: 36px; "><span style="width:10px"></span><span style="color: #C5C9D0">rules.md</span></div>
+<div class="row" style="padding-left: 36px; "><span style="width:10px"></span><span style="color: #C5C9D0">status.md</span><span style="margin-left: auto; font-size: 10.5px; color: #8A909B">ledger</span></div>
+<div class="row" style="padding-left: 36px; "><span style="width:10px"></span><span style="color: #C5C9D0">statuses.md</span></div>
+<div class="row" style="padding-left: 22px; "><span style="color:#8A909B;font-size:9px;width:10px">▾</span><span style="color: #E3E5E8">why</span></div>
+<div class="row" style="padding-left: 36px; "><span style="width:10px"></span><span style="color: #C5C9D0">faster-signup.md</span></div>
+<div class="row" style="padding-left: 36px; "><span style="width:10px"></span><span style="color: #C5C9D0">fewer-failed-payments.md</span></div>
+<div class="row" style="padding-left: 36px; "><span style="width:10px"></span><span style="color: #C5C9D0">grow-paid-orders.md</span></div>
+<div class="row" style="padding-left: 22px; "><span style="color:#8A909B;font-size:9px;width:10px">▾</span><span style="color: #E3E5E8">what</span></div>
+<div class="row" style="padding-left: 36px; background: #2A3550; color: #FFFFFF;"><span style="width:10px"></span><span style="color: #FFFFFF">checkout.md</span><span style="margin-left: auto; font-size: 11px; color: #E8925A">⚠ 2</span></div>
+<div class="row" style="padding-left: 36px; "><span style="width:10px"></span><span style="color: #C5C9D0">referral-credit.md</span><span style="margin-left: auto; font-size: 11px; color: #E8925A">⚠ 1</span></div>
+<div class="row" style="padding-left: 36px; "><span style="width:10px"></span><span style="color: #C5C9D0">retry-failed-cards.md</span></div>
+<div class="row" style="padding-left: 36px; "><span style="width:10px"></span><span style="color: #C5C9D0">sign-in-google.md</span></div>
+<div class="row" style="padding-left: 22px; "><span style="color:#8A909B;font-size:9px;width:10px">▾</span><span style="color: #E3E5E8">designs</span></div>
+<div class="row" style="padding-left: 36px; "><span style="color:#8A909B;font-size:9px;width:10px">▾</span><span style="color: #E3E5E8">system</span></div>
+<div class="row" style="padding-left: 50px; "><span style="width:10px"></span><span style="color: #C5C9D0">tokens.css</span></div>
+<div class="row" style="padding-left: 50px; "><span style="width:10px"></span><span style="color: #C5C9D0">button.html</span></div>
+<div class="row" style="padding-left: 50px; "><span style="width:10px"></span><span style="color: #C5C9D0">input.html</span></div>
+<div class="row" style="padding-left: 50px; "><span style="width:10px"></span><span style="color: #C5C9D0">message.html</span></div>
+<div class="row" style="padding-left: 36px; "><span style="width:10px"></span><span style="color: #C5C9D0">coupon-field.html</span></div>
+<div class="row" style="padding-left: 36px; "><span style="width:10px"></span><span style="color: #C5C9D0">checkout-totals.html</span></div>
+<div class="row" style="padding-left: 8px; "><span style="color:#8A909B;font-size:9px;width:10px">▸</span><span style="color: #E3E5E8">tests</span></div>
+<div class="row" style="padding-left: 8px; "><span style="color:#8A909B;font-size:9px;width:10px">▸</span><span style="color: #E3E5E8">.claude</span></div>
+<div class="row" style="padding-left: 8px; "><span style="width:10px"></span><span style="color: #C5C9D0">CLAUDE.md</span></div>
+<div class="row" style="padding-left: 8px; "><span style="width:10px"></span><span style="color: #C5C9D0">AGENTS.md</span></div>
+<div class="row" style="padding-left: 8px; "><span style="width:10px"></span><span style="color: #C5C9D0">README.md</span></div>
+</aside>
+
+<section style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<div role="tablist" aria-label="Open tabs" style="height: 32px; flex-shrink: 0; display: flex; background: #1E2024; border-bottom: 1px solid #2E3138"><div role="tab" aria-selected="true" style="display: flex; align-items: center; gap: 8px; padding: 0 14px; background: #191A1D; border-right: 1px solid #2E3138; font-size: 12.5px">checkout.md<span style="color: #6B7280">×</span></div><a href="06-ledger-later.html" role="tab" aria-selected="false" style="display: flex; align-items: center; padding: 0 14px; color: #9DA3AE; border-right: 1px solid #2E3138; font-size: 12.5px">status.md</a></div>
+<div class="mono" style="height: 26px; flex-shrink: 0; display: flex; align-items: center; padding: 0 16px; font-size: 11.5px; color: #8A909B; border-bottom: 1px solid #26282D">intent › what › checkout.md <span style="margin-left: auto; font-family: Inter, sans-serif; display: flex; border: 1px solid #383B43; border-radius: 4px; overflow: hidden"><a href="01-read.html" style="padding: 0 10px; color: #9DA3AE">Rendered</a><span style="padding: 0 10px; background: #2E3138; color: #E3E5E8">Source ⌘/</span></span></div>
+<div class="mono" role="textbox" aria-multiline="true" aria-label="checkout.md source" style="flex: 1; min-height: 0; padding: 10px 0; font-size: 13px; color: #C5C9D0; overflow: hidden">
+<div class="ln" style=""><span class="no">1</span><span><span class="m">---</span></span></div>
+<div class="ln" style=""><span class="no">2</span><span><span class="k">id</span><span class="m">:</span> <span class="v">CHECKOUT</span></span></div>
+<div class="ln" style=""><span class="no">3</span><span><span class="k">why</span><span class="m">:</span> <span class="v">[GROW-ORDERS]</span></span><span class="hint">→ Grow paid orders</span></div>
+<div class="ln" style=""><span class="no">4</span><span><span class="k">journey</span><span class="m">:</span> <span class="v">checkout</span></span></div>
+<div class="ln" style=""><span class="no">5</span><span><span class="k">owner</span><span class="m">:</span> <span class="v">hien</span></span></div>
+<div class="ln" style=""><span class="no">6</span><span><span class="m">---</span></span></div>
+<div class="ln" style=""><span class="no">7</span><span></span></div>
+<div class="ln" style=""><span class="no">8</span><span><span class="m">#</span> <span class="h">Checkout</span></span></div>
+<div class="ln" style=""><span class="no">9</span><span></span></div>
+<div class="ln" style=""><span class="no">10</span><span>Customers can pay for what’s in their cart, quickly and without surprises.</span></div>
+<div class="ln" style=""><span class="no">11</span><span></span></div>
+<div class="ln" style=""><span class="no">12</span><span><span class="m">##</span> <span class="h">Why</span></span></div>
+<div class="ln" style=""><span class="no">13</span><span></span></div>
+<div class="ln" style=""><span class="no">14</span><span>Checkout is the last step before an order is paid. Every customer</span></div>
+<div class="ln" style=""><span class="no">15</span><span>who gives up here is a lost order.</span></div>
+<div class="ln" style=""><span class="no">16</span><span></span></div>
+<div class="ln" style=""><span class="no">17</span><span><span class="m">##</span> <span class="h">What</span></span></div>
+<div class="ln" style=""><span class="no">18</span><span></span></div>
+<div class="ln" style=""><span class="no">19</span><span><span class="m">-</span> <span class="id">**CHECKOUT-1**</span> A customer can pay for their cart with a saved card.</span><span class="hint" style="color:#9FD3A8">● live · deploy #84</span></div>
+<div class="ln" style=""><span class="no">20</span><span>  <span class="m">-</span> <span class="f">Done when:</span> they reach confirmation and get a receipt email.</span></div>
+<div class="ln" style=""><span class="no">21</span><span><span class="m">-</span> <span class="id">**CHECKOUT-2**</span> A failed payment leaves the cart exactly as it was.</span><span class="hint" style="color:#9FD3A8">● live · deploy #84</span></div>
+<div class="ln" style=""><span class="no">22</span><span>  <span class="m">-</span> <span class="f">Done when:</span> every item and the coupon are still there.</span></div>
+<div class="ln" style=""><span class="no">23</span><span><span class="m">-</span> <span class="id">**CHECKOUT-5**</span> Only one coupon applies per order; a second replaces the first.</span><span class="hint" style="color:#C4A7F5">● built · PR #318</span></div>
+<div class="ln" style=""><span class="no">24</span><span>  <span class="m">-</span> <span class="f">Done when:</span> a second code swaps in and the total updates.</span></div>
+<div class="ln" style=""><span class="no">25</span><span>  <span class="m">-</span> <span class="f">Clashes:</span> <span class="warn" style="color:#8AB4F8">REFERRAL-2</span></span></div>
+<div class="ln" style=" background: #20232A;"><span class="no" style="color:#C5C9D0">26</span><span><span class="m">-</span> <span class="id">**CHECKOUT-6**</span> Cache coupon checks in <span class="warn">Redis</span> for speed.</span><span class="hint" style="color:#AECBFA">● idea</span></div>
+<div class="ln" style=""><span class="no">27</span><span></span></div>
+<div class="ln" style=""><span class="no">28</span><span><span class="m">##</span> <span class="h">Not doing</span></span></div>
+<div class="ln" style=""><span class="no">29</span><span></span></div>
+<div class="ln" style=""><span class="no">30</span><span><span class="m">-</span> Refunds, see <span class="lk">[Refunds](refunds.md)</span></span></div>
+</div>
+<div aria-label="Problems" style="height: 150px; flex-shrink: 0; border-top: 1px solid #2E3138; background: #1B1C20; display: flex; flex-direction: column">
+<div style="height: 30px; display: flex; align-items: center; gap: 2px; padding: 0 8px; background: #1E2024; border-bottom: 1px solid #2E3138; font-size: 12px"><span style="padding: 3px 10px; border-radius: 4px; background: #2E3138">Problems 3</span></div>
+<div style="padding: 6px 12px; font-size: 12.5px; display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; gap: 10px"><span style="color: #E8925A">⚠</span><span class="mono" style="color: #8A909B; width: 170px; flex-shrink: 0; white-space: nowrap">checkout.md:26</span><span><b>CHECKOUT-6</b> says how, not what (“Redis”). Rewrite as an outcome, e.g. “Checking a coupon takes under 300 ms”, or move it to Notes.</span></div>
+<div style="display: flex; gap: 10px"><span style="color: #E8925A">⚠</span><span class="mono" style="color: #8A909B; width: 170px; flex-shrink: 0; white-space: nowrap">checkout.md:25</span><span><b>CHECKOUT-5</b> clashes with <b>REFERRAL-2</b>, and both are agreed or later. One must change.</span></div>
+<div style="display: flex; gap: 10px"><span style="color: #E8925A">⚠</span><span class="mono" style="color: #8A909B; width: 170px; flex-shrink: 0; white-space: nowrap">referral-credit.md:4</span><span>No <b>Done when</b> for <b>REFERRAL-3</b>.</span></div>
+</div></div>
+
+</section>
+<aside aria-label="Right dock" style="width: 300px; flex-shrink: 0; background: #1E2024; border-left: 1px solid #2E3138; display: flex; flex-direction: column">
+<div role="tablist" class="cap" style="height: 32px; flex-shrink: 0; display: flex; align-items: center; border-bottom: 1px solid #2E3138"><span style="padding: 0 10px; height: 100%; display: flex; align-items: center; color: #E3E5E8; box-shadow: inset 0 -2px 0 #8AB4F8">INTENT</span><span style="padding: 0 10px; height: 100%; display: flex; align-items: center; color: #8A909B"><span class="mono" style="margin-right: 4px">&gt;_</span>Terminal</span><span style="margin-left: auto; font-weight: 400; letter-spacing: 0; padding-right: 12px">from the parser</span></div>
+<div style="padding: 12px; display: flex; flex-direction: column; gap: 16px; font-size: 12.5px">
+<div><div style="font-size: 15px; font-weight: 600">Checkout</div><div style="color: #9DA3AE; margin-top: 2px">serves <a href="03-tree.html">Grow paid orders</a> · journey: checkout</div></div>
+<div><div class="cap" style="margin-bottom: 6px">WHATS · 4</div>
+<div class="row" style="padding: 0"><span style="width: 7px; height: 7px; border-radius: 4px; background: #5FA86E"></span><span class="mono" style="color: #F2B28A; font-size: 11.5px">CHECKOUT-1</span><span style="margin-left: auto; color: #9FD3A8; font-size: 11.5px">live</span></div>
+<div class="row" style="padding: 0"><span style="width: 7px; height: 7px; border-radius: 4px; background: #5FA86E"></span><span class="mono" style="color: #F2B28A; font-size: 11.5px">CHECKOUT-2</span><span style="margin-left: auto; color: #9FD3A8; font-size: 11.5px">live</span></div>
+<div class="row" style="padding: 0"><span style="width: 7px; height: 7px; border-radius: 4px; background: #7B61D1"></span><span class="mono" style="color: #F2B28A; font-size: 11.5px">CHECKOUT-5</span><span style="margin-left: auto; color: #C4A7F5; font-size: 11.5px">built</span></div>
+<div class="row" style="padding: 0; background: #20232A"><span style="width: 7px; height: 7px; border-radius: 4px; border: 1px dashed #8A909B; box-sizing: border-box"></span><span class="mono" style="color: #F2B28A; font-size: 11.5px">CHECKOUT-6</span><span style="margin-left: auto; color: #9DA3AE; font-size: 11.5px">idea · ⚠</span></div>
+</div>
+<div><div class="cap" style="margin-bottom: 6px">LINKS</div>
+<div style="color: #C5C9D0; line-height: 1.8">Clashes <span class="mono" style="color: #E8925A">REFERRAL-2</span><br>Follows <span class="mono" style="color: #8AB4F8">RULE-VAT</span><br>Code: 14 commits with <span class="mono">What: CHECKOUT-*</span></div></div>
+<div><div class="cap" style="margin-bottom: 6px">PARSED AS</div>
+<div class="mono" style="font-size: 11px; color: #8A909B; line-height: 1.6; background: #191A1D; border: 1px solid #2E3138; border-radius: 4px; padding: 8px">{ "id": "CHECKOUT-5",<br>&nbsp;&nbsp;"text": "Only one coupon…",<br>&nbsp;&nbsp;"done_when": "a second code…",<br>&nbsp;&nbsp;"clashes": ["REFERRAL-2"],<br>&nbsp;&nbsp;"status": "built" }</div></div>
+<div style="color: #9DA3AE; line-height: 1.5">Switch back to Rendered with ⌘/. Your cursor stays on the same what.</div>
+</div>
+</aside>
+
+</div>
+<footer style="height: 24px; flex-shrink: 0; display: flex; align-items: center; gap: 16px; padding: 0 12px; background: #232529; border-top: 1px solid #2E3138; font-size: 11.5px; color: #9DA3AE"><a href="04-issues.html" style="color: #E8925A">⚠ 9 issues</a><span>intent: 4 whys · 4 features · 11 whats · 3 rules</span><span>parsed 12 ms ago</span><span style="margin-left: auto">Ln 26, Col 41</span><span>Markdown · intent</span></footer>
+</div>
+
+</body>
+</html>

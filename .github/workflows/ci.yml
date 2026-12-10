@@ -1,0 +1,23 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all --check
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo test
+      - name: plumb-core stays free of GPUI (architecture §3)
+        run: "! cargo tree -p plumb-core -e normal | grep -q gpui"
+      # SELF-1: switch on when `plumb lint` lands (end of M1).
+      # - name: Plumb's own intent has no errors
+      #   run: cargo run --release -p plumb-cli -- lint .

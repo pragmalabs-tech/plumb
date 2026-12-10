@@ -1,0 +1,19 @@
+[package]
+name = "plumb-cli"
+description = "The `plumb` command: lint, graph, show, status."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "plumb"
+path = "src/main.rs"
+
+[dependencies]
+plumb-core.workspace = true
+lexopt.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Design file: coupon-field.html</title>
+</head>
+<body>
+
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#111214}
+a{color:#8AB4F8;text-decoration:none}a:hover{color:#AECBFA}
+button{font-family:inherit;cursor:default}
+.mono{font-family:'JetBrains Mono',ui-monospace,monospace}
+.serif{font-family:'Source Serif 4',Georgia,serif}
+.cap{font-size:11px;font-weight:600;letter-spacing:0.05em;color:#9DA3AE}
+.btn{height:24px;padding:0 10px;border-radius:4px;border:1px solid #383B43;background:#232529;color:#E3E5E8;font-size:12px}
+.ln{display:flex;height:20px;align-items:center;white-space:pre}
+.no{width:44px;flex-shrink:0;text-align:right;padding-right:14px;color:#5B606B;box-sizing:border-box}
+.k{color:#8AB4F8}.v{color:#9FD3A8}.h{color:#E3E5E8;font-weight:600}.m{color:#6B7280}.id{color:#F2B28A;font-weight:600}.f{color:#C4A7F5}.lk{color:#8AB4F8;text-decoration:underline}
+.hint{margin-left:12px;font-family:Inter,sans-serif;font-size:11px;padding:0 7px;border-radius:9px;background:#26282D;color:#9DA3AE}
+.warn{text-decoration:underline wavy #E8925A;text-underline-offset:3px}
+.ilink{color:#AECBFA;text-decoration:underline dotted #6B7FAF;text-underline-offset:3px}
+.tag{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:11px;color:#AECBFA;background:#1F2A44;border-radius:4px;padding:1px 6px;white-space:nowrap}
+.row{height:24px;display:flex;align-items:center;gap:6px;padding:0 8px;border-radius:4px;color:#C5C9D0;font-size:12.5px;white-space:nowrap}
+</style>
+
+<div style="width: 1440px; height: 900px; display: flex; flex-direction: column; font-family: -apple-system, 'Segoe UI', Inter, sans-serif; font-size: 13px; color: #E3E5E8; background: #191A1D; overflow: hidden; border: 1px solid #34373E; box-sizing: border-box; border-radius: 10px; user-select: none">
+<header style="height: 36px; flex-shrink: 0; display: flex; align-items: center; gap: 14px; padding: 0 12px; background: #232529; border-bottom: 1px solid #2E3138; font-size: 12.5px">
+<span style="display: flex; gap: 8px" aria-hidden="true"><span style="width: 12px; height: 12px; border-radius: 6px; background: #FF5F57"></span><span style="width: 12px; height: 12px; border-radius: 6px; background: #FEBC2E"></span><span style="width: 12px; height: 12px; border-radius: 6px; background: #28C840"></span></span>
+<span style="font-weight: 600">shopfront</span><span class="mono" style="color: #9DA3AE; font-size: 12px">⎇ main</span>
+<nav aria-label="Views" style="margin: 0 auto; display: flex; border: 1px solid #383B43; border-radius: 5px; overflow: hidden; font-size: 12px"><a href="01-read.html" style="padding: 2px 14px; color: #9DA3AE">Read</a><a href="03-tree.html" style="padding: 2px 14px; color: #9DA3AE">Tree</a><a href="05-board-later.html" style="padding: 2px 14px; color: #9DA3AE">Board</a><span aria-current="page" style="padding: 2px 14px; background: #3B3F4A; color: #FFFFFF">Designs</span><a href="04-issues.html" style="padding: 2px 14px; color: #9DA3AE">Issues 9</a><a href="11-agent-kit-later.html" style="padding: 2px 14px; color: #9DA3AE">Agent</a></nav><button aria-pressed="true" class="btn" style="display: flex; align-items: center; gap: 6px"><span class="mono">&gt;_</span>Terminal<span class="mono" style="color: #8A909B">⌃`</span></button></header>
+<div style="flex: 1; display: flex; min-height: 0">
+<aside aria-label="Project panel" style="width: 240px; flex-shrink: 0; background: #1E2024; border-right: 1px solid #2E3138; display: flex; flex-direction: column; padding: 6px 4px">
+<div class="cap" style="height: 26px; display: flex; align-items: center; padding: 0 8px">SHOPFRONT</div>
+<div class="row" style="padding-left: 8px; "><span style="color:#8A909B;font-size:9px;width:10px">▸</span><span style="color: #E3E5E8">src</span></div>
+<div class="row" style="padding-left: 8px; "><span style="color:#8A909B;font-size:9px;width:10px">▾</span><span style="color: #E3E5E8">intent</span></div>
+<div class="row" style="padding-left: 22px; "><span style="color:#8A909B;font-size:9px;width:10px">▾</span><span style="color: #E3E5E8">_foundation</span></div>
+<div class="row" style="padding-left: 36px; "><span style="width:10px"></span><span style="color: #C5C9D0">glossary.md</span></div>
+<div class="row" style="padding-left: 36px; "><span style="width:10px"></span><span style="color: #C5C9D0">journeys.md</span></div>
+<div class="row" style="padding-left: 36px; "><span style="width:10px"></span><span style="color: #C5C9D0">rules.md</span></div>
+<div class="row" style="padding-left: 36px; "><span style="width:10px"></span><span style="color: #C5C9D0">status.md</span><span style="margin-left: auto; font-size: 10.5px; color: #8A909B">ledger</span></div>
+<div class="row" style="padding-left: 36px; "><span style="width:10px"></span><span style="color: #C5C9D0">statuses.md</span></div>
+<div class="row" style="padding-left: 22px; "><span style="color:#8A909B;font-size:9px;width:10px">▾</span><span style="color: #E3E5E8">why</span></div>
+<div class="row" style="padding-left: 36px; "><span style="width:10px"></span><span style="color: #C5C9D0">faster-signup.md</span></div>
+<div class="row" style="padding-left: 36px; "><span style="width:10px"></span><span style="color: #C5C9D0">fewer-failed-payments.md</span></div>
+<div class="row" style="padding-left: 36px; "><span style="width:10px"></span><span style="color: #C5C9D0">grow-paid-orders.md</span></div>
+<div class="row" style="padding-left: 22px; "><span style="color:#8A909B;font-size:9px;width:10px">▾</span><span style="color: #E3E5E8">what</span></div>
+<div class="row" style="padding-left: 36px; "><span style="width:10px"></span><span style="color: #C5C9D0">checkout.md</span><span style="margin-left: auto; font-size: 11px; color: #E8925A">⚠ 2</span></div>
+<div class="row" style="padding-left: 36px; "><span style="width:10px"></span><span style="color: #C5C9D0">referral-credit.md</span><span style="margin-left: auto; font-size: 11px; color: #E8925A">⚠ 1</span></div>
+<div class="row" style="padding-left: 36px; "><span style="width:10px"></span><span style="color: #C5C9D0">retry-failed-cards.md</span></div>
+<div class="row" style="padding-left: 36px; "><span style="width:10px"></span><span style="color: #C5C9D0">sign-in-google.md</span></div>
+<div class="row" style="padding-left: 22px; "><span style="color:#8A909B;font-size:9px;width:10px">▾</span><span style="color: #E3E5E8">designs</span></div>
+<div class="row" style="padding-left: 36px; "><span style="color:#8A909B;font-size:9px;width:10px">▾</span><span style="color: #E3E5E8">system</span></div>
+<div class="row" style="padding-left: 50px; "><span style="width:10px"></span><span style="color: #C5C9D0">tokens.css</span></div>
+<div class="row" style="padding-left: 50px; "><span style="width:10px"></span><span style="color: #C5C9D0">button.html</span></div>
+<div class="row" style="padding-left: 50px; "><span style="width:10px"></span><span style="color: #C5C9D0">input.html</span></div>
+<div class="row" style="padding-left: 50px; "><span style="width:10px"></span><span style="color: #C5C9D0">message.html</span></div>
+<div class="row" style="padding-left: 36px; background: #2A3550; color: #FFFFFF;"><span style="width:10px"></span><span style="color: #FFFFFF">coupon-field.html</span></div>
+<div class="row" style="padding-left: 36px; "><span style="width:10px"></span><span style="color: #C5C9D0">checkout-totals.html</span></div>
+<div class="row" style="padding-left: 8px; "><span style="color:#8A909B;font-size:9px;width:10px">▸</span><span style="color: #E3E5E8">tests</span></div>
+<div class="row" style="padding-left: 8px; "><span style="color:#8A909B;font-size:9px;width:10px">▸</span><span style="color: #E3E5E8">.claude</span></div>
+<div class="row" style="padding-left: 8px; "><span style="width:10px"></span><span style="color: #C5C9D0">CLAUDE.md</span></div>
+<div class="row" style="padding-left: 8px; "><span style="width:10px"></span><span style="color: #C5C9D0">AGENTS.md</span></div>
+<div class="row" style="padding-left: 8px; "><span style="width:10px"></span><span style="color: #C5C9D0">README.md</span></div>
+</aside>
+
+<section style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<div role="tablist" aria-label="Open tabs" style="height: 32px; flex-shrink: 0; display: flex; background: #1E2024; border-bottom: 1px solid #2E3138"><a href="07-designs-later.html" role="tab" aria-selected="false" style="display: flex; align-items: center; padding: 0 14px; color: #9DA3AE; border-right: 1px solid #2E3138; font-size: 12.5px">Designs</a><div role="tab" aria-selected="true" style="display: flex; align-items: center; gap: 8px; padding: 0 14px; background: #191A1D; border-right: 1px solid #2E3138; font-size: 12.5px">coupon-field.html<span style="color: #6B7280">×</span></div><a href="09-component-later.html" role="tab" aria-selected="false" style="display: flex; align-items: center; padding: 0 14px; color: #9DA3AE; border-right: 1px solid #2E3138; font-size: 12.5px">input.html</a></div>
+<div class="mono" style="height: 26px; flex-shrink: 0; display: flex; align-items: center; padding: 0 16px; font-size: 11.5px; color: #8A909B; border-bottom: 1px solid #26282D">intent › designs › coupon-field.html<span style="margin-left: auto; font-family: Inter, sans-serif"><span style="display: inline-flex; border: 1px solid #383B43; border-radius: 4px; overflow: hidden"><span style="padding: 0 10px; background: #2E3138; color: #E3E5E8">Rendered</span><span style="padding: 0 10px">Source ⌘/</span></span></span></div>
+<div style="flex: 1; min-height: 0; display: flex">
+<div aria-label="Rendered design" style="flex: 1; min-width: 0; max-width: 100%; display: flex; flex-direction: column; background: #141518">
+<div style="height: 30px; display: flex; align-items: center; gap: 6px; padding: 0 12px; font-size: 12px; color: #9DA3AE; border-bottom: 1px solid #26282D">Render · local file<span style="margin-left: auto; display: flex; border: 1px solid #383B43; border-radius: 4px; overflow: hidden"><span style="padding: 1px 8px; background: #2E3138; color: #E3E5E8">All states</span><span style="padding: 1px 8px">Phone</span></span></div>
+<div style="flex: 1; padding: 18px; display: flex; flex-direction: column; gap: 16px">
+<div style="background: #FFFFFF; border-radius: 8px; padding: 16px; color: #18181B; font-size: 13px; display: flex; flex-direction: column; gap: 16px">
+<div><div style="font-size: 11px; color: #52525B; font-weight: 600; letter-spacing: 0.05em; margin-bottom: 6px">EMPTY · CHECKOUT-6</div><div style="display: flex; gap: 6px"><div style="flex: 1; height: 36px; border: 1px solid #C9CDD3; border-radius: 8px; display: flex; align-items: center; padding: 0 10px; color: #71717A">Coupon code</div><div style="width: 70px; height: 36px; border-radius: 8px; background: #F1F2F4; display: flex; align-items: center; justify-content: center">Apply</div></div></div>
+<div><div style="font-size: 11px; color: #52525B; font-weight: 600; letter-spacing: 0.05em; margin-bottom: 6px">VALID · CHECKOUT-5</div><div style="height: 36px; border: 1px solid #16A34A; border-radius: 8px; background: #F0FDF4; display: flex; align-items: center; padding: 0 10px; color: #166534">SPRING10</div><div style="font-size: 12px; color: #166534; margin-top: 4px">SPRING10 applied</div></div>
+<div><div style="font-size: 11px; color: #52525B; font-weight: 600; letter-spacing: 0.05em; margin-bottom: 6px">INVALID · CHECKOUT-6</div><div style="height: 36px; border: 1px solid #C2410C; border-radius: 8px; display: flex; align-items: center; padding: 0 10px">SPRNG10</div><div style="font-size: 12px; color: #9A3412; margin-top: 4px">This code isn’t valid</div></div>
+</div>
+<div style="font-size: 12px; color: #9DA3AE">Click a component in the render to open its page in the system. Click a state label to jump to the what it proves.</div>
+</div></div></div>
+
+</section>
+<aside aria-label="Right dock" style="width: 300px; flex-shrink: 0; background: #1E2024; border-left: 1px solid #2E3138; display: flex; flex-direction: column">
+<div role="tablist" class="cap" style="height: 32px; flex-shrink: 0; display: flex; align-items: center; border-bottom: 1px solid #2E3138"><span style="padding: 0 10px; height: 100%; display: flex; align-items: center; color: #E3E5E8; box-shadow: inset 0 -2px 0 #8AB4F8">DESIGN</span><span style="padding: 0 10px; height: 100%; display: flex; align-items: center; color: #8A909B"><span class="mono" style="margin-right: 4px">&gt;_</span>Terminal</span><span style="margin-left: auto; font-weight: 400; letter-spacing: 0; padding-right: 12px">parsed from HTML</span></div>
+<div style="padding: 12px; display: flex; flex-direction: column; gap: 16px; font-size: 12.5px">
+<div><div style="font-size: 15px; font-weight: 600">Coupon field</div><div class="mono" style="color: #8A909B; font-size: 11.5px; margin-top: 2px">D-COUPON · pure HTML, no build step</div></div>
+<div><div class="cap" style="margin-bottom: 6px">STATES · from data-state</div><div style="color: #C5C9D0; line-height: 1.8">empty · valid · invalid</div></div>
+<div><div class="cap" style="margin-bottom: 6px">COMPONENTS · from &lt;sf-*&gt;</div>
+<a href="09-component-later.html" class="row" style="padding: 0"><span class="mono" style="color: #8AB4F8">sf-input</span><span style="margin-left: auto; color: #8A909B">system/input.html</span></a>
+<div class="row" style="padding: 0"><span class="mono" style="color: #8AB4F8">sf-button</span><span style="margin-left: auto; color: #8A909B">system/button.html</span></div>
+<div class="row" style="padding: 0"><span class="mono" style="color: #8AB4F8">sf-message</span><span style="margin-left: auto; color: #8A909B">system/message.html</span></div></div>
+<div><div class="cap" style="margin-bottom: 6px">LINKED WHATS · from data-what</div>
+<a href="01-read.html" class="row" style="padding: 0"><span class="tag">#CHECKOUT-5</span><span style="margin-left: auto; color: #8A909B">valid</span></a>
+<a href="01-read.html" class="row" style="padding: 0"><span class="tag">#CHECKOUT-6</span><span style="margin-left: auto; color: #8A909B">empty, invalid</span></a></div>
+<div><div class="cap" style="margin-bottom: 6px">RULES · from data-rule</div>
+<div class="row" style="padding: 0"><span class="tag">#RULE-A11Y</span><span style="margin-left: auto; color: #9FD3A8">contrast passes</span></div>
+<div class="row" style="padding: 0"><span class="tag">#RULE-COPY</span><span style="margin-left: auto; color: #9FD3A8">plain words</span></div></div>
+<div><div class="cap" style="margin-bottom: 6px">LINT</div><div style="color: #E8925A">⚠ No loading state, but sf-input supports loading.</div></div>
+</div>
+</aside>
+
+</div>
+<footer style="height: 24px; flex-shrink: 0; display: flex; align-items: center; gap: 16px; padding: 0 12px; background: #232529; border-top: 1px solid #2E3138; font-size: 11.5px; color: #9DA3AE"><a href="04-issues.html" style="color: #E8925A">⚠ 9 issues</a><span>intent: 4 whys · 4 features · 11 whats · 3 rules</span><span>parsed 12 ms ago</span><span style="margin-left: auto">HTML · design</span></footer>
+</div>
+
+</body>
+</html>

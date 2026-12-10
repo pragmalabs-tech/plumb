@@ -1,0 +1,37 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+publish = false
+
+# Shared versions. Add a dependency here when the step that needs it starts
+# (docs/architecture.md §6 lists each one and why it earns its place).
+[workspace.dependencies]
+plumb-core = { path = "crates/plumb-core" }
+plumb-ui = { path = "crates/plumb-ui" }
+plumb-term = { path = "crates/plumb-term" }
+serde = { version = "1", features = ["derive", "rc"] }
+serde_json = "1"
+lexopt = "0.3"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+dbg_macro = "warn"
+todo = "warn"
+
+# Small and fast: docs/architecture.md §5.
+[profile.release]
+lto = "fat"
+codegen-units = 1
+strip = true
+panic = "abort"
+
+# Usable UI in debug builds: optimise dependencies, keep our code fast to build.
+[profile.dev.package."*"]
+opt-level = 2

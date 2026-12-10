@@ -1,0 +1,266 @@
+# Plumb architecture and implementation plan
+
+Status: proposed, v0.1, 2026-12-10. This is the engineering plan for the v1 prototype in `docs/v1-scope.md`, over the format in `docs/format-spec.md`. What the product must do lives in `intent/` (Plumb's own intent, in its own format). This file says how it is built. When the two disagree, `intent/` and the two docs above win, and this file is fixed in the same change.
+
+## 1. Goals that shape every choice
+
+1. **Small.** Few dependencies, no async runtime, no regex engine, no web view. Every dependency is listed in §6 with the reason it earns its place.
+2. **Fast.** It parses a whole repo in one pass, re-parses one file on change, and keeps the graph in memory. Budgets are in §5 and are tested.
+3. **One engine.** The CLI, CI and the app share one parser (`plumb-core`). The app never re-parses text itself.
+4. **Reusable UI.** The look (tokens, primitives, rich text, terminal) lives in crates that know nothing about intent, so a later view (Board, Designs) is one file that composes existing pieces.
+5. **Self-hosted.** Plumb's own plan is in `intent/` in this repo. From M1 on, `plumb lint .` runs on Plumb itself in CI. §9 describes the loop.
+
+## 2. Naming
+
+- The product, the app and the binary are **Plumb** / `plumb`. Crates are `plumb-*`.
+- The **file format keeps its own name**: the `intent/` folder, `intent.toml`, `<!-- intent: … -->` comments and `intent.json`. A repo's files must make sense without Plumb ("no lock-in"), so the format is not named after the tool.
+
+## 3. Workspace layout
+
+```
+Cargo.toml                 workspace, shared deps, release profile
+crates/
+  plumb-core/              parse · model · link · lint · patch. Pure Rust, no UI, no threads, no I/O except `load`
+  plumb-cli/               binary `plumb`: lint, graph, show, status
+  plumb-ui/                design system on GPUI: theme tokens, primitives, rich text, hover card. No intent types
+  plumb-term/              terminal widget: PTY + grid on alacritty_terminal, drawn with GPUI. No intent types
+  plumb-app/               the desktop app: project state, views, dock panels, actions, prompts
+intent/                    Plumb's own intent (whys, features, whats, rules), linted in CI
+examples/shopfront/        fixture repo. Its issues are deliberate: never "fix" them
+docs/  design/
+```
+
+### Dependency direction
+
+```
+plumb-cli ──► plumb-core ◄── plumb-app ──► plumb-ui
+                                  └──────► plumb-term
+```
+
+- `plumb-core` depends on no other Plumb crate and never on GPUI. CI enforces this: `cargo tree -p plumb-core -e normal | grep -q gpui` fails the build.
+- `plumb-ui` and `plumb-term` never depend on `plumb-core`. They take plain data (strings, ranges, colours) and callbacks. The app maps domain data to UI data in one place (`plumb-app/src/present.rs`).
+- Only `plumb-ui`, `plumb-term` and `plumb-app` touch GPUI, so GPUI's frequent breaking changes stay inside three crates.
+
+## 4. plumb-core
+
+### 4.1 Modules
+
+| Module | Job |
+|---|---|
+| `text` | `LineIndex` (byte offset → 1-based line and char column), `Pos`, `Span` |
+| `ids` | Hand-written matchers for what IDs, UPPER-KEBAB IDs, journeys, hashtags. No regex crate |
+| `config` | `intent.toml` with defaults (§8 of the spec) |
+| `md` | Frontmatter split, YAML with positions, block walk over `pulldown-cmark`'s offset iterator, sections, whats and fields, inline links |
+| `html` | `html5ever` tokenizer pass: header comment, `data-state`/`data-what`/`data-rule`, `sf-*` tags, hashtags in text |
+| `foundation` | statuses, ledger, rules (with source hashes), glossary how words, journeys |
+| `file` | `FileModel`: everything one file contributes. `parse_file(path, text, &Config) -> FileModel` is pure |
+| `model` | `Node`, `Edge`, `Issue`, `Graph`, all `serde`, with field order fixed for byte-identical JSON |
+| `link` | Resolve every `Ref` from every `FileModel` into edges, add `broken-link` |
+| `lint` | One function per code (spec §7), plus `ignore` handling. Each is `fn(&Graph, &Facts) -> Vec<Issue>` |
+| `workspace` | `Workspace`: the file map, the cached `Graph`, and `update(path, text)` for incremental re-parse |
+| `patch` | `replace(span, text)` for edit-by-position, round-trip tested |
+
+### 4.2 Main types
+
+```rust
+pub struct Pos  { pub line: u32, pub col: u32 }                  // 1-based, col counts chars
+pub struct Span { pub start: u32, pub end: u32,                  // byte offsets, for patches
+                  pub line: u32, pub col: u32, pub end_line: u32, pub end_col: u32 }
+
+pub type Id = Arc<str>;                                          // cheap clone, shared across graph
+
+pub enum NodeKind { Why, Feature, What, Rule, Design, Component, Journey, Doc }
+pub struct Node {
+    pub kind: NodeKind, pub id: Id, pub file: RelPath, pub span: Option<Span>,
+    pub title: Option<String>, pub summary: Option<String>,
+    pub data: NodeData,                                          // per-kind fields, see model.rs
+}
+pub enum EdgeKind { Serves, Contains, Clashes, Needs, Follows, Design, Shows, Applies,
+                    Uses, Mentions, Links, Source }
+pub struct Edge { pub from: Id, pub to: Id, pub kind: EdgeKind, pub file: RelPath, pub at: Option<Pos> }
+
+pub enum Code { Parse, DuplicateId, BrokenLink, Clash, MissingDoneWhen, NeedsDesign, SaysHow,
+                OrphanDesign, OrphanWhy, SourceChanged, NoEvidence, UnknownStatus, RetiredLinked }
+pub struct Issue { pub code: Code, pub severity: Severity, pub file: RelPath, pub pos: Pos,
+                   pub message: String, pub ids: Vec<Id>, pub ignored: bool }
+
+pub struct FileModel {                                           // the unit of incremental re-parse
+    pub path: RelPath, pub hash: u64, pub nodes: Vec<Node>, pub refs: Vec<Ref>,
+    pub facts: FileFacts,                                        // ledger rows, statuses, how words, journeys, rule sources
+    pub blocks: Vec<Block>,                                      // render tree for the Read view
+    pub issues: Vec<Issue>,                                      // parse-time issues only
+    pub ignores: Vec<(u32, Code)>,                               // `<!-- intent: ignore code -->` lines
+}
+pub struct Graph {                                               // derived, rebuilt after every update
+    pub nodes: Vec<Node>, pub edges: Vec<Edge>, pub issues: Vec<Issue>,
+    by_id: HashMap<Id, u32>, out: Vec<Vec<u32>>, inc: Vec<Vec<u32>>,
+}
+pub struct Workspace { root: PathBuf, config: Config, files: BTreeMap<RelPath, FileModel>, graph: Arc<Graph> }
+```
+
+`Block` and `Inline` are the render tree: headings, paragraphs, lists, tables, code, and inline runs with `Inline::Link { target, span, broken }`. The Read view draws only this, which keeps CLAUDE.md's rule that the app never re-parses text.
+
+### 4.3 Data flow
+
+```
+text ──parse_file──► FileModel ──(all files)──► link ──► Graph ──► lint ──► Graph.issues
+       pure, per file, cacheable     O(nodes + refs), in memory, single-threaded
+```
+
+- **Cold open**: read every file under `intent/` and run `parse_file`. `parse_file` is pure and `Send`, so the app can parse in parallel with `std::thread::scope`. The CLI stays single-threaded, because shopfront takes about a millisecond.
+- **Change**: `Workspace::update(path, Some(text))` re-parses that one file, skips it when its hash is unchanged, then re-runs `link` and `lint`. Docs outside `intent/` that rules use as sources are watched too, so `source-changed` updates live.
+- **Output**: nodes sorted by (file, byte offset), edges by (file, line, col, kind, to), issues by (file, line, col, code). This sort happens once in `Graph::build`, and gives deterministic JSON.
+
+### 4.4 Never panic
+
+- No `unwrap`/`expect`/indexing on user data. `#![deny(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing)]` is set in `plumb-core`.
+- A test parses every prefix of every fixture file (truncation at every char boundary) and checks that nothing panics.
+
+## 5. Budgets (tested, not hoped for)
+
+| What | Budget | How it is checked |
+|---|---|---|
+| Incremental update, 500 generated files | < 50 ms | `tests/budget.rs`, release, `#[ignore]` locally, run in CI |
+| `plumb lint examples/shopfront` end to end | < 20 ms | CI timing |
+| Cold open to first frame (app) | < 300 ms | `PLUMB_TRACE=1` logs, checked by hand each milestone |
+| Outside edit → issues updated in UI | < 200 ms | watcher debounce 50 ms + update + frame |
+| `plumb` binary, release, stripped | < 5 MB | CI `ls -l` check |
+| `Plumb.app`, release, stripped | < 30 MB | CI check from M2 |
+| Idle CPU with window open | ~0 % | no polling; GPUI redraws only on change |
+
+Release profile: `lto = "fat"`, `codegen-units = 1`, `strip = true`, `panic = "abort"`. Dev profile builds dependencies at `opt-level = 2` so the UI is usable in debug builds.
+
+## 6. Dependencies
+
+Each one is here because writing it ourselves would be bigger or riskier.
+
+| Crate | Where | Why |
+|---|---|---|
+| `pulldown-cmark` (no default features) | core | CommonMark + GFM tables with byte offsets |
+| `saphyr` | core | YAML 1.2 with node positions (`MarkedYaml`), needed for edge positions in frontmatter (`why: [GROW-ORDERS]` → col 7). `serde_yaml` is archived |
+| `html5ever` (tokenizer only) | core | Line numbers for tags. No DOM is built |
+| `sha2` | core | `Source hash` |
+| `serde`, `serde_json` | core, cli | the model and `--json` |
+| `toml` | core | `intent.toml` |
+| `lexopt` | cli | Four subcommands do not need clap. Saves ~0.5 MB and compile time. *Changes CLAUDE.md's "clap"; recorded here* |
+| `insta` (dev) | core, cli | snapshot of `graph --json` |
+| `gpui`, `gpui-component` | ui, app | the UI toolkit; dock, tabs, tree, editor |
+| `alacritty_terminal` | term | PTY and grid. Zed's terminal is GPL: read it for the approach, copy nothing |
+| `notify` + `notify-debouncer-mini` | app | file watching |
+
+**GPUI pinning (decide at the start of M2).** As of December 2026, gpui-component 0.5.x is on crates.io with a dependency on `gpui ^0.2`, but its README still points to the Zed git repo. Longbridge's `gpui-kit` 0.6 looks like the successor layer. At M2 start: run `cargo search gpui-component gpui-kit gpui`, read the current gpui-component README, pick one source, pin exact versions (or exact git revs), and write the result here. Until then no crate depends on GPUI, so M1 builds in seconds.
+
+## 7. plumb-ui: the reusable layer
+
+A small design system. It takes plain data and callbacks, so any GPUI app could use it.
+
+| Module | Provides | Used by |
+|---|---|---|
+| `theme` | `Theme` (a GPUI `Global`) built from `design/README.md`: colours, sizes, fonts. `Theme::dark()` only in v1 | everything |
+| `text` | `caption()`, `mono()`, `prose()` text styles | everything |
+| `pill` | `Pill { tone }`, tones `idea/agreed/built/live/neutral/warn` | status pills, inlays, tree, hover |
+| `id_label` | mono ID in the `id` colour | everywhere an ID shows |
+| `button` | 24 px button, 4 px radius, `Primary/Default/Ghost` | hover card, Fix tab, chips |
+| `segmented` | `Rendered | Source`, the view switcher (with disabled "later" items) | title bar, breadcrumb |
+| `tab_strip` | 32 px tabs with close and an active underline | main tabs, dock tabs, terminal tabs |
+| `row` | list and tree rows: selected, hover, 2 px accent bar, trailing badge | project panel, issues, links tab |
+| `rich_text` | runs of text with style and an optional link payload; dotted and wavy underlines; hover and click per run | Read view, hover card, Links tab |
+| `hover_card` | 300 ms delayed card, the only shadow in the app | Read, Source, Tree |
+| `chip` | removable chip | Fix tab context, terminal context chip |
+| `split` | resizable panels with min/max (dock 300–440 px) | shell |
+| `bars` | 36 px title bar and 24 px status bar layouts | shell |
+
+Rules for this crate:
+
+- **No intent types.** `Pill` takes a tone, not a status. The app maps status names to tones in `present.rs`, falling back to `neutral` for statuses a repo adds itself.
+- **Every primitive is in the gallery.** `cargo run -p plumb-ui --example gallery` draws every primitive in every state, next to the token values. This is how the look is reviewed against `design/screens/*.png`, and it catches regressions after a GPUI bump.
+- Where gpui-component already has the widget (dock, tree, input/editor), `plumb-ui` wraps it with the theme rather than rewriting it.
+
+## 8. plumb-term and plumb-app
+
+### 8.1 plumb-term
+
+- A `Terminal` entity: PTY plus grid from `alacritty_terminal`, an event loop on a background executor, and a GPUI element that paints cells (batched by style) and the cursor.
+- Two hooks are the only way the app touches the terminal, so the widget stays generic:
+  - `trait InputFilter { fn on_key(&mut self, typed: &str, key: &Keystroke) -> Option<String>; }`, for `@ID` → `@path:line` when space or Enter follows.
+  - `trait LinkDetector { fn find(&self, line: &str) -> Vec<(Range<usize>, LinkTarget)>; }`, for IDs and `path:line` in the visible grid, with ⌘-hover and ⌘-click.
+- The shell is `$SHELL -l` in the repo root, with no wrapper.
+
+### 8.2 plumb-app
+
+```
+plumb-app/src/
+  main.rs  app.rs          actions, keymap (spec "Keyboard" table), window
+  project.rs               Entity<Project>: Workspace, watcher, background re-parse, Arc<Graph> snapshot, events
+  nav.rs                   Target { file, span }: open, scroll, flash once, history
+  context.rs               the current context (what under the cursor, selected node, selected issue)
+  present.rs               intent → plumb-ui mapping (status → tone, issue → underline, node → row)
+  shell/                   title_bar, project_panel, tabs, dock, status_bar
+  views/                   read.rs, source.rs, tree.rs, issues.rs: each implements MainView
+  panels/                  links.rs, intent.rs, selected.rs, fix.rs
+  terminal/                IdExpander (InputFilter), IdLinks (LinkDetector)
+  fix.rs                   Fix with Claude: prompt, context chips, branch, command line
+  prompts/*.md             one template per issue code; built-in copy plus an override folder on disk
+```
+
+```rust
+pub trait MainView: Render {
+    fn title(&self) -> SharedString;
+    fn dock_panel(&self, cx: &App) -> Option<AnyView>;   // Links / Intent / Selected / Fix
+    fn context(&self, cx: &App) -> Option<Target>;       // feeds the terminal chip and Insert
+}
+```
+
+A later view (Board, Designs) is one file in `views/` that implements `MainView` and composes `plumb-ui` pieces.
+
+**State rule**: `Project` owns the `Workspace`. A re-parse runs on the background executor and swaps in a new `Arc<Graph>`. Views keep the `Arc` they render from, so they never lock, and redraw on the `GraphChanged` event.
+
+**Fix with Claude**: `git switch -c intent/fix-<code>-<id>`, then `claude "<prompt>"` in a new terminal tab, with permission rules that allow `Edit(intent/**)` and deny `git commit` / `git push`. Check the exact flag syntax with `claude --help` and the Claude Code permission docs at M6, and write it here. The app itself never commits, pushes or writes outside `intent/`.
+
+## 9. Self-hosting: Plumb plans and checks itself
+
+This repo is the first one built with Plumb, from spec to release.
+
+1. **The plan is intent.** Every user-visible behaviour in this plan is a what in `intent/what/*.md`, with a `Done when`. Features serve the whys in `intent/why/`. Milestone order is expressed with `Needs:` links, so the Tree view (M5) shows Plumb's own build order.
+2. **Rules come from the docs.** Each rule in `intent/_foundation/rules.md` has a `Source:` pointing at a section of `docs/format-spec.md`, `docs/v1-scope.md`, `design/README.md` or this file, with a `Source hash`. When someone changes the spec, `plumb lint .` reports `source-changed` on the rules that came from it. The fix is to recheck the rule and update the hash, with Claude doing it from the Issues view (M6).
+3. **Lint gates CI.** From M1: `cargo run -p plumb-cli -- lint . --json` must have zero errors. Warnings are allowed while a what is still an idea.
+4. **Commits carry `What: ID` trailers.** Every commit that makes a what true ends with `What: PARSE-3` (one or more). Until the GitHub Action exists, the person who merges adds the ledger row (`built`, `PR #N`) by hand in the same PR.
+5. **Dogfood each milestone.** From M2 on, Plumb's own repo is the first folder opened in Plumb. Friction found there becomes a new what (next free number) or a new issue, not a note in chat.
+
+## 10. Milestone plan
+
+Each step ends green: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`, and `plumb lint .` with no errors.
+
+### M1: plumb-core and the CLI (no UI)
+
+1. `text`: `LineIndex` and spans, with tests for CRLF, tabs and multi-byte characters. *(scaffolded)*
+2. `model` and JSON shape, matching spec §6, with fixed key order. *(scaffolded)*
+3. `md`: frontmatter split and YAML with positions → why and feature nodes and `parse` issues.
+4. `md`: the block walk → title, summary, sections, whats, fields, retired whats, render blocks.
+5. `md` inline: hashtags (spec §3.4 and §11), Markdown links, skipping code.
+6. `foundation`: statuses, ledger, rules with source-section hashing, glossary, journeys.
+7. `html`: designs and component pages.
+8. `link`: refs → edges, reverse adjacency, `broken-link`.
+9. `lint`: the other 12 codes, ignore comments, one unit test module per code.
+10. CLI: `lint [path] [--json]`, `graph [path] --json`, `show <ID>`, `status <ID>`, with exit codes.
+11. Tests: the shopfront acceptance test (comparison rules in spec §11), the `graph --json` snapshot, the never-panic sweep, the budget test.
+12. Run `plumb lint .` on this repo and fix Plumb's own intent until it has no errors.
+
+### M2–M6 (outline; each gets a task list when it starts)
+
+| M | Key work | Main risk and how it is handled |
+|---|---|---|
+| M2 | Pin GPUI, theme and gallery, shell layout, project panel, watcher, status bar, ⌘O, ⌘P | GPUI churn: pin exact versions, keep GPUI in three crates |
+| M3 | `rich_text` over `Block`s, hover card, nav and flash, Source editor with inlays, underlines and Problems, ⌘/ at the same what, ⌘S | Dotted underline may need custom painting: fall back to a 1 px dashed quad under each run |
+| M4 | plumb-term (PTY, grid, input, selection), dock tabs, context chip, Insert, `@ID`, output links | Largest piece. Build it as a standalone example first (`cargo run -p plumb-term --example term`) |
+| M5 | Tree layout (why → feature → what columns), edges painted from the graph, clash borders, Selected panel | Layout: simple layered columns, no force layout |
+| M6 | Issues view grouped by code, Fix panel, prompt templates, Send to Claude, Copy, Ignore… | `claude` flags change: check `--help` at M6, keep the command in one function |
+
+## 11. Open decisions
+
+| # | Decision | When |
+|---|---|---|
+| O1 | GPUI source and pins (gpui-component 0.5 + gpui 0.2 from crates.io, Zed git, or gpui-kit 0.6) | M2 start |
+| O2 | Rendered Markdown: our own `rich_text` over core `Block`s (proposed), or gpui-component's Markdown view if it supports styled, interactive link spans | M3 start, one-hour spike |
+| O3 | Exact `claude` permission flags for Fix with Claude | M6 start |
+| O4 | Fonts: bundle JetBrains Mono and Source Serif 4 (about 1 MB), system UI font for UI text | M2 |

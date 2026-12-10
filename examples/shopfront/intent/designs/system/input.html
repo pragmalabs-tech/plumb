@@ -1,0 +1,19 @@
+<!doctype html>
+<!-- intent: component · tag: sf-input -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Input</title>
+<link rel="stylesheet" href="tokens.css">
+<script type="module" src="components.js"></script>
+</head>
+<body class="sf-page">
+<h1>Input &lt;sf-input&gt;</h1>
+<p>A single-line text field. Use tone to show whether what was typed worked.</p>
+<section data-state="default"><sf-input placeholder="Placeholder"></sf-input></section>
+<section data-state="success"><sf-input value="SPRING10" tone="success"></sf-input></section>
+<section data-state="error"><sf-input value="SPRNG10" tone="error"></sf-input></section>
+<section data-state="disabled"><sf-input value="Not available" disabled></sf-input></section>
+<section data-state="loading"><sf-input value="SPRING10" loading></sf-input></section>
+</body>
+</html>
