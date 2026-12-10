@@ -8,7 +8,8 @@ Every release of Plumb, newest first. Versions follow [semantic versioning](http
 
 - Double-clicking an empty part of the title bar does what macOS is set to do (zoom by default, or minimize). A double-click on a view or the Terminal toggle only does what that control does (SHELL-13).
 - The Designs view (⌘4): every design in the repo as a card with its states and the specs and rules it links to. Click an ID to open it (DESIGNS-1).
-- Code blocks in Read show their language at the top right and colour the code the way Source does, for Rust, Bash, JSON, TOML, YAML, HTML, CSS, JavaScript, TypeScript, Python, Go and Markdown (READ-8).
+- Code blocks in Read show their language in a bar above the code and colour the code the way Source does, for Rust, Bash, JSON, TOML, YAML, HTML, CSS, JavaScript, TypeScript, Python, Go and Markdown (READ-8).
+- Code blocks have a Copy button, and long lines scroll sideways instead of wrapping (READ-9).
 
 ## [0.2.0] - 2026-12-10
 

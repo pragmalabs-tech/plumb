@@ -41,11 +41,11 @@ People read intent far more often than they write it. Reading should feel like a
   - Done when: checkout.md's Links tab shows REFERRAL-2 under clashes and coupon-field under designs.
   - Needs: READ-1
 - **READ-8** A code block shows its language and colours its code the way the person's editor would.
-  - Done when: the HTML example under "4. Designs" in docs/format-spec.md shows "html" in its top-right corner, with tags, attributes, strings and the comment in different colours; a block with no language, or one Plumb doesn't know, shows plain monospace with no label.
+  - Done when: the HTML example under "4. Designs" in docs/format-spec.md shows "html" in a bar above the code, with tags, attributes, strings and the comment in different colours; a block with no language, or one Plumb doesn't know, shows plain monospace with no label.
   - Milestone: M13
   - Follows: RULE-QUIET-LOOK, RULE-FEW-DEPS, RULE-BUDGETS
   - Needs: READ-1
-- **READ-9** A code block has a Copy button, and its long lines scroll sideways instead of wrapping.
+- **READ-9** A code block has a Copy button in the bar above it, and its long lines scroll sideways instead of wrapping.
   - Done when: Copy on the "2. Folder layout" block in docs/format-spec.md puts exactly its text on the clipboard and shows "Copied" for a second; a 200-character line stays on one line and the block scrolls sideways under the trackpad.
   - Milestone: M13
   - Follows: RULE-ONE-RESULT

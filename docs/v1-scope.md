@@ -74,7 +74,7 @@ Each control has a defined result. If you can't say what a button does in one li
 | Rendered \| Source, ⌘/ | Switches to Source with the cursor on the same spec. ⌘/ again comes back at the same place |
 | Pill on a decision's title | `open` (orange) while it has no `## Choice`, else `decided`; hover shows who decided and when. An open decision is also listed in Issues |
 | Links tab in the dock | Outgoing and incoming links for the current file, grouped by kind. Click opens |
-| Code block (M13) | Its language at the top right and the code coloured by it. No label and plain text when the language is missing or unknown. Long lines scroll sideways |
+| Code block (M13) | A bar above the code with its language on the left and **Copy** on the right, and the code coloured by its language. No label and plain text when the language is missing or unknown. Long lines scroll sideways |
 | **Copy** on a code block (M13) | Puts the block's text on the clipboard and shows "Copied" for a second |
 | Mermaid flowchart (M13) | Drawn as boxes and arrows in its direction. Any other Mermaid, or one with a mistake, shows as code under one line saying why |
 

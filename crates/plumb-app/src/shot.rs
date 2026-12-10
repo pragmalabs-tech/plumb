@@ -123,6 +123,18 @@ pub fn run(view: Entity<Plumb>, window: &mut Window, cx: &mut App) {
                         ),
                         "source" => this.toggle_source(window, cx),
                         "save" => this.save(window, cx),
+                        // `copy N`: click Copy on block N of the open tab (READ-9).
+                        "copy" => {
+                            let tab = this.tabs.get(this.active).map(|t| t.path.clone());
+                            let doc = this.doc(this.active, cx);
+                            if let (Some(path), Some(doc), Ok(bi)) =
+                                (tab, doc, arg.parse::<usize>())
+                                && let Some(b) = doc.blocks.get(bi)
+                            {
+                                let text = b.text.strip_suffix('\n').unwrap_or(&b.text).to_owned();
+                                this.copy_code(text, (path, bi), cx);
+                            }
+                        }
                         "hover" => {
                             let ix = this.active;
                             if let Some(doc) = this.doc(ix, cx)

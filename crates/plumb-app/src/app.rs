@@ -151,6 +151,10 @@ pub struct Plumb {
     pub fix: Option<crate::issues::FixDraft>,
     pub terminals: crate::terminal::Terminals,
     pub flash_task: Option<Task<()>>,
+    /// The code block whose Copy was just clicked, `(path, block)`, and the task that
+    /// clears it after a second (READ-9).
+    pub copied: Option<(String, usize)>,
+    pub copied_task: Option<Task<()>>,
     pub tick: Option<Task<()>>,
     pub notice: Option<String>,
     /// The state last written for this repo, so the tick writes only changes (SHELL-11).
@@ -172,6 +176,8 @@ impl Plumb {
             dock_width: 360.,
             resizing_dock: false,
             hover: Hover::default(),
+            copied: None,
+            copied_task: None,
             quick: None,
             focus: cx.focus_handle(),
             focus_before_terminal: None,

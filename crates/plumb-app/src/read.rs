@@ -298,23 +298,46 @@ impl Plumb {
                 let colors = known
                     .map(|l| code::colors(l, &b.text, cx).to_vec())
                     .unwrap_or_default();
+                // READ-9: Copy puts the code on the clipboard; long lines scroll sideways.
+                let copied = self.copied.as_ref() == Some(&(path.to_owned(), bi));
+                let text = b.text.strip_suffix('\n').unwrap_or(&b.text).to_owned();
+                let key = (path.to_owned(), bi);
                 div()
-                    .relative()
                     .mb(px(10.))
-                    .p(px(10.))
                     .rounded(px(4.))
                     .bg(t.bg_chrome)
                     .child(
-                        self.rich(("t", bi), path, b, doc, all, TextBase::mono(cx), cx)
-                            .colors(colors),
-                    )
-                    .children(known.map(|l| {
                         div()
-                            .absolute()
-                            .top(px(6.))
-                            .right(px(10.))
-                            .child(mono(l.to_owned(), cx).text_color(t.text_faint))
-                    }))
+                            .flex()
+                            .items_center()
+                            .h(px(26.))
+                            .pl(px(10.))
+                            .pr(px(4.))
+                            .border_b_1()
+                            .border_color(t.border)
+                            .children(
+                                known.map(|l| mono(l.to_owned(), cx).text_color(t.text_faint)),
+                            )
+                            .child(div().flex_1())
+                            .child(
+                                Button::new(("copy", bi), if copied { "Copied" } else { "Copy" })
+                                    .kind(plumb_ui::ButtonKind::Ghost)
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        this.copy_code(text.clone(), key.clone(), cx)
+                                    })),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .id(("code", bi))
+                            .overflow_x_scroll()
+                            .whitespace_nowrap()
+                            .p(px(10.))
+                            .child(
+                                self.rich(("t", bi), path, b, doc, all, TextBase::mono(cx), cx)
+                                    .colors(colors),
+                            ),
+                    )
                     .into_any_element()
             }
             BlockKind::Rule => div().my(px(12.)).h(px(1.)).bg(t.border).into_any_element(),
@@ -380,6 +403,22 @@ impl Plumb {
             }
             _ => None,
         }
+    }
+
+    /// READ-9: puts a code block's text on the clipboard and shows "Copied" for a second.
+    pub fn copy_code(&mut self, text: String, key: (String, usize), cx: &mut Context<Self>) {
+        cx.write_to_clipboard(ClipboardItem::new_string(text));
+        self.copied = Some(key);
+        self.copied_task = Some(cx.spawn(async move |this, cx| {
+            cx.background_executor()
+                .timer(std::time::Duration::from_secs(1))
+                .await;
+            let _ = this.update(cx, |this, cx| {
+                this.copied = None;
+                cx.notify();
+            });
+        }));
+        cx.notify();
     }
 
     pub fn go_to(&mut self, to: &LinkTo, window: &mut Window, cx: &mut Context<Self>) {
