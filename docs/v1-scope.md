@@ -94,6 +94,7 @@ Each control has a defined result. If you can't say what a button does in one li
 | Control | Result |
 |---|---|
 | Node | Click selects it, and the dock's Selected tab shows its details. Double-click opens it in Read |
+| **Ask Claude for ideas** on a goal (M14) | Opens a terminal tab on the branch `intent/ideas-<goal>` and runs `claude` with the goal's brief, asking for at most three new specs as ideas. Claude may edit only `intent/` and never commits or pushes |
 | Orange border | The what is in a clash |
 | Edges | Drawn from the parsed graph, never stored |
 
