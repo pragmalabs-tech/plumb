@@ -1,0 +1,718 @@
+//! The Read view (READ-1..7): rendered Markdown with every parsed link styled, status pills,
+//! the hover card, and the Links tab.
+
+use std::time::Duration;
+
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+use plumb_core::EdgeKind;
+use plumb_core::render::{Block, BlockKind, Doc, LinkTo};
+use plumb_ui::tokens::{Tone, size as sz};
+use plumb_ui::{
+    Button, HoverCard, Look, Pill, RichText, Span, TextBase, caption, id_label, mono, theme, tip,
+};
+
+use crate::app::{Goto, HoverKey, Plumb, View};
+use crate::present;
+
+/// Link indices above this are problems (`index - PROBLEM`).
+const PROBLEM: usize = 1 << 20;
+
+fn ui_spans(b: &Block, doc: &Doc, range: std::ops::Range<usize>) -> Vec<Span> {
+    b.spans
+        .iter()
+        .filter_map(|s| {
+            let start = s.range.start.max(range.start);
+            let end = s.range.end.min(range.end);
+            (start < end).then(|| {
+                let broken = s
+                    .link
+                    .and_then(|l| doc.links.get(l))
+                    .is_some_and(|l| l.broken.is_some());
+                let look = if s.problem.is_some() {
+                    Look::Warn
+                } else if s.link.is_some() {
+                    if broken { Look::Broken } else { Look::Link }
+                } else if s.id {
+                    Look::Id
+                } else if s.code {
+                    Look::Code
+                } else {
+                    Look::Plain
+                };
+                Span {
+                    range: start - range.start..end - range.start,
+                    bold: s.bold,
+                    italic: s.italic,
+                    look,
+                    highlight: false,
+                    link: s.link.or(s.problem.map(|p| PROBLEM + p)),
+                }
+            })
+        })
+        .collect()
+}
+
+impl Plumb {
+    #[allow(clippy::too_many_arguments)]
+    fn rich(
+        &self,
+        id: impl Into<ElementId>,
+        path: &str,
+        b: &Block,
+        doc: &Doc,
+        range: std::ops::Range<usize>,
+        base: TextBase,
+        cx: &mut Context<Self>,
+    ) -> RichText {
+        let text = b.text.get(range.clone()).unwrap_or("").to_owned();
+        let spans = ui_spans(b, doc, range);
+        let click = cx.entity().downgrade();
+        let hover = cx.entity().downgrade();
+        let p1 = path.to_owned();
+        let p2 = path.to_owned();
+        RichText::new(id, text, spans, base)
+            .on_click(move |link, w, cx| {
+                let _ = click.update(cx, |this, cx| this.follow(&p1, link, w, cx));
+            })
+            .on_hover(move |link, pos, _, cx| {
+                let key = link.map(|l| {
+                    if l >= PROBLEM {
+                        HoverKey::Problem(p2.clone(), l - PROBLEM)
+                    } else {
+                        HoverKey::Link(p2.clone(), l)
+                    }
+                });
+                let _ = hover.update(cx, |this, cx| this.hover_at(key, pos, cx));
+            })
+    }
+
+    pub fn render_read(
+        &mut self,
+        ix: usize,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
+        let t = theme(cx).clone();
+        let Some(doc) = self.doc(ix, cx) else {
+            return div()
+                .p(px(20.))
+                .text_color(t.text_muted)
+                .child("This file can't be read.")
+                .into_any_element();
+        };
+        let Some(tab) = self.tabs.get(ix) else {
+            return div().into_any_element();
+        };
+        let (path, flash, scroll) = (tab.path.clone(), tab.flash, tab.scroll.clone());
+        let graph_status: Vec<(usize, String, Tone, String)> = {
+            let g = self.project(cx).map(|p| p.ws.graph());
+            doc.blocks
+                .iter()
+                .enumerate()
+                .filter_map(|(bi, b)| {
+                    let n = g?.node(b.defines.as_deref()?)?;
+                    let w = present::what(n)?;
+                    Some((
+                        bi,
+                        w.status.to_string(),
+                        present::tone(&w.status),
+                        present::evidence(w),
+                    ))
+                })
+                .collect()
+        };
+        let mut children: Vec<AnyElement> = Vec::with_capacity(doc.blocks.len());
+        for (bi, b) in doc.blocks.iter().enumerate() {
+            let pill = graph_status
+                .iter()
+                .find(|s| s.0 == bi)
+                .map(|(_, status, tone, ev)| {
+                    div()
+                        .id(("pill", bi))
+                        .flex_none()
+                        .pt(px(2.))
+                        .child(Pill::new(status.clone(), *tone))
+                        .tooltip(tip(ev.clone()))
+                });
+            let el = self.block_el(&path, bi, b, &doc, pill, cx);
+            let me = cx.entity().downgrade();
+            children.push(
+                div()
+                    .id(("block", bi))
+                    .max_w(px(780.))
+                    .rounded(px(3.))
+                    .when(flash == Some(bi), |d| d.bg(t.bg_selected))
+                    .on_mouse_down(MouseButton::Left, move |_, _, cx| {
+                        let _ = me.update(cx, |this, _| {
+                            if let Some(tab) = this.tabs.get_mut(ix) {
+                                tab.current = Some(bi);
+                            }
+                        });
+                    })
+                    .child(el)
+                    .into_any_element(),
+            );
+        }
+        let unplaced: Vec<String> = doc
+            .problems
+            .iter()
+            .filter(|p| !p.shown)
+            .map(|p| format!("{} · {}", p.code.as_str(), p.message))
+            .collect();
+        div()
+            .id(("read", ix))
+            .flex_1()
+            .min_h_0()
+            .overflow_y_scroll()
+            .track_scroll(&scroll)
+            .px(px(40.))
+            .py(px(24.))
+            .when(!unplaced.is_empty(), |d| {
+                d.child(
+                    div()
+                        .max_w(px(780.))
+                        .mb(px(12.))
+                        .p(px(8.))
+                        .rounded(px(4.))
+                        .border_1()
+                        .border_color(t.warn)
+                        .text_size(px(12.))
+                        .text_color(t.warn)
+                        .children(unplaced),
+                )
+            })
+            .children(children)
+            .into_any_element()
+    }
+
+    fn block_el(
+        &self,
+        path: &str,
+        bi: usize,
+        b: &Block,
+        doc: &Doc,
+        pill: Option<Stateful<Div>>,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let t = theme(cx).clone();
+        let all = 0..b.text.len();
+        let prose = TextBase::prose(cx);
+        match &b.kind {
+            BlockKind::Meta => div()
+                .pl(px(10.))
+                .border_l_2()
+                .border_color(t.border_strong)
+                .child(self.rich(
+                    ("t", bi),
+                    path,
+                    b,
+                    doc,
+                    all,
+                    TextBase::mono(cx).color(t.text_muted),
+                    cx,
+                ))
+                .into_any_element(),
+            BlockKind::Heading(level) => {
+                let (size, top) = match level {
+                    1 => (26., 6.),
+                    2 => (19., 22.),
+                    _ => (16., 14.),
+                };
+                div()
+                    .pt(px(top))
+                    .pb(px(8.))
+                    .child(self.rich(
+                        ("t", bi),
+                        path,
+                        b,
+                        doc,
+                        all,
+                        prose.size(size).weight(FontWeight::SEMIBOLD),
+                        cx,
+                    ))
+                    .into_any_element()
+            }
+            BlockKind::Para => div()
+                .pb(px(10.))
+                .child(self.rich(("t", bi), path, b, doc, all, prose, cx))
+                .into_any_element(),
+            BlockKind::Item { depth } => div()
+                .flex()
+                .gap(px(8.))
+                .pb(px(5.))
+                .pl(px(18. * (*depth as f32 - 1.).max(0.)))
+                .child(
+                    div()
+                        .flex_none()
+                        .w(px(10.))
+                        .text_color(t.text_faint)
+                        .child(if *depth > 1 { "◦" } else { "•" }),
+                )
+                .child(div().flex_1().min_w_0().child(self.rich(
+                    ("t", bi),
+                    path,
+                    b,
+                    doc,
+                    all,
+                    prose,
+                    cx,
+                )))
+                .children(pill)
+                .into_any_element(),
+            BlockKind::Code => div()
+                .mb(px(10.))
+                .p(px(10.))
+                .rounded(px(4.))
+                .bg(t.bg_chrome)
+                .child(self.rich(("t", bi), path, b, doc, all, TextBase::mono(cx), cx))
+                .into_any_element(),
+            BlockKind::Rule => div().my(px(12.)).h(px(1.)).bg(t.border).into_any_element(),
+            BlockKind::Row { header, cells } => div()
+                .flex()
+                .border_b_1()
+                .border_color(t.border)
+                .when(*header, |d| d.bg(t.bg_chrome))
+                .children(cells.iter().enumerate().map(|(ci, c)| {
+                    let base = TextBase::ui(cx).weight(if *header {
+                        FontWeight::SEMIBOLD
+                    } else {
+                        FontWeight::NORMAL
+                    });
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .px(px(8.))
+                        .py(px(4.))
+                        .child(self.rich(
+                            SharedString::from(format!("c{bi}-{ci}")),
+                            path,
+                            b,
+                            doc,
+                            c.clone(),
+                            base,
+                            cx,
+                        ))
+                }))
+                .into_any_element(),
+        }
+    }
+
+    /// A click on a link in a rendered file.
+    pub fn follow(&mut self, path: &str, link: usize, window: &mut Window, cx: &mut Context<Self>) {
+        if link >= PROBLEM {
+            return;
+        }
+        let Some(ix) = self.tabs.iter().position(|t| t.path == path) else {
+            return;
+        };
+        let Some(doc) = self.doc(ix, cx) else { return };
+        let Some(l) = doc.links.get(link).cloned() else {
+            return;
+        };
+        self.hover = Default::default();
+        self.go_to(&l.to, window, cx);
+    }
+
+    pub fn go_to(&mut self, to: &LinkTo, window: &mut Window, cx: &mut Context<Self>) {
+        match to {
+            LinkTo::Node { id, file, .. } => self.open(file, Goto::Id(id.clone()), window, cx),
+            LinkTo::File { path, line } => self.open(
+                path,
+                if *line > 1 {
+                    Goto::Line(*line)
+                } else {
+                    Goto::Top
+                },
+                window,
+                cx,
+            ),
+            LinkTo::Url { url } => cx.open_url(url),
+            LinkTo::Nowhere => {}
+        }
+    }
+
+    pub fn hover_at(&mut self, key: Option<HoverKey>, pos: Point<Pixels>, cx: &mut Context<Self>) {
+        match key {
+            Some(k) => {
+                if self.hover.shown.as_ref().is_some_and(|(s, _)| *s == k)
+                    || self.hover.pending.as_ref() == Some(&k)
+                {
+                    return;
+                }
+                self.hover.pending = Some(k.clone());
+                self.hover.task = Some(cx.spawn(async move |this, cx| {
+                    cx.background_executor()
+                        .timer(Duration::from_millis(sz::HOVER_DELAY_MS))
+                        .await;
+                    let _ = this.update(cx, |this, cx| {
+                        if this.hover.pending.as_ref() == Some(&k) {
+                            this.hover.pending = None;
+                            this.hover.shown = Some((k, pos));
+                            cx.notify();
+                        }
+                    });
+                }));
+            }
+            None => {
+                self.hover.pending = None;
+                if self.hover.shown.is_some() {
+                    self.close_hover_soon(cx);
+                } else {
+                    self.hover.task = None;
+                }
+            }
+        }
+    }
+
+    fn close_hover_soon(&mut self, cx: &mut Context<Self>) {
+        self.hover.task = Some(cx.spawn(async move |this, cx| {
+            cx.background_executor()
+                .timer(Duration::from_millis(250))
+                .await;
+            let _ = this.update(cx, |this, cx| {
+                if !this.hover.over_card && this.hover.pending.is_none() {
+                    this.hover.shown = None;
+                    cx.notify();
+                }
+            });
+        }));
+    }
+
+    /// The issue index in the graph for a problem or broken link shown in a file.
+    fn issue_for(&self, path: &str, line: u32, col: u32, message: &str, cx: &App) -> Option<usize> {
+        let g = self.project(cx)?.ws.graph();
+        g.issues.iter().position(|i| {
+            &*i.file == path && ((i.pos.line == line && i.pos.col == col) || i.message == message)
+        })
+    }
+
+    pub fn render_hover_card(
+        &mut self,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<impl IntoElement> {
+        let (key, pos) = self.hover.shown.clone()?;
+        let t = theme(cx).clone();
+        let mut card = HoverCard::new();
+        match &key {
+            HoverKey::Link(path, li) => {
+                let ix = self.tabs.iter().position(|t| t.path == *path)?;
+                let doc = self.doc(ix, cx)?;
+                let link = doc.links.get(*li)?.clone();
+                if let Some(msg) = &link.broken {
+                    let issue = self.issue_for(path, 0, 0, msg, cx);
+                    card = card
+                        .child(
+                            div()
+                                .flex()
+                                .gap(px(8.))
+                                .child(id_label(link.label.clone(), cx))
+                                .child(Pill::new("broken link", Tone::Warn)),
+                        )
+                        .child(div().text_color(t.warn).child(msg.clone()))
+                        .child(div().flex().gap(px(6.)).child(self.fix_button(issue, cx)));
+                } else {
+                    card = self.link_card(card, &link.to, &link.label, cx);
+                }
+            }
+            HoverKey::Problem(path, pi) => {
+                let ix = self.tabs.iter().position(|t| t.path == *path)?;
+                let doc = self.doc(ix, cx)?;
+                let p = doc.problems.get(*pi)?.clone();
+                let issue = self.issue_for(path, p.line, p.col, &p.message, cx);
+                card = card
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(8.))
+                            .child(Pill::new(p.code.as_str(), Tone::Warn))
+                            .child(div().flex_1())
+                            .child(
+                                mono(
+                                    format!(
+                                        "{}:{}",
+                                        path.rsplit('/').next().unwrap_or(path),
+                                        p.line
+                                    ),
+                                    cx,
+                                )
+                                .text_color(t.text_muted),
+                            ),
+                    )
+                    .child(p.message.clone())
+                    .child(div().flex().gap(px(6.)).child(self.fix_button(issue, cx)));
+            }
+        }
+        let me = cx.entity().downgrade();
+        Some(
+            deferred(
+                anchored()
+                    .position(pos + point(px(-12.), px(16.)))
+                    .snap_to_window_with_margin(px(8.))
+                    .child(
+                        div()
+                            .id("hover-card")
+                            .occlude()
+                            .on_hover(move |hovered, _, cx| {
+                                let _ = me.update(cx, |this, cx| {
+                                    this.hover.over_card = *hovered;
+                                    if !*hovered {
+                                        this.close_hover_soon(cx);
+                                    }
+                                });
+                            })
+                            .on_mouse_down_out(cx.listener(|this, _, _, cx| {
+                                this.hover = Default::default();
+                                cx.notify();
+                            }))
+                            .child(card),
+                    ),
+            )
+            .with_priority(1),
+        )
+    }
+
+    fn fix_button(&self, issue: Option<usize>, cx: &mut Context<Self>) -> Button {
+        Button::new("card-fix", "Fix with Claude")
+            .primary()
+            .disabled(issue.is_none())
+            .on_click(cx.listener(move |this, _, w, cx| {
+                if let Some(i) = issue {
+                    this.hover = Default::default();
+                    this.issue_filter = None;
+                    this.select_issue(i, w, cx);
+                    this.set_view(View::Issues, cx);
+                }
+            }))
+    }
+
+    fn link_card(
+        &mut self,
+        card: HoverCard,
+        to: &LinkTo,
+        label: &str,
+        cx: &mut Context<Self>,
+    ) -> HoverCard {
+        let t = theme(cx).clone();
+        let to2 = to.clone();
+        let open = Button::new("card-open", "Open")
+            .keys("↵")
+            .on_click(cx.listener(move |this, _, w, cx| {
+                this.hover = Default::default();
+                this.go_to(&to2, w, cx);
+            }));
+        match to {
+            LinkTo::Node { id, file, line } => {
+                let Some(g) = self.project(cx).map(|p| p.ws.graph()) else {
+                    return card;
+                };
+                let Some(n) = g.node(id) else { return card };
+                let what = present::what(n);
+                let text = what.map_or_else(
+                    || n.title.clone().unwrap_or_default().to_string(),
+                    |w| w.text.to_string(),
+                );
+                let clashes = present::clashes(g, id);
+                let status =
+                    what.map(|w| Pill::new(w.status.to_string(), present::tone(&w.status)));
+                let place = format!("{file}:{line}");
+                let short = format!("{}:{line}", file.rsplit('/').next().unwrap_or(file));
+                let id2 = id.clone();
+                card.child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(8.))
+                        .child(id_label(id.to_string(), cx))
+                        .children(status)
+                        .child(div().flex_1())
+                        .child(mono(short, cx).text_color(t.text_muted)),
+                )
+                .child(
+                    div()
+                        .font_family(t.prose_font.clone())
+                        .text_size(px(14.))
+                        .child(text),
+                )
+                .children(clashes.into_iter().map(|c| {
+                    div()
+                        .text_size(px(12.))
+                        .text_color(t.warn)
+                        .child(format!("Clashes with {c}"))
+                }))
+                .child(
+                    div()
+                        .flex()
+                        .gap(px(6.))
+                        .child(open)
+                        .child(
+                            Button::new("card-tree", "Show in tree").on_click(cx.listener(
+                                move |this, _, _, cx| {
+                                    this.hover = Default::default();
+                                    this.selected_node = Some(id2.clone());
+                                    this.set_view(View::Tree, cx);
+                                },
+                            )),
+                        )
+                        .child(
+                            Button::new("card-term", "Send to terminal").on_click(cx.listener(
+                                move |this, _, w, cx| {
+                                    this.hover = Default::default();
+                                    this.type_in_terminal(&place, w, cx);
+                                },
+                            )),
+                        ),
+                )
+            }
+            LinkTo::File { path, .. } => {
+                let html = path.ends_with(".html");
+                card.child(mono(path.clone(), cx))
+                    .child(div().flex().gap(px(6.)).child(if html {
+                        let p = path.clone();
+                        Button::new("card-open", "Open in browser").on_click(cx.listener(
+                            move |this, _, w, cx| {
+                                this.hover = Default::default();
+                                this.open(&p, Goto::Top, w, cx);
+                            },
+                        ))
+                    } else {
+                        open
+                    }))
+            }
+            LinkTo::Url { url } => {
+                card.child(mono(url.clone(), cx))
+                    .child(div().flex().gap(px(6.)).child(
+                        Button::new("card-open", "Open in browser").on_click({
+                            let u = url.clone();
+                            move |_, _, cx| cx.open_url(&u)
+                        }),
+                    ))
+            }
+            LinkTo::Nowhere => card.child(mono(label.to_owned(), cx)),
+        }
+    }
+
+    /// The Links tab: what this file points to and what points to it, by kind (READ-7).
+    pub fn render_links_panel(&mut self, _: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        let t = theme(cx).clone();
+        let Some(path) = self.tabs.get(self.active).map(|t| t.path.clone()) else {
+            return div()
+                .p(px(12.))
+                .text_color(t.text_muted)
+                .child("No file open.")
+                .into_any_element();
+        };
+        let Some(g) = self.project(cx).map(|p| p.ws.graph()) else {
+            return div().into_any_element();
+        };
+        let mine: Vec<&str> = g
+            .nodes
+            .iter()
+            .filter(|n| *n.file == *path)
+            .map(|n| &*n.id)
+            .collect();
+        let from_here = |e: &&plumb_core::Edge| {
+            e.file.as_deref() == Some(path.as_str())
+                || (e.file.is_none() && mine.contains(&&*e.from))
+        };
+        let mut out: Vec<(String, Vec<String>)> = vec![];
+        let mut inc: Vec<(String, Vec<String>)> = vec![];
+        let add = |groups: &mut Vec<(String, Vec<String>)>, kind: EdgeKind, id: &str| {
+            let name = kind_name(kind);
+            match groups.iter_mut().find(|(k, _)| *k == name) {
+                Some((_, v)) => {
+                    if !v.iter().any(|x| x == id) {
+                        v.push(id.to_owned());
+                    }
+                }
+                None => groups.push((name, vec![id.to_owned()])),
+            }
+        };
+        for e in g.edges.iter().filter(|e| e.kind != EdgeKind::Contains) {
+            if from_here(&e) {
+                if !mine.contains(&&*e.to) {
+                    add(&mut out, e.kind, &e.to);
+                }
+            } else if mine.contains(&&*e.to) {
+                add(&mut inc, e.kind, &e.from);
+            }
+        }
+        let mut rows: Vec<AnyElement> = vec![];
+        let mut n = 0usize;
+        for (title, groups) in [("Points to", out), ("Points here", inc)] {
+            rows.push(
+                div()
+                    .px(px(12.))
+                    .pt(px(12.))
+                    .pb(px(4.))
+                    .child(caption(title, cx))
+                    .into_any_element(),
+            );
+            if groups.is_empty() {
+                rows.push(
+                    div()
+                        .px(px(12.))
+                        .text_color(t.text_faint)
+                        .child("Nothing")
+                        .into_any_element(),
+                );
+            }
+            for (kind, ids) in groups {
+                rows.push(
+                    div()
+                        .px(px(12.))
+                        .pt(px(6.))
+                        .text_size(px(11.))
+                        .text_color(t.text_faint)
+                        .child(kind)
+                        .into_any_element(),
+                );
+                for id in ids {
+                    let node = g.node(&id);
+                    let place = node.map(present::place).unwrap_or_default();
+                    let to = node.map(|n| match n.kind {
+                        plumb_core::NodeKind::Design
+                        | plumb_core::NodeKind::Component
+                        | plumb_core::NodeKind::Doc => LinkTo::File {
+                            path: n.file.to_string(),
+                            line: 1,
+                        },
+                        _ => LinkTo::Node {
+                            id: n.id.clone(),
+                            file: n.file.clone(),
+                            line: n.span.map_or(1, |s| s.line),
+                        },
+                    });
+                    n += 1;
+                    rows.push(
+                        plumb_ui::Row::new(("link", n))
+                            .child(id_label(id.clone(), cx))
+                            .child(div().flex_1())
+                            .child(mono(place, cx).text_color(t.text_faint))
+                            .on_click(cx.listener(move |this, _, w, cx| {
+                                if let Some(to) = &to {
+                                    this.go_to(to, w, cx);
+                                }
+                            }))
+                            .into_any_element(),
+                    );
+                }
+            }
+        }
+        div()
+            .id("links-panel")
+            .flex_1()
+            .overflow_y_scroll()
+            .children(rows)
+            .into_any_element()
+    }
+}
+
+pub fn kind_name(kind: EdgeKind) -> String {
+    serde_json::to_value(kind)
+        .ok()
+        .and_then(|v| v.as_str().map(str::to_owned))
+        .unwrap_or_default()
+}

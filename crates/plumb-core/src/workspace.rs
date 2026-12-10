@@ -208,6 +208,17 @@ impl Workspace {
         self.docs.text(path)
     }
 
+    /// The Read view of a Markdown file: blocks with styled spans and resolved links.
+    pub fn render(&self, path: &str) -> Option<crate::render::Doc> {
+        let text = self.text(path).or_else(|| self.doc_text(path))?;
+        Some(crate::render::render(
+            text,
+            path,
+            self.file(path),
+            self.graph(),
+        ))
+    }
+
     pub fn graph(&self) -> &Graph {
         &self.graph
     }

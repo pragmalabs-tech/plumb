@@ -1,0 +1,326 @@
+//! Every plumb-ui primitive in every state, next to the token values (architecture §7).
+//! `cargo run -p plumb-ui --example gallery`
+
+use gpui_kit::*;
+use plumb_ui::tokens::{Tone, color, size as sz};
+use plumb_ui::{
+    Button, Chip, HoverCard, Look, Pill, RichText, Row, Segment, Segmented, Span, TabItem,
+    TabStrip, TextBase, caption, id_label, mono, status_bar, theme, title_bar,
+};
+
+struct Gallery;
+
+fn section(name: &str, cx: &App) -> Div {
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(8.))
+        .child(caption(name.to_owned(), cx))
+}
+
+fn swatch(name: &'static str, value: u32, cx: &App) -> Div {
+    div()
+        .flex()
+        .items_center()
+        .gap(px(8.))
+        .child(
+            div()
+                .size(px(18.))
+                .rounded(px(3.))
+                .border_1()
+                .border_color(theme(cx).border_strong)
+                .bg(rgb(value)),
+        )
+        .child(mono(format!("{name} #{value:06X}"), cx).text_color(theme(cx).text_muted))
+}
+
+impl Render for Gallery {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let t = theme(cx).clone();
+        let prose = "CHECKOUT-5 clashes with REFERRAL-2, follows #RULE-PRICE, see Billing and the coupon-field design (broken).";
+        let spans = vec![
+            Span {
+                range: 0..10,
+                look: Look::Id,
+                ..Default::default()
+            },
+            Span {
+                range: 25..35,
+                look: Look::Link,
+                link: Some(0),
+                ..Default::default()
+            },
+            Span {
+                range: 45..56,
+                look: Look::Link,
+                link: Some(1),
+                ..Default::default()
+            },
+            Span {
+                range: 62..69,
+                look: Look::Link,
+                bold: true,
+                link: Some(2),
+                ..Default::default()
+            },
+            Span {
+                range: 78..90,
+                look: Look::Broken,
+                link: Some(3),
+                ..Default::default()
+            },
+            Span {
+                range: 91..97,
+                italic: true,
+                highlight: true,
+                ..Default::default()
+            },
+        ];
+        div()
+            .id("gallery")
+            .size_full()
+            .flex()
+            .flex_col()
+            .bg(t.bg_app)
+            .text_color(t.text)
+            .font_family(t.ui_font.clone())
+            .text_size(px(13.))
+            .child(
+                title_bar(cx)
+                    .child("Gallery")
+                    .child(div().flex_1())
+                    .child(Segmented::new(
+                        "views",
+                        vec![
+                            Segment::new("Read"),
+                            Segment::new("Tree"),
+                            Segment::new("Issues").badge("9"),
+                            Segment::new("Board").disabled("Later: not in v1"),
+                        ],
+                        0,
+                    )),
+            )
+            .child(
+                div()
+                    .id("body")
+                    .flex_1()
+                    .overflow_y_scroll()
+                    .p(px(20.))
+                    .flex()
+                    .flex_col()
+                    .gap(px(22.))
+                    .child(
+                        section("Tokens", cx)
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_wrap()
+                                    .gap(px(14.))
+                                    .child(swatch("bg.app", color::BG_APP, cx))
+                                    .child(swatch("bg.editor", color::BG_EDITOR, cx))
+                                    .child(swatch("bg.panel", color::BG_PANEL, cx))
+                                    .child(swatch("bg.chrome", color::BG_CHROME, cx))
+                                    .child(swatch("bg.selected", color::BG_SELECTED, cx))
+                                    .child(swatch("border", color::BORDER, cx))
+                                    .child(swatch("text", color::TEXT, cx))
+                                    .child(swatch("text.muted", color::TEXT_MUTED, cx))
+                                    .child(swatch("accent", color::ACCENT, cx))
+                                    .child(swatch("link", color::LINK, cx))
+                                    .child(swatch("id", color::ID, cx))
+                                    .child(swatch("warn", color::WARN, cx)),
+                            )
+                            .child(
+                                mono(
+                                    format!(
+                                        "fonts: ui {} · mono {} · prose {}",
+                                        t.ui_font, t.mono_font, t.prose_font
+                                    ),
+                                    cx,
+                                )
+                                .text_color(t.text_muted),
+                            ),
+                    )
+                    .child(
+                        section("Pills", cx).child(
+                            div()
+                                .flex()
+                                .gap(px(8.))
+                                .child(Pill::new("idea", Tone::Idea))
+                                .child(Pill::new("agreed", Tone::Agreed))
+                                .child(Pill::new("built", Tone::Built))
+                                .child(Pill::new("live", Tone::Live))
+                                .child(Pill::new("custom", Tone::Neutral))
+                                .child(Pill::new("clash", Tone::Warn))
+                                .child(Pill::new("built · PR #318", Tone::Built).dot()),
+                        ),
+                    )
+                    .child(
+                        section("Buttons", cx).child(
+                            div()
+                                .flex()
+                                .gap(px(8.))
+                                .child(
+                                    Button::new("b1", "Send to Claude")
+                                        .primary()
+                                        .on_click(|_, _, _| {}),
+                                )
+                                .child(Button::new("b2", "Open").keys("↵").on_click(|_, _, _| {}))
+                                .child(
+                                    Button::new("b3", "Copy prompt")
+                                        .ghost()
+                                        .on_click(|_, _, _| {}),
+                                )
+                                .child(Button::new("b4", "Disabled").disabled(true)),
+                        ),
+                    )
+                    .child(section("Segmented", cx).child(Segmented::new(
+                        "seg",
+                        vec![Segment::new("Rendered"), Segment::new("Source")],
+                        1,
+                    )))
+                    .child(
+                        section("Tab strip", cx).child(
+                            TabStrip::new(
+                                "tabs",
+                                vec![
+                                    TabItem::new("checkout.md").closable(),
+                                    TabItem::new("referral-credit.md").closable().dirty(true),
+                                    TabItem::new("rules.md").closable(),
+                                ],
+                                Some(1),
+                            )
+                            .trailing(Button::new("plus", "+").ghost()),
+                        ),
+                    )
+                    .child(
+                        section("Rows", cx).child(
+                            div()
+                                .w(px(sz::PROJECT_PANEL))
+                                .bg(t.bg_panel)
+                                .flex()
+                                .flex_col()
+                                .child(Row::new("r1").child("intent"))
+                                .child(Row::new("r2").depth(1).child("checkout.md").badge(
+                                    div().text_color(t.warn).text_size(px(11.)).child("⚠ 2"),
+                                ))
+                                .child(
+                                    Row::new("r3")
+                                        .depth(1)
+                                        .selected(true)
+                                        .child("referral-credit.md"),
+                                )
+                                .child(
+                                    Row::new("r4")
+                                        .depth(1)
+                                        .accent(true)
+                                        .child(id_label("CHECKOUT-5", cx))
+                                        .child("clash"),
+                                )
+                                .child(
+                                    Row::new("r5").depth(1).child("status.md").badge(
+                                        div()
+                                            .text_color(t.text_faint)
+                                            .text_size(px(11.))
+                                            .child("ledger"),
+                                    ),
+                                ),
+                        ),
+                    )
+                    .child(
+                        section("Chips", cx).child(
+                            div()
+                                .flex()
+                                .gap(px(6.))
+                                .child(
+                                    Chip::new("c1", "intent/what/checkout.md")
+                                        .on_remove(|_, _, _| {}),
+                                )
+                                .child(Chip::new("c2", "CHECKOUT-5 · checkout.md:25")),
+                        ),
+                    )
+                    .child(
+                        section("Rich text", cx)
+                            .child(div().max_w(px(640.)).child(RichText::new(
+                                "rt",
+                                prose,
+                                spans.clone(),
+                                TextBase::prose(cx),
+                            )))
+                            .child(RichText::new(
+                                "rt2",
+                                "ui text with REFERRAL-2",
+                                vec![Span {
+                                    range: 13..23,
+                                    look: Look::Link,
+                                    link: Some(0),
+                                    ..Default::default()
+                                }],
+                                TextBase::ui(cx),
+                            )),
+                    )
+                    .child(
+                        section("Hover card", cx).child(
+                            HoverCard::new()
+                                .child(
+                                    div()
+                                        .flex()
+                                        .items_center()
+                                        .gap(px(8.))
+                                        .child(id_label("REFERRAL-2", cx))
+                                        .child(Pill::new("agreed", Tone::Agreed))
+                                        .child(div().flex_1())
+                                        .child(
+                                            mono("referral-credit.md:17", cx)
+                                                .text_color(t.text_muted),
+                                        ),
+                                )
+                                .child("Credit can be used together with one coupon.")
+                                .child(
+                                    div()
+                                        .text_color(t.warn)
+                                        .text_size(px(12.))
+                                        .child("Clashes with CHECKOUT-5"),
+                                )
+                                .child(
+                                    div()
+                                        .flex()
+                                        .gap(px(6.))
+                                        .child(Button::new("o", "Open").keys("↵"))
+                                        .child(Button::new("s", "Show in tree"))
+                                        .child(Button::new("t", "Send to terminal")),
+                                ),
+                        ),
+                    )
+                    .child(
+                        section("Status bar", cx).child(
+                            status_bar(cx)
+                                .child(div().text_color(t.warn).child("⚠ 9 issues"))
+                                .child("intent: 4 whys · 4 features · 11 whats · 5 rules")
+                                .child(div().flex_1())
+                                .child("parsed 2 s ago"),
+                        ),
+                    ),
+            )
+    }
+}
+
+fn main() {
+    gpui_kit::application()
+        .with_assets(gpui_kit::assets::Assets)
+        .run(|cx| {
+            gpui_kit::init(cx);
+            plumb_ui::theme::init(cx);
+            let bounds = Bounds::centered(None, size(px(1100.), px(860.)), cx);
+            let options = WindowOptions {
+                window_bounds: Some(WindowBounds::Windowed(bounds)),
+                titlebar: Some(TitlebarOptions {
+                    title: Some("plumb-ui gallery".into()),
+                    appears_transparent: true,
+                    traffic_light_position: Some(point(px(12.), px(11.))),
+                }),
+                ..Default::default()
+            };
+            gpui_kit::open_window(options, cx, |_, cx| cx.new(|_| Gallery)).detach_and_log_err(cx);
+            cx.activate(true);
+        });
+}

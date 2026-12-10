@@ -5,7 +5,7 @@ members = ["crates/*"]
 [workspace.package]
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.85"
+rust-version = "1.100"
 publish = false
 
 # Shared versions. Add a dependency here when the step that needs it starts
@@ -17,6 +17,13 @@ plumb-term = { path = "crates/plumb-term" }
 serde = { version = "1", features = ["derive", "rc"] }
 serde_json = "1"
 lexopt = "0.3"
+# GPUI, gpui-base and gpui-component through one exact pin (architecture §6, O1).
+gpui-kit = "=0.13.0"
+notify = "9.0.0"
+async-channel = "2"
+# Same version gpui-base uses; only for the editor's inlay hints (status after a what line).
+lsp-types = { version = "0.97.0", features = ["proposed"] }
+alacritty_terminal = "=0.26.0"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

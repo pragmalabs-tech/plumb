@@ -1,0 +1,645 @@
+//! The root view: actions and keymap (v1-scope "Keyboard"), open tabs, navigation, and the
+//! layout every view shares (v1-scope "Layout").
+
+use std::path::PathBuf;
+use std::rc::Rc;
+use std::time::Duration;
+
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+use plumb_core::model::Id;
+use plumb_core::render::Doc;
+use plumb_ui::theme;
+
+use crate::project::{Project, ProjectEvent};
+use crate::quick_open::{QuickOpen, QuickOpenEvent};
+use crate::source::SourceTab;
+
+actions!(
+    plumb,
+    [
+        OpenFolder,
+        QuickOpenFile,
+        ToggleSource,
+        ShowRead,
+        ShowTree,
+        ShowIssues,
+        ToggleTerminal,
+        InsertContext,
+        Save,
+        CloseTab,
+        NewTerminal,
+        Quit
+    ]
+);
+
+pub fn keymap() -> Vec<KeyBinding> {
+    vec![
+        KeyBinding::new("cmd-o", OpenFolder, None),
+        KeyBinding::new("cmd-p", QuickOpenFile, None),
+        KeyBinding::new("cmd-/", ToggleSource, None),
+        KeyBinding::new("cmd-/", ToggleSource, Some("Input")),
+        KeyBinding::new("cmd-1", ShowRead, None),
+        KeyBinding::new("cmd-2", ShowTree, None),
+        KeyBinding::new("cmd-3", ShowIssues, None),
+        KeyBinding::new("ctrl-`", ToggleTerminal, None),
+        KeyBinding::new("ctrl-`", ToggleTerminal, Some("Input")),
+        KeyBinding::new("ctrl-`", ToggleTerminal, Some("Terminal")),
+        KeyBinding::new("cmd-shift-i", InsertContext, None),
+        KeyBinding::new("cmd-shift-i", InsertContext, Some("Input")),
+        KeyBinding::new("cmd-s", Save, None),
+        KeyBinding::new("cmd-s", Save, Some("Input")),
+        KeyBinding::new("cmd-w", CloseTab, None),
+        KeyBinding::new("cmd-w", CloseTab, Some("Input")),
+        KeyBinding::new("cmd-q", Quit, None),
+    ]
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum View {
+    Read,
+    Tree,
+    Issues,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum DockTab {
+    Panel,
+    Terminal,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Mode {
+    Rendered,
+    Source,
+}
+
+/// Where to land when opening a file.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Goto {
+    Top,
+    Id(Id),
+    Line(u32),
+}
+
+pub struct Tab {
+    pub path: String,
+    pub mode: Mode,
+    pub scroll: ScrollHandle,
+    /// The rendered file and the project generation it was made from.
+    pub doc: Option<(u64, Rc<Doc>)>,
+    /// The block flashing after navigation.
+    pub flash: Option<usize>,
+    /// The block the person last clicked or was taken to: the Read view's context.
+    pub current: Option<usize>,
+    pub source: Option<Entity<SourceTab>>,
+}
+
+/// What the hover card is about.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum HoverKey {
+    /// A link in a rendered file: the file and the link's index in its `Doc`.
+    Link(String, usize),
+    /// An issue span in a rendered file.
+    Problem(String, usize),
+}
+
+#[derive(Default)]
+pub struct Hover {
+    pub pending: Option<HoverKey>,
+    pub shown: Option<(HoverKey, Point<Pixels>)>,
+    pub over_card: bool,
+    pub task: Option<Task<()>>,
+}
+
+pub struct Plumb {
+    pub project: Option<Entity<Project>>,
+    pub error: Option<String>,
+    pub view: View,
+    pub tabs: Vec<Tab>,
+    pub active: usize,
+    pub dock_open: bool,
+    pub dock_tab: DockTab,
+    pub dock_width: f32,
+    pub resizing_dock: bool,
+    pub hover: Hover,
+    pub quick: Option<Entity<QuickOpen>>,
+    pub focus: FocusHandle,
+    /// Where focus was before ⌃` moved it to the terminal.
+    pub focus_before_terminal: Option<FocusHandle>,
+    /// Issues view: show only this file's issues.
+    pub issue_filter: Option<String>,
+    pub selected_node: Option<Id>,
+    pub selected_issue: Option<usize>,
+    pub fix: Option<crate::issues::FixDraft>,
+    pub terminals: crate::terminal::Terminals,
+    pub flash_task: Option<Task<()>>,
+    pub tick: Option<Task<()>>,
+    pub notice: Option<String>,
+    _subs: Vec<Subscription>,
+}
+
+impl Plumb {
+    pub fn new(root: Option<PathBuf>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let mut me = Plumb {
+            project: None,
+            error: None,
+            view: View::Read,
+            tabs: vec![],
+            active: 0,
+            dock_open: true,
+            dock_tab: DockTab::Panel,
+            dock_width: 360.,
+            resizing_dock: false,
+            hover: Hover::default(),
+            quick: None,
+            focus: cx.focus_handle(),
+            focus_before_terminal: None,
+            issue_filter: None,
+            selected_node: None,
+            selected_issue: None,
+            fix: None,
+            terminals: crate::terminal::Terminals::default(),
+            flash_task: None,
+            tick: None,
+            notice: None,
+            _subs: vec![],
+        };
+        if let Some(root) = root {
+            me.open_project(root, window, cx);
+        }
+        // "parsed 5 s ago" stays roughly right without redrawing every frame.
+        me.tick = Some(cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor().timer(Duration::from_secs(5)).await;
+                if this.update(cx, |_, cx| cx.notify()).is_err() {
+                    break;
+                }
+            }
+        }));
+        me.focus.focus(window, cx);
+        me
+    }
+
+    pub fn project<'a>(&self, cx: &'a App) -> Option<&'a Project> {
+        self.project.as_ref().map(|p| p.read(cx))
+    }
+
+    pub fn open_project(&mut self, root: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
+        match Project::load(&root) {
+            Ok(loaded) => {
+                let project = cx.new(|cx| Project::new(loaded, cx));
+                self.set_project(project, window, cx);
+            }
+            Err(e) => {
+                self.error = Some(e);
+                cx.notify();
+            }
+        }
+    }
+
+    pub fn set_project(
+        &mut self,
+        project: Entity<Project>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self._subs = vec![cx.subscribe_in(
+            &project,
+            window,
+            |this, _, ev: &ProjectEvent, window, cx| match ev {
+                ProjectEvent::Changed => this.project_changed(window, cx),
+            },
+        )];
+        let root = project.read(cx).root.clone();
+        window.set_window_title(&format!("{} — Plumb", project.read(cx).name()));
+        self.project = Some(project);
+        self.tabs.clear();
+        self.error = None;
+        self.terminals.set_root(root);
+        cx.notify();
+    }
+
+    fn project_changed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        for tab in &self.tabs {
+            if let Some(s) = &tab.source {
+                s.update(cx, |s, cx| s.sync(window, cx));
+            }
+        }
+        if let Some(fix) = &mut self.fix
+            && let Some(p) = self.project.as_ref()
+        {
+            fix.refresh(p.read(cx));
+        }
+        cx.notify();
+    }
+
+    // ---- navigation (nav.rs in architecture §8.2) ----
+
+    /// The rendered file for a tab, cached per project generation.
+    pub fn doc(&mut self, ix: usize, cx: &App) -> Option<Rc<Doc>> {
+        let project = self.project.as_ref()?.read(cx);
+        let tab = self.tabs.get_mut(ix)?;
+        if let Some((generation, doc)) = &tab.doc
+            && *generation == project.generation
+        {
+            return Some(doc.clone());
+        }
+        let doc = Rc::new(project.ws.render(&tab.path).or_else(|| {
+            let text = std::fs::read_to_string(project.abs(&tab.path)).ok()?;
+            Some(plumb_core::render::render(
+                &text,
+                &tab.path,
+                None,
+                project.ws.graph(),
+            ))
+        })?);
+        tab.doc = Some((project.generation, doc.clone()));
+        Some(doc)
+    }
+
+    /// Opens a file in a tab: Markdown in Read, HTML in the system browser, anything else in
+    /// Source (v1-scope "Project panel").
+    pub fn open(&mut self, path: &str, goto: Goto, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(project) = self.project.as_ref() else {
+            return;
+        };
+        if path.ends_with(".html") || path.ends_with(".htm") {
+            let abs = project.read(cx).abs(path);
+            cx.open_with_system(&abs);
+            return;
+        }
+        let mode = if path.ends_with(".md") {
+            Mode::Rendered
+        } else {
+            Mode::Source
+        };
+        let ix = match self.tabs.iter().position(|t| t.path == path) {
+            Some(ix) => ix,
+            None => {
+                self.tabs.push(Tab {
+                    path: path.to_owned(),
+                    mode,
+                    scroll: ScrollHandle::new(),
+                    doc: None,
+                    flash: None,
+                    current: None,
+                    source: None,
+                });
+                self.tabs.len() - 1
+            }
+        };
+        self.active = ix;
+        self.view = View::Read;
+        self.hover = Hover::default();
+        if self.tabs.get(ix).is_some_and(|t| t.mode == Mode::Source) {
+            self.ensure_source(ix, window, cx);
+        }
+        self.go(ix, goto, window, cx);
+        cx.notify();
+    }
+
+    /// Scrolls a tab to a place and flashes it once (READ-2), or moves the Source cursor.
+    pub fn go(&mut self, ix: usize, goto: Goto, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(doc) = self.doc(ix, cx) else { return };
+        let block = match &goto {
+            Goto::Top => None,
+            Goto::Id(id) => doc.block_defining(id).or_else(|| {
+                let p = self.project(cx)?;
+                let n = p.ws.graph().node(id)?;
+                let line = n.span.map_or(1, |s| s.line);
+                doc.blocks.iter().rposition(|b| b.line <= line)
+            }),
+            Goto::Line(line) => doc.blocks.iter().rposition(|b| b.line <= *line),
+        };
+        let line = match &goto {
+            Goto::Line(l) => Some(*l),
+            _ => block.and_then(|b| doc.blocks.get(b)).map(|b| b.line),
+        };
+        let Some(tab) = self.tabs.get_mut(ix) else {
+            return;
+        };
+        tab.current = block.or(tab.current);
+        match tab.mode {
+            Mode::Rendered => {
+                if let Some(b) = block {
+                    tab.scroll.scroll_to_item(b);
+                    tab.flash = Some(b);
+                    self.flash_task = Some(cx.spawn(async move |this, cx| {
+                        cx.background_executor()
+                            .timer(Duration::from_millis(700))
+                            .await;
+                        let _ = this.update(cx, |this, cx| {
+                            if let Some(t) = this.tabs.get_mut(ix) {
+                                t.flash = None;
+                            }
+                            cx.notify();
+                        });
+                    }));
+                } else {
+                    tab.scroll.set_offset(point(px(0.), px(0.)));
+                }
+            }
+            Mode::Source => {
+                if let (Some(s), Some(line)) = (tab.source.clone(), line) {
+                    s.update(cx, |s, cx| s.goto(line, 1, window, cx));
+                }
+            }
+        }
+    }
+
+    pub fn ensure_source(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(project) = self.project.clone() else {
+            return;
+        };
+        let Some(tab) = self.tabs.get_mut(ix) else {
+            return;
+        };
+        if tab.source.is_none() {
+            let path = tab.path.clone();
+            tab.source = Some(cx.new(|cx| SourceTab::new(project, path, window, cx)));
+        }
+    }
+
+    /// ⌘/: Rendered ↔ Source at the same what (SOURCE-1).
+    pub fn toggle_source(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.view != View::Read {
+            return;
+        }
+        let ix = self.active;
+        let Some(tab) = self.tabs.get(ix) else { return };
+        if !tab.path.ends_with(".md") {
+            return;
+        }
+        match tab.mode {
+            Mode::Rendered => {
+                let line = self.context_line(cx);
+                self.ensure_source(ix, window, cx);
+                if let Some(tab) = self.tabs.get_mut(ix) {
+                    tab.mode = Mode::Source;
+                    if let Some(s) = tab.source.clone() {
+                        s.update(cx, |s, cx| s.goto(line.unwrap_or(1), 1, window, cx));
+                    }
+                }
+            }
+            Mode::Source => {
+                let line = tab.source.as_ref().map(|s| s.read(cx).cursor_line(cx));
+                if let Some(tab) = self.tabs.get_mut(ix) {
+                    tab.mode = Mode::Rendered;
+                }
+                self.focus.focus(window, cx);
+                if let Some(line) = line {
+                    self.go(ix, Goto::Line(line), window, cx);
+                }
+            }
+        }
+        self.hover = Hover::default();
+        cx.notify();
+    }
+
+    /// The line of the current context in the active tab.
+    fn context_line(&mut self, cx: &App) -> Option<u32> {
+        let ix = self.active;
+        let doc = self.doc(ix, cx)?;
+        let tab = self.tabs.get(ix)?;
+        match tab.mode {
+            Mode::Rendered => Some(
+                tab.current
+                    .and_then(|b| doc.blocks.get(b))
+                    .map_or(1, |b| b.line),
+            ),
+            Mode::Source => tab.source.as_ref().map(|s| s.read(cx).cursor_line(cx)),
+        }
+    }
+
+    /// What the person is looking at, as `(label, path:line)` (TERM-4): the what under the
+    /// cursor in Read or Source, the selected node in Tree, or the selected issue.
+    pub fn context(&mut self, cx: &App) -> Option<(String, String)> {
+        let p = self.project(cx)?;
+        match self.view {
+            View::Read => {
+                let ix = self.active;
+                let path = self.tabs.get(ix)?.path.clone();
+                let line = self.context_line(cx)?;
+                let p = self.project(cx)?;
+                let id =
+                    p.ws.graph()
+                        .nodes
+                        .iter()
+                        .filter(|n| *n.file == *path && n.kind == plumb_core::NodeKind::What)
+                        .filter_map(|n| Some((n, n.span?)))
+                        .find(|(_, s)| crate::present::span_has_line(s, line))
+                        .map(|(n, s)| (n.id.to_string(), s.line));
+                Some(match id {
+                    Some((id, l)) => (id, format!("{path}:{l}")),
+                    None => (
+                        path.rsplit('/').next().unwrap_or(&path).to_owned(),
+                        format!("{path}:{line}"),
+                    ),
+                })
+            }
+            View::Tree => {
+                let n = p.ws.graph().node(self.selected_node.as_deref()?)?;
+                Some((
+                    n.id.to_string(),
+                    format!("{}:{}", n.file, n.span.map_or(1, |s| s.line)),
+                ))
+            }
+            View::Issues => {
+                let i = p.ws.graph().issues.get(self.selected_issue?)?;
+                Some((
+                    format!("{} {}", i.code.as_str(), i.ids.first().map_or("", |s| s)),
+                    format!("{}:{}", i.file, i.pos.line),
+                ))
+            }
+        }
+    }
+
+    pub fn close_tab(&mut self, ix: usize, cx: &mut Context<Self>) {
+        if ix < self.tabs.len() {
+            self.tabs.remove(ix);
+            if self.active >= self.tabs.len() {
+                self.active = self.tabs.len().saturating_sub(1);
+            } else if self.active > ix {
+                self.active -= 1;
+            }
+            self.hover = Hover::default();
+            cx.notify();
+        }
+    }
+
+    pub fn save(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(tab) = self.tabs.get(self.active) else {
+            return;
+        };
+        if let Some(s) = tab.source.clone() {
+            let res = s.update(cx, |s, cx| s.save(window, cx));
+            self.notice = res.err();
+            cx.notify();
+        }
+    }
+
+    pub fn set_view(&mut self, view: View, cx: &mut Context<Self>) {
+        self.view = view;
+        self.hover = Hover::default();
+        if self.dock_tab == DockTab::Panel {
+            self.dock_open = true;
+        }
+        cx.notify();
+    }
+
+    fn open_folder(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let paths = cx.prompt_for_paths(PathPromptOptions {
+            files: false,
+            directories: true,
+            multiple: false,
+            prompt: Some("Open".into()),
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            if let Ok(Ok(Some(paths))) = paths.await
+                && let Some(root) = paths.into_iter().next()
+            {
+                let _ = this.update_in(cx, |this, window, cx| this.open_project(root, window, cx));
+            }
+        })
+        .detach();
+    }
+
+    fn quick_open(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(project) = self.project.clone() else {
+            return;
+        };
+        let q = cx.new(|cx| QuickOpen::new(project, window, cx));
+        self._subs.push(
+            cx.subscribe_in(&q, window, |this, _, ev: &QuickOpenEvent, window, cx| {
+                this.quick = None;
+                match ev {
+                    QuickOpenEvent::Open(path, goto) => this.open(path, goto.clone(), window, cx),
+                    QuickOpenEvent::Dismiss => this.focus.focus(window, cx),
+                }
+                cx.notify();
+            }),
+        );
+        self.quick = Some(q);
+        cx.notify();
+    }
+
+    pub fn toggle_terminal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let focused_terminal = self.terminals.is_focused(window, cx);
+        if self.dock_open && self.dock_tab == DockTab::Terminal && focused_terminal {
+            // Pressed again: back to where focus was (TERM-3).
+            if let Some(f) = self.focus_before_terminal.take() {
+                f.focus(window, cx);
+            } else {
+                self.focus.focus(window, cx);
+            }
+        } else {
+            self.focus_before_terminal = window.focused(cx);
+            self.dock_open = true;
+            self.dock_tab = DockTab::Terminal;
+            self.terminals.ensure(window, cx);
+            self.terminals.focus(window, cx);
+        }
+        cx.notify();
+    }
+
+    /// ⌘⇧I and "Send to terminal": types `path:line` at the prompt, never Enter (TERM-4, READ-4).
+    pub fn type_in_terminal(&mut self, text: &str, window: &mut Window, cx: &mut Context<Self>) {
+        self.dock_open = true;
+        self.dock_tab = DockTab::Terminal;
+        self.terminals.ensure(window, cx);
+        self.terminals.type_text(text, cx);
+        self.terminals.focus(window, cx);
+        cx.notify();
+    }
+}
+
+impl Render for Plumb {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let t = theme(cx).clone();
+        let body = if self.project.is_some() {
+            div()
+                .flex()
+                .flex_1()
+                .min_h_0()
+                .child(self.render_project_panel(window, cx))
+                .child(self.render_main(window, cx))
+                .when(self.dock_open, |d| d.child(self.render_dock(window, cx)))
+                .into_any_element()
+        } else {
+            self.render_welcome(cx).into_any_element()
+        };
+        div()
+            .id("plumb")
+            .key_context("Plumb")
+            .track_focus(&self.focus)
+            .size_full()
+            .flex()
+            .flex_col()
+            .bg(t.bg_app)
+            .text_color(t.text)
+            .font_family(t.ui_font.clone())
+            .text_size(px(13.))
+            .on_action(cx.listener(|this, _: &OpenFolder, w, cx| this.open_folder(w, cx)))
+            .on_action(cx.listener(|this, _: &QuickOpenFile, w, cx| this.quick_open(w, cx)))
+            .on_action(cx.listener(|this, _: &ToggleSource, w, cx| this.toggle_source(w, cx)))
+            .on_action(cx.listener(|this, _: &ShowRead, _, cx| this.set_view(View::Read, cx)))
+            .on_action(cx.listener(|this, _: &ShowTree, _, cx| this.set_view(View::Tree, cx)))
+            .on_action(cx.listener(|this, _: &ShowIssues, _, cx| this.set_view(View::Issues, cx)))
+            .on_action(cx.listener(|this, _: &ToggleTerminal, w, cx| this.toggle_terminal(w, cx)))
+            .on_action(cx.listener(|this, _: &NewTerminal, w, cx| {
+                this.terminals.add(w, cx);
+                this.dock_open = true;
+                this.dock_tab = DockTab::Terminal;
+                cx.notify();
+            }))
+            .on_action(cx.listener(|this, _: &InsertContext, w, cx| {
+                if let Some((_, place)) = this.context(cx) {
+                    this.type_in_terminal(&place, w, cx);
+                }
+            }))
+            .on_action(cx.listener(|this, _: &Save, w, cx| this.save(w, cx)))
+            .on_action(cx.listener(|this, _: &CloseTab, _, cx| {
+                if this.view == View::Read {
+                    this.close_tab(this.active, cx);
+                }
+            }))
+            .on_mouse_move(cx.listener(|this, e: &MouseMoveEvent, w, cx| {
+                if this.resizing_dock {
+                    let width = f32::from(w.bounds().size.width - e.position.x);
+                    this.dock_width = width.clamp(
+                        plumb_ui::tokens::size::DOCK_MIN,
+                        plumb_ui::tokens::size::DOCK_MAX,
+                    );
+                    cx.notify();
+                }
+            }))
+            .on_mouse_up(
+                MouseButton::Left,
+                cx.listener(|this, _, _, cx| {
+                    if this.resizing_dock {
+                        this.resizing_dock = false;
+                        cx.notify();
+                    }
+                }),
+            )
+            .child(self.render_title_bar(window, cx))
+            .child(body)
+            .child(self.render_status_bar(cx))
+            .children(self.quick.clone().map(|q| {
+                deferred(
+                    div()
+                        .absolute()
+                        .top_0()
+                        .left_0()
+                        .size_full()
+                        .flex()
+                        .justify_center()
+                        .pt(px(80.))
+                        .child(q),
+                )
+                .with_priority(2)
+            }))
+            .children(self.render_hover_card(window, cx))
+    }
+}

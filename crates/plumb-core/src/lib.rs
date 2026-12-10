@@ -25,6 +25,7 @@ pub mod lint;
 pub mod md;
 pub mod model;
 pub mod patch;
+pub mod render;
 pub mod text;
 pub mod workspace;
 

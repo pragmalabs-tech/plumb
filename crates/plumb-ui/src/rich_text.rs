@@ -1,0 +1,310 @@
+//! Runs of text with a style and an optional link, for rendered Markdown, the hover card and
+//! the Links tab. Links get a dotted-look underline (a thin underline in the link-underline
+//! colour; GPUI has no dotted style), broken links a wavy orange one.
+
+use std::ops::Range;
+use std::rc::Rc;
+
+use gpui_kit::{
+    App, ElementId, Font, FontStyle, FontWeight, Hsla, InteractiveText, IntoElement, ParentElement,
+    Pixels, Point, RenderOnce, SharedString, Styled, StyledText, TextRun, UnderlineStyle, Window,
+    div, font, px, relative,
+};
+
+use crate::theme::{Theme, theme};
+
+/// How a span looks.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum Look {
+    #[default]
+    Plain,
+    /// A parsed link: link colour, dotted-look underline.
+    Link,
+    /// A link that doesn't resolve: wavy orange underline.
+    Broken,
+    /// An ID being defined (not a link): mono, ID colour.
+    Id,
+    /// Inline code: mono.
+    Code,
+    /// A how-word or other warning inside text: wavy orange underline, normal colour.
+    Warn,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Span {
+    /// Byte range in the text.
+    pub range: Range<usize>,
+    pub bold: bool,
+    pub italic: bool,
+    pub look: Look,
+    /// A soft highlight behind the text (the flash after navigating).
+    pub highlight: bool,
+    /// Passed to the click and hover handlers.
+    pub link: Option<usize>,
+}
+
+/// The text's own font, size and colour.
+#[derive(Clone, Debug)]
+pub struct TextBase {
+    pub family: SharedString,
+    pub size: Pixels,
+    pub color: Hsla,
+    pub weight: FontWeight,
+    /// Line height as a multiple of the size.
+    pub line_height: f32,
+}
+
+impl TextBase {
+    pub fn ui(cx: &App) -> Self {
+        let t = theme(cx);
+        TextBase {
+            family: t.ui_font.clone(),
+            size: px(13.),
+            color: t.text,
+            weight: FontWeight::NORMAL,
+            line_height: 1.45,
+        }
+    }
+
+    pub fn prose(cx: &App) -> Self {
+        let t = theme(cx);
+        TextBase {
+            family: t.prose_font.clone(),
+            size: px(15.),
+            color: t.text,
+            weight: FontWeight::NORMAL,
+            line_height: 1.55,
+        }
+    }
+
+    pub fn mono(cx: &App) -> Self {
+        let t = theme(cx);
+        TextBase {
+            family: t.mono_font.clone(),
+            size: px(12.),
+            color: t.text,
+            weight: FontWeight::NORMAL,
+            line_height: 1.5,
+        }
+    }
+
+    pub fn size(mut self, size: f32) -> Self {
+        self.size = px(size);
+        self
+    }
+
+    pub fn weight(mut self, weight: FontWeight) -> Self {
+        self.weight = weight;
+        self
+    }
+
+    pub fn color(mut self, color: Hsla) -> Self {
+        self.color = color;
+        self
+    }
+}
+
+type OnLink = Rc<dyn Fn(usize, &mut Window, &mut App)>;
+type OnHover = Rc<dyn Fn(Option<usize>, Point<Pixels>, &mut Window, &mut App)>;
+
+#[derive(IntoElement)]
+pub struct RichText {
+    id: ElementId,
+    text: SharedString,
+    spans: Vec<Span>,
+    base: TextBase,
+    on_click: Option<OnLink>,
+    on_hover: Option<OnHover>,
+}
+
+impl RichText {
+    pub fn new(
+        id: impl Into<ElementId>,
+        text: impl Into<SharedString>,
+        spans: Vec<Span>,
+        base: TextBase,
+    ) -> Self {
+        RichText {
+            id: id.into(),
+            text: text.into(),
+            spans,
+            base,
+            on_click: None,
+            on_hover: None,
+        }
+    }
+
+    /// Called with the span's `link` when a link is clicked.
+    pub fn on_click(mut self, f: impl Fn(usize, &mut Window, &mut App) + 'static) -> Self {
+        self.on_click = Some(Rc::new(f));
+        self
+    }
+
+    /// Called with the hovered span's `link` (or `None`) and the mouse position.
+    pub fn on_hover(
+        mut self,
+        f: impl Fn(Option<usize>, Point<Pixels>, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.on_hover = Some(Rc::new(f));
+        self
+    }
+}
+
+fn run_for(len: usize, span: Option<&Span>, base: &TextBase, t: &Theme) -> TextRun {
+    let mut f: Font = font(base.family.clone());
+    f.weight = base.weight;
+    let mut color = base.color;
+    let mut underline = None;
+    let mut background_color = None;
+    if let Some(s) = span {
+        if s.bold {
+            f.weight = FontWeight::SEMIBOLD;
+        }
+        if s.italic {
+            f.style = FontStyle::Italic;
+        }
+        match s.look {
+            Look::Plain => {}
+            Look::Link => {
+                color = t.link;
+                underline = Some(UnderlineStyle {
+                    thickness: px(1.),
+                    color: Some(t.link_underline),
+                    wavy: false,
+                });
+            }
+            Look::Broken => {
+                color = t.link;
+                underline = Some(UnderlineStyle {
+                    thickness: px(1.),
+                    color: Some(t.warn),
+                    wavy: true,
+                });
+            }
+            Look::Warn => {
+                underline = Some(UnderlineStyle {
+                    thickness: px(1.),
+                    color: Some(t.warn),
+                    wavy: true,
+                });
+            }
+            Look::Id => {
+                f.family = t.mono_font.clone();
+                color = t.id;
+            }
+            Look::Code => {
+                f.family = t.mono_font.clone();
+                background_color = Some(t.bg_chrome);
+            }
+        }
+        if s.highlight {
+            background_color = Some(t.bg_selected);
+        }
+    }
+    TextRun {
+        len,
+        font: f,
+        color,
+        background_color,
+        underline,
+        strikethrough: None,
+    }
+}
+
+/// Text runs covering all of `text`, split where spans start and end. Spans that overlap or
+/// fall outside the text are clipped; later spans win.
+pub fn runs(text: &str, spans: &[Span], base: &TextBase, t: &Theme) -> Vec<TextRun> {
+    let mut cuts: Vec<usize> = vec![0, text.len()];
+    for s in spans {
+        for at in [s.range.start, s.range.end] {
+            if at <= text.len() && text.is_char_boundary(at) {
+                cuts.push(at);
+            }
+        }
+    }
+    cuts.sort_unstable();
+    cuts.dedup();
+    cuts.windows(2)
+        .filter_map(|w| match *w {
+            [a, b] if b > a => {
+                let span = spans
+                    .iter()
+                    .rev()
+                    .find(|s| s.range.start <= a && b <= s.range.end);
+                Some(run_for(b - a, span, base, t))
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+impl RenderOnce for RichText {
+    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+        let t = theme(cx).clone();
+        let text_runs = runs(&self.text, &self.spans, &self.base, &t);
+        let styled = StyledText::new(self.text.clone()).with_runs(text_runs);
+        let links: Vec<(Range<usize>, usize)> = self
+            .spans
+            .iter()
+            .filter_map(|s| Some((s.range.clone(), s.link?)))
+            .collect();
+        let mut el = InteractiveText::new(self.id, styled);
+        if let Some(f) = self.on_click {
+            let ids: Vec<usize> = links.iter().map(|l| l.1).collect();
+            el = el.on_click(
+                links.iter().map(|l| l.0.clone()).collect(),
+                move |i, w, cx| {
+                    if let Some(id) = ids.get(i) {
+                        f(*id, w, cx)
+                    }
+                },
+            );
+        }
+        if let Some(f) = self.on_hover {
+            el = el.on_hover(move |ix, ev, w, cx| {
+                let link = ix.and_then(|ix| links.iter().find(|l| l.0.contains(&ix)).map(|l| l.1));
+                f(link, ev.position, w, cx)
+            });
+        }
+        div()
+            .font_family(self.base.family.clone())
+            .text_size(self.base.size)
+            .line_height(relative(self.base.line_height))
+            .text_color(self.base.color)
+            .child(el)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn runs_cover_the_text_and_split_at_spans() {
+        let t = Theme::dark(&[]);
+        let base = TextBase {
+            family: "x".into(),
+            size: px(13.),
+            color: t.text,
+            weight: FontWeight::NORMAL,
+            line_height: 1.4,
+        };
+        let spans = vec![
+            Span {
+                range: 4..9,
+                look: Look::Link,
+                link: Some(0),
+                ..Default::default()
+            },
+            Span {
+                range: 20..99,
+                look: Look::Id,
+                ..Default::default()
+            },
+        ];
+        let r = runs("see REF-1 for more", &spans, &base, &t);
+        assert_eq!(r.iter().map(|r| r.len).collect::<Vec<_>>(), vec![4, 5, 9]);
+        assert_eq!(r.iter().map(|r| r.len).sum::<usize>(), 18);
+        assert!(r[1].underline.is_some());
+    }
+}

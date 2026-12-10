@@ -34,6 +34,8 @@ pub enum Tone {
     Live,
     /// For statuses a repo adds itself.
     Neutral,
+    /// Issues and clashes.
+    Warn,
 }
 
 impl Tone {
@@ -44,6 +46,7 @@ impl Tone {
             Tone::Agreed => (0x1F2A44, 0xAECBFA),
             Tone::Built => (0x2A2140, 0xD6C8F7),
             Tone::Live => (0x1B2A20, 0x9FD3A8),
+            Tone::Warn => (0x3A2618, color::WARN),
         }
     }
 }
@@ -65,8 +68,24 @@ pub mod size {
     const _: () = assert!(DOCK_MIN < DOCK_MAX);
 }
 
+/// Each role lists fonts in order of preference; the theme uses the first one installed.
 pub mod font {
     pub const UI: &str = ".SystemUIFont";
+    pub const UI_CHOICES: &[&str] = &["Inter", ".SystemUIFont"];
+    pub const MONO_CHOICES: &[&str] = &[
+        "JetBrains Mono",
+        "JetBrainsMono Nerd Font Mono",
+        "JetBrainsMono Nerd Font",
+        "SF Mono",
+        "Menlo",
+    ];
+    pub const PROSE_CHOICES: &[&str] = &[
+        "Source Serif 4",
+        "Source Serif Pro",
+        "New York",
+        "Charter",
+        "Georgia",
+    ];
     pub const UI_SIZE: f32 = 13.;
     pub const CAPTION_SIZE: f32 = 11.;
     pub const MONO: &str = "JetBrains Mono";

@@ -1,0 +1,5 @@
+# gpui-pre 0.3.16 needs Rust 1.100 (architecture §6).
+[toolchain]
+channel = "1.100.1"
+profile = "minimal"
+components = ["rustfmt", "clippy"]

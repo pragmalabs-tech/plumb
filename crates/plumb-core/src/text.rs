@@ -95,6 +95,19 @@ impl<'a> LineIndex<'a> {
         }
     }
 
+    /// The byte offset of a position. Lines and columns past the end clamp.
+    pub fn offset(&self, pos: Pos) -> usize {
+        let ix = (pos.line.max(1) - 1) as usize;
+        let Some(&start) = self.starts.get(ix) else {
+            return self.text.len();
+        };
+        let start = start as usize;
+        let line = self.text.get(start..).unwrap_or("");
+        let line = line.split('\n').next().unwrap_or("");
+        let col = (pos.col.max(1) - 1) as usize;
+        start + line.char_indices().nth(col).map_or(line.len(), |(i, _)| i)
+    }
+
     pub fn line_count(&self) -> usize {
         self.starts.len()
     }

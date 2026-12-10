@@ -1,7 +1,39 @@
 //! plumb-ui: Plumb's look, reusable by any GPUI app (architecture §7).
 //!
 //! Rules: no intent types here (a `Pill` takes a tone, not a status), and every primitive
-//! appears in the gallery example. GPUI arrives at M2. Until then this crate holds the
-//! design tokens as plain data, so they are written down once and tested.
+//! appears in the gallery example (`cargo run -p plumb-ui --example gallery`).
 
+pub mod bars;
+pub mod button;
+pub mod chip;
+pub mod hover_card;
+pub mod pill;
+pub mod rich_text;
+pub mod row;
+pub mod segmented;
+pub mod tab_strip;
+pub mod text;
+pub mod theme;
 pub mod tokens;
+
+pub use bars::{status_bar, title_bar};
+pub use button::{Button, ButtonKind};
+pub use chip::Chip;
+pub use hover_card::HoverCard;
+pub use pill::Pill;
+pub use rich_text::{Look, RichText, Span, TextBase};
+pub use row::Row;
+pub use segmented::{Segment, Segmented};
+pub use tab_strip::{TabItem, TabStrip};
+pub use text::{caption, id_label, mono, tip};
+pub use theme::{Theme, theme};
+pub use tokens::Tone;
+
+use std::rc::Rc;
+
+use gpui_kit::{App, ClickEvent, Window};
+
+/// A click handler that primitives can clone into several elements.
+pub type OnClick = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
+/// A handler that gets the index of the item that was picked.
+pub type OnIndex = Rc<dyn Fn(usize, &mut Window, &mut App)>;

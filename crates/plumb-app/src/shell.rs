@@ -1,0 +1,476 @@
+//! The frame every view shares: title bar, project panel, tabs, dock and status bar
+//! (v1-scope "Layout").
+
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+use plumb_ui::tokens::size as sz;
+use plumb_ui::{
+    Button, Segment, Segmented, TabItem, TabStrip, caption, mono, status_bar, theme, title_bar,
+};
+
+use crate::app::{DockTab, Goto, Mode, Plumb, View};
+
+fn ago(d: std::time::Duration) -> String {
+    match d.as_secs() {
+        0..=4 => "just now".into(),
+        s @ 5..=59 => format!("{s} s ago"),
+        s @ 60..=3599 => format!("{} min ago", s / 60),
+        s => format!("{} h ago", s / 3600),
+    }
+}
+
+impl Plumb {
+    pub fn render_title_bar(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let t = theme(cx).clone();
+        let (name, branch, issues) = match self.project(cx) {
+            Some(p) => (
+                p.name(),
+                p.branch.clone(),
+                p.ws.graph().issues.iter().filter(|i| !i.ignored).count(),
+            ),
+            None => ("Plumb".into(), None, 0),
+        };
+        let this = cx.entity().downgrade();
+        let selected = match self.view {
+            View::Read => 0,
+            View::Tree => 1,
+            View::Issues => 2,
+        };
+        let has_project = self.project.is_some();
+        title_bar(cx)
+            .child(div().font_weight(FontWeight::SEMIBOLD).child(name))
+            .children(branch.map(|b| mono(format!("⎇ {b}"), cx).text_color(t.text_muted)))
+            .child(div().flex_1())
+            .when(has_project, |d| {
+                d.child(
+                    Segmented::new(
+                        "views",
+                        vec![
+                            Segment::new("Read"),
+                            Segment::new("Tree"),
+                            Segment::new("Issues").badge(issues.to_string()),
+                            Segment::new("Board").disabled("Later: not in v1"),
+                            Segment::new("Designs").disabled("Later: not in v1"),
+                            Segment::new("Agent").disabled("Later: not in v1"),
+                        ],
+                        selected,
+                    )
+                    .on_select(move |i, _, cx| {
+                        let view = [View::Read, View::Tree, View::Issues].get(i).copied();
+                        if let Some(v) = view {
+                            let _ = this.update(cx, |this, cx| this.set_view(v, cx));
+                        }
+                    }),
+                )
+            })
+            .child(div().flex_1())
+            .when(has_project, |d| {
+                let on = self.dock_open;
+                d.child(
+                    Button::new("terminal-toggle", "Terminal")
+                        .keys("⌃`")
+                        .kind(if on {
+                            plumb_ui::ButtonKind::Default
+                        } else {
+                            plumb_ui::ButtonKind::Ghost
+                        })
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.dock_open = !this.dock_open;
+                            cx.notify();
+                        })),
+                )
+            })
+    }
+
+    pub fn render_project_panel(&mut self, _: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        let t = theme(cx).clone();
+        let Some(p) = self.project(cx) else {
+            return div().into_any_element();
+        };
+        let root = p.ws.config().root.clone();
+        let mut counts: std::collections::HashMap<&str, usize> = std::collections::HashMap::new();
+        for i in p.ws.graph().issues.iter().filter(|i| !i.ignored) {
+            *counts.entry(&i.file).or_default() += 1;
+        }
+        let active = self
+            .tabs
+            .get(self.active)
+            .map(|t| t.path.clone())
+            .filter(|_| self.view == View::Read);
+        let mut rows: Vec<AnyElement> = vec![];
+        let mut open_dirs: Vec<String> = vec![];
+        for (n, path) in p.files.iter().enumerate() {
+            let rel = path.strip_prefix(&format!("{root}/")).unwrap_or(path);
+            let parts: Vec<&str> = rel.split('/').collect();
+            let dirs = parts.len().saturating_sub(1);
+            for (d, dir) in parts.iter().take(dirs).enumerate() {
+                let key = parts[..=d].join("/");
+                if open_dirs.get(d) != Some(&key) {
+                    open_dirs.truncate(d);
+                    open_dirs.push(key.clone());
+                    rows.push(
+                        plumb_ui::Row::new(SharedString::from(format!("dir-{key}")))
+                            .depth(d + 1)
+                            .child(div().text_color(t.text_faint).child("▾"))
+                            .child(div().text_color(t.text_muted).child(format!("{dir}/")))
+                            .into_any_element(),
+                    );
+                }
+            }
+            open_dirs.truncate(dirs);
+            let name = parts.last().copied().unwrap_or(rel).to_owned();
+            let count = counts.get(path.as_str()).copied().unwrap_or(0);
+            let ledger = rel == "_foundation/status.md";
+            let open_path = path.clone();
+            let filter_path = path.clone();
+            let badge = if count > 0 {
+                Some(
+                    div()
+                        .id(("badge", n))
+                        .px(px(5.))
+                        .rounded(px(3.))
+                        .text_size(px(11.))
+                        .text_color(t.warn)
+                        .hover(|s| s.bg(theme_hover()))
+                        .child(format!("⚠ {count}"))
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            cx.stop_propagation();
+                            this.issue_filter = Some(filter_path.clone());
+                            this.set_view(View::Issues, cx);
+                        }))
+                        .into_any_element(),
+                )
+            } else if ledger {
+                Some(
+                    div()
+                        .text_size(px(11.))
+                        .text_color(t.text_faint)
+                        .child("ledger")
+                        .into_any_element(),
+                )
+            } else {
+                None
+            };
+            let mut row = plumb_ui::Row::new(("file", n))
+                .depth(dirs + 1)
+                .selected(active.as_deref() == Some(path.as_str()))
+                .child(
+                    div()
+                        .overflow_hidden()
+                        .text_ellipsis()
+                        .whitespace_nowrap()
+                        .child(name),
+                )
+                .on_click(
+                    cx.listener(move |this, _, w, cx| this.open(&open_path, Goto::Top, w, cx)),
+                );
+            if let Some(b) = badge {
+                row = row.badge(b);
+            }
+            rows.push(row.into_any_element());
+        }
+        div()
+            .id("project-panel")
+            .flex()
+            .flex_col()
+            .flex_none()
+            .w(px(sz::PROJECT_PANEL))
+            .h_full()
+            .bg(t.bg_panel)
+            .border_r_1()
+            .border_color(t.border)
+            .child(
+                div()
+                    .h(px(sz::TAB_STRIP))
+                    .flex()
+                    .flex_none()
+                    .items_center()
+                    .px(px(10.))
+                    .border_b_1()
+                    .border_color(t.border)
+                    .child(caption("Project", cx)),
+            )
+            .child(
+                div()
+                    .id("project-rows")
+                    .flex_1()
+                    .overflow_y_scroll()
+                    .py(px(4.))
+                    .child(
+                        plumb_ui::Row::new("root")
+                            .child(div().text_color(t.text_faint).child("▾"))
+                            .child(div().text_color(t.text_muted).child(format!("{root}/"))),
+                    )
+                    .children(rows),
+            )
+            .into_any_element()
+    }
+
+    pub fn render_main(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let t = theme(cx).clone();
+        let inner = match self.view {
+            View::Read => self.render_read_area(window, cx).into_any_element(),
+            View::Tree => self.render_tree(window, cx).into_any_element(),
+            View::Issues => self.render_issues(window, cx).into_any_element(),
+        };
+        div()
+            .flex()
+            .flex_col()
+            .flex_1()
+            .min_w_0()
+            .h_full()
+            .bg(t.bg_editor)
+            .child(inner)
+    }
+
+    fn render_read_area(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
+        let t = theme(cx).clone();
+        if self.tabs.is_empty() {
+            return div()
+                .flex_1()
+                .flex()
+                .flex_col()
+                .items_center()
+                .justify_center()
+                .gap(px(6.))
+                .text_color(t.text_muted)
+                .child("Open a file from the project panel.")
+                .child(mono("⌘P  find a file or an ID", cx).text_color(t.text_faint));
+        }
+        let tabs: Vec<TabItem> = self
+            .tabs
+            .iter()
+            .map(|tab| {
+                let name = tab.path.rsplit('/').next().unwrap_or(&tab.path).to_owned();
+                let dirty = tab.source.as_ref().is_some_and(|s| s.read(cx).dirty);
+                TabItem::new(name).closable().dirty(dirty)
+            })
+            .collect();
+        let this = cx.entity().downgrade();
+        let this2 = this.clone();
+        let this3 = this.clone();
+        let ix = self.active;
+        let (path, mode) = match self.tabs.get(ix) {
+            Some(tab) => (tab.path.clone(), tab.mode),
+            None => (String::new(), Mode::Rendered),
+        };
+        let is_md = path.ends_with(".md");
+        let content = match mode {
+            Mode::Rendered => self.render_read(ix, window, cx).into_any_element(),
+            Mode::Source => self.render_source(ix, window, cx).into_any_element(),
+        };
+        div()
+            .flex()
+            .flex_col()
+            .flex_1()
+            .min_h_0()
+            .child(
+                TabStrip::new("main-tabs", tabs, Some(ix))
+                    .on_select(move |i, _, cx| {
+                        let _ = this.update(cx, |this, cx| {
+                            this.active = i;
+                            this.hover = Default::default();
+                            cx.notify();
+                        });
+                    })
+                    .on_close(move |i, _, cx| {
+                        let _ = this2.update(cx, |this, cx| this.close_tab(i, cx));
+                    }),
+            )
+            .child(
+                div()
+                    .h(px(32.))
+                    .flex()
+                    .flex_none()
+                    .items_center()
+                    .gap(px(8.))
+                    .px(px(14.))
+                    .border_b_1()
+                    .border_color(t.border)
+                    .child(mono(path.replace('/', " › "), cx).text_color(t.text_muted))
+                    .child(div().flex_1())
+                    .when(is_md, |d| {
+                        d.child(
+                            Segmented::new(
+                                "mode",
+                                vec![Segment::new("Rendered"), Segment::new("Source")],
+                                usize::from(mode == Mode::Source),
+                            )
+                            .on_select(move |i, w, cx| {
+                                let want = if i == 0 { Mode::Rendered } else { Mode::Source };
+                                let _ = this3.update(cx, |this, cx| {
+                                    if this.tabs.get(this.active).is_some_and(|t| t.mode != want) {
+                                        this.toggle_source(w, cx);
+                                    }
+                                });
+                            }),
+                        )
+                        .child(mono("⌘/", cx).text_color(t.text_faint))
+                    }),
+            )
+            .child(div().flex().flex_col().flex_1().min_h_0().child(content))
+    }
+
+    pub fn render_dock(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let t = theme(cx).clone();
+        let mode = self.tabs.get(self.active).map(|t| t.mode);
+        let panel = match (self.view, mode) {
+            (View::Read, Some(Mode::Source)) => "Intent",
+            (View::Read, _) => "Links",
+            (View::Tree, _) => "Selected",
+            (View::Issues, _) => "Fix with Claude",
+        };
+        let active = usize::from(self.dock_tab == DockTab::Terminal);
+        let this = cx.entity().downgrade();
+        let body = match self.dock_tab {
+            DockTab::Panel => match (self.view, mode) {
+                (View::Read, Some(Mode::Source)) => {
+                    self.render_intent_panel(window, cx).into_any_element()
+                }
+                (View::Read, _) => self.render_links_panel(window, cx).into_any_element(),
+                (View::Tree, _) => self.render_selected_panel(window, cx).into_any_element(),
+                (View::Issues, _) => self.render_fix_panel(window, cx).into_any_element(),
+            },
+            DockTab::Terminal => self.render_terminals(window, cx).into_any_element(),
+        };
+        div()
+            .relative()
+            .flex()
+            .flex_col()
+            .flex_none()
+            .w(px(self.dock_width))
+            .h_full()
+            .bg(t.bg_panel)
+            .border_l_1()
+            .border_color(t.border)
+            .child(
+                div()
+                    .id("dock-resize")
+                    .absolute()
+                    .left(px(-3.))
+                    .top_0()
+                    .w(px(6.))
+                    .h_full()
+                    .cursor_col_resize()
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(|this, _, _, cx| {
+                            this.resizing_dock = true;
+                            cx.notify();
+                        }),
+                    ),
+            )
+            .child(
+                TabStrip::new(
+                    "dock-tabs",
+                    vec![TabItem::new(panel), TabItem::new("Terminal")],
+                    Some(active),
+                )
+                .on_select(move |i, w, cx| {
+                    let _ = this.update(cx, |this, cx| {
+                        this.dock_tab = if i == 0 {
+                            DockTab::Panel
+                        } else {
+                            DockTab::Terminal
+                        };
+                        if this.dock_tab == DockTab::Terminal {
+                            this.terminals.ensure(w, cx);
+                        }
+                        cx.notify();
+                    });
+                }),
+            )
+            .child(div().flex().flex_col().flex_1().min_h_0().child(body))
+    }
+
+    pub fn render_status_bar(&mut self, cx: &mut Context<Self>) -> impl IntoElement {
+        let t = theme(cx).clone();
+        let Some(p) = self.project(cx) else {
+            return status_bar(cx).child("No repo open · ⌘O");
+        };
+        let g = p.ws.graph();
+        let shown = g.issues.iter().filter(|i| !i.ignored).count();
+        let ignored = g.issues.len() - shown;
+        let errors = g
+            .issues
+            .iter()
+            .filter(|i| !i.ignored && i.severity == plumb_core::Severity::Error)
+            .count();
+        let summary = crate::present::summary(g);
+        let when = format!(
+            "parsed {} · {:.1} ms",
+            ago(p.parsed_at.elapsed()),
+            p.parse_time.as_secs_f64() * 1000.
+        );
+        let notice = self.notice.clone();
+        status_bar(cx)
+            .child(
+                div()
+                    .id("status-issues")
+                    .cursor_pointer()
+                    .text_color(if shown > 0 { t.warn } else { t.text_muted })
+                    .child(format!(
+                        "⚠ {shown} issue{}",
+                        if shown == 1 { "" } else { "s" }
+                    ))
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.issue_filter = None;
+                        this.set_view(View::Issues, cx);
+                    })),
+            )
+            .when(errors > 0, |d| {
+                d.child(format!(
+                    "{errors} error{}",
+                    if errors == 1 { "" } else { "s" }
+                ))
+            })
+            .when(ignored > 0, |d| d.child(format!("{ignored} ignored")))
+            .child(summary)
+            .child(div().flex_1())
+            .children(notice.map(|n| div().text_color(t.warn).child(n)))
+            .child(when)
+    }
+
+    pub fn render_welcome(&mut self, cx: &mut Context<Self>) -> impl IntoElement {
+        let t = theme(cx).clone();
+        div()
+            .flex_1()
+            .flex()
+            .flex_col()
+            .items_center()
+            .justify_center()
+            .gap(px(12.))
+            .child(
+                div()
+                    .text_size(px(22.))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child("Plumb"),
+            )
+            .child(
+                div()
+                    .text_color(t.text_muted)
+                    .child("Open a repo that keeps its why and what in intent/."),
+            )
+            .child(
+                Button::new("open", "Open folder")
+                    .primary()
+                    .keys("⌘O")
+                    .on_click(|_, w, cx| {
+                        w.dispatch_action(Box::new(crate::app::OpenFolder), cx);
+                    }),
+            )
+            .children(
+                self.error
+                    .clone()
+                    .map(|e| div().max_w(px(520.)).text_color(t.warn).child(e)),
+            )
+    }
+}
+
+fn theme_hover() -> Hsla {
+    plumb_ui::theme::c(plumb_ui::tokens::color::BG_HOVER_ROW)
+}

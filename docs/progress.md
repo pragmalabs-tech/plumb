@@ -16,9 +16,12 @@
   - Milestones are in the format, with `needs-later` and `plumb plan`.
   - GPUI is pinned: `gpui-kit =0.13.0` on Rust 1.100.1. The spike opens Plumb's layout from the `plumb-ui` tokens, first frame in about 124 ms, binary 16.2 MB.
 
+- **M2 and M3 work.** `cargo run -p plumb-app -- examples/shopfront` opens the shell, Read view (links, pills, hover card, Links tab), Source (highlighting, underlines, status inlays, Problems, Intent tab), ⌘P, ⌘/, ⌘S, and live re-parse on outside edits. `plumb_core::render` turns a file into blocks with link spans, so the app never parses text.
+- Screens are checked with `cargo run -p plumb-app --features shot` and `PLUMB_STEPS` (see `src/shot.rs`), which saves real frames as PNGs.
+
 ## Next
 
-- M2: add the root `rust-toolchain.toml` (1.100.1), add gpui-kit to `plumb-ui` and `plumb-app`, then build the shell.
+- M4: terminal in the dock. Then M5 (Tree) and M6 (Issues, Fix with Claude).
 
 ## Not built yet (on purpose)
 
@@ -35,3 +38,6 @@
 - 2026-12-10: A hand-written HTML scanner replaces html5ever, and golden files replace insta. Both mean fewer dependencies (RULE-FEW-DEPS).
 - 2026-12-10: `commit SHA` is evidence for built, so solo work can fill the ledger (FORMAT-2). `unfollowed-rule` is opt-in through `[lint]` in `intent.toml`, which can set any code to error, warning or off (FORMAT-3). Plumb turns it on.
 - 2026-12-10: GPUI comes only through `gpui-kit =0.13.0`; it needs Rust 1.100.1 (architecture §6, O1).
+- 2026-12-10: Re-parsing runs on the main thread, not a background task with an `Arc<Graph>` swap (architecture §8.2). An update takes ~6 ms, so views read the graph directly and nothing locks. Revisit if a repo breaks the 50 ms budget.
+- 2026-12-10: GPUI has no dotted underline, so parsed links use a thin solid underline in the link-underline colour (architecture §10 fallback).
+- 2026-12-10: App views are `impl Plumb` blocks in `read.rs`, `source.rs`, `tree.rs`, `issues.rs` sharing one state, instead of separate `MainView` entities. Less plumbing for four views; split if a view grows its own state.

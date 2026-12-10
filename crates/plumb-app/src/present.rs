@@ -1,0 +1,93 @@
+//! Intent → plumb-ui: the only place that knows both (architecture §7, RULE-UI-APART).
+
+use plumb_core::model::{NodeData, WhatData};
+use plumb_core::{Graph, Node, NodeKind};
+use plumb_ui::Tone;
+
+/// A status's pill tone. Statuses a repo adds itself are neutral.
+pub fn tone(status: &str) -> Tone {
+    match status {
+        "idea" => Tone::Idea,
+        "agreed" => Tone::Agreed,
+        "built" => Tone::Built,
+        "live" => Tone::Live,
+        _ => Tone::Neutral,
+    }
+}
+
+pub fn what(n: &Node) -> Option<&WhatData> {
+    match &n.data {
+        NodeData::What(w) => Some(w),
+        _ => None,
+    }
+}
+
+/// `● built · PR #318`, as in Source inlays.
+pub fn status_line(w: &WhatData) -> String {
+    if w.evidence.is_empty() {
+        format!("● {}", w.status)
+    } else {
+        format!("● {} · {}", w.status, w.evidence.join(", "))
+    }
+}
+
+/// The evidence a pill's tooltip shows.
+pub fn evidence(w: &WhatData) -> String {
+    match (w.evidence.is_empty(), &w.status_since) {
+        (true, _) if w.status.as_ref() == "idea" => "No ledger row: an idea.".to_owned(),
+        (true, _) => format!("{} with no evidence", w.status),
+        (false, Some(since)) => format!("{} since {since} · {}", w.status, w.evidence.join(", ")),
+        (false, None) => format!("{} · {}", w.status, w.evidence.join(", ")),
+    }
+}
+
+/// `file.md:17`.
+pub fn place(n: &Node) -> String {
+    let name = n.file.rsplit('/').next().unwrap_or(&n.file);
+    format!("{name}:{}", n.span.map_or(1, |s| s.line))
+}
+
+/// The whats a what clashes with (both directions).
+pub fn clashes(g: &Graph, id: &str) -> Vec<String> {
+    use plumb_core::EdgeKind;
+    let mut out: Vec<String> = g
+        .edges
+        .iter()
+        .filter(|e| e.kind == EdgeKind::Clashes)
+        .filter_map(|e| {
+            if &*e.from == id {
+                Some(e.to.to_string())
+            } else if &*e.to == id {
+                Some(e.from.to_string())
+            } else {
+                None
+            }
+        })
+        .collect();
+    out.sort();
+    out.dedup();
+    out
+}
+
+/// "intent: 4 whys · 4 features · 11 whats · 5 rules".
+pub fn summary(g: &Graph) -> String {
+    let count = |k: NodeKind| g.nodes.iter().filter(|n| n.kind == k).count();
+    let whats = g
+        .nodes
+        .iter()
+        .filter(|n| what(n).is_some_and(|w| !w.retired))
+        .count();
+    format!(
+        "intent: {} whys · {} features · {} whats · {} rules",
+        count(NodeKind::Why),
+        count(NodeKind::Feature),
+        whats,
+        count(NodeKind::Rule)
+    )
+}
+
+/// Whether a 1-based line is inside a span. A span that ends at column 1 doesn't include
+/// that last line: it ends where the next item starts.
+pub fn span_has_line(s: &plumb_core::Span, line: u32) -> bool {
+    s.line <= line && (line < s.end_line || (line == s.end_line && s.end_col > 1))
+}

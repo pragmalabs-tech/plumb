@@ -145,9 +145,11 @@ Each one is here because writing it ourselves would be bigger or riskier.
 | `lexopt` | cli | Four subcommands do not need clap. Saves ~0.5 MB and compile time. *Changes CLAUDE.md's "clap"; recorded here* |
 | *none*: hand-written HTML scanner | core | Designs only need tags, attributes, comments and text. About 200 lines in `html.rs` replace `html5ever` and its ~10 crates, and give exact columns where html5ever gives only lines |
 | *none*: golden file | tests | `tests/snapshots/shopfront-graph.json`, rewritten with `PLUMB_BLESS=1` after review. No snapshot crate needed |
-| `gpui-kit` (=0.13.0) | ui, app | GPUI plus gpui-component through one exact pin: the UI toolkit, with dock, tabs, tree and editor |
+| `gpui-kit` (=0.13.0) | ui, app | GPUI plus gpui-component through one exact pin: the UI toolkit, with dock, tabs, tree and editor. The app turns on `tree-sitter-markdown`: without a highlighter the editor draws no diagnostics |
 | `alacritty_terminal` | term | PTY and grid. Zed's terminal is GPL: read it for the approach, copy nothing |
-| `notify` + `notify-debouncer-mini` | app | file watching |
+| `notify` | app | file watching. The 50 ms debounce is ten lines in `project.rs`, so no debouncer crate |
+| `async-channel` | app | watcher thread → UI task. Already in GPUI's tree |
+| `lsp-types` (=0.97, as gpui-base) | app | the editor's inlay-hint type, for status after a what line in Source. Already in GPUI's tree |
 
 **GPUI pinning (decided in the M1.5 spike, 2026-12-10).** Depend on **`gpui-kit = "=0.13.0"`** and nothing else from the GPUI family. gpui-kit pins the matching GPUI snapshot (`gpui-pre =0.3.16`, published weekly by Longbridge) and re-exports GPUI (`gpui_kit::*`), `platform`, `base` and `component`. It also turns on `runtime_shaders`, so no Xcode Metal compiler is needed.
 - GPUI on crates.io (`gpui 0.3.0`) is not what gpui-component builds against. Don't mix the two.

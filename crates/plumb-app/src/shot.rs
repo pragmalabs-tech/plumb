@@ -1,0 +1,111 @@
+//! Dev only (feature `shot`): play `PLUMB_STEPS` and save frames to `PLUMB_SHOT` (a folder).
+//! Steps are separated by `|`: `open PATH`, `goto ID`, `view read|tree|issues`, `source`,
+//! `hover LABEL`, `select ID`, `issue N`, `type TEXT`, `wait MS`, `shot NAME`, `quit`.
+
+use std::path::PathBuf;
+use std::time::Duration;
+
+use gpui_kit::*;
+
+use crate::app::{Goto, HoverKey, Plumb, View};
+
+pub fn run(view: Entity<Plumb>, window: &mut Window, cx: &mut App) {
+    let Some(steps) = std::env::var("PLUMB_STEPS").ok() else {
+        return;
+    };
+    let dir = PathBuf::from(std::env::var("PLUMB_SHOT").unwrap_or_else(|_| ".".into()));
+    let steps: Vec<String> = steps
+        .split('|')
+        .map(|s| s.trim().to_owned())
+        .filter(|s| !s.is_empty())
+        .collect();
+    window
+        .spawn(cx, async move |cx| {
+            cx.background_executor()
+                .timer(Duration::from_millis(600))
+                .await;
+            for step in steps {
+                let (cmd, arg) = step.split_once(' ').unwrap_or((step.as_str(), ""));
+                let arg = arg.to_owned();
+                if cmd == "wait" {
+                    let ms = arg.parse().unwrap_or(300);
+                    cx.background_executor()
+                        .timer(Duration::from_millis(ms))
+                        .await;
+                    continue;
+                }
+                let dir = dir.clone();
+                let cmd = cmd.to_owned();
+                let _ = cx.update(|window, cx| {
+                    view.update(cx, |this, cx| match cmd.as_str() {
+                        "open" => this.open(&arg, Goto::Top, window, cx),
+                        "goto" => {
+                            let file = this
+                                .project(cx)
+                                .and_then(|p| p.ws.graph().node(&arg))
+                                .map(|n| n.file.to_string());
+                            if let Some(f) = file {
+                                this.open(&f, Goto::Id(arg.as_str().into()), window, cx);
+                            }
+                        }
+                        "view" => this.set_view(
+                            match arg.as_str() {
+                                "tree" => View::Tree,
+                                "issues" => View::Issues,
+                                _ => View::Read,
+                            },
+                            cx,
+                        ),
+                        "source" => this.toggle_source(window, cx),
+                        "hover" => {
+                            let ix = this.active;
+                            if let Some(doc) = this.doc(ix, cx)
+                                && let Some(li) = doc.links.iter().position(|l| l.label == arg)
+                                && let Some(path) = this.tabs.get(ix).map(|t| t.path.clone())
+                            {
+                                this.hover.shown =
+                                    Some((HoverKey::Link(path, li), point(px(520.), px(300.))));
+                                cx.notify();
+                            }
+                        }
+                        "select" => {
+                            this.selected_node = Some(arg.as_str().into());
+                            cx.notify();
+                        }
+                        "issue" => {
+                            if let Ok(n) = arg.parse() {
+                                this.select_issue(n, window, cx);
+                            }
+                        }
+                        "type" => this.type_in_terminal(&arg, window, cx),
+                        "terminal" => this.toggle_terminal(window, cx),
+                        "shot" => {
+                            window.refresh();
+                        }
+                        "quit" => cx.quit(),
+                        _ => eprintln!("plumb: unknown step {cmd}"),
+                    });
+                });
+                if step.starts_with("shot ") {
+                    cx.background_executor()
+                        .timer(Duration::from_millis(250))
+                        .await;
+                    let name = step.trim_start_matches("shot ").to_owned();
+                    let _ = cx.update(|window, _| match window.render_to_image() {
+                        Ok(img) => {
+                            let path = dir.join(format!("{name}.png"));
+                            match img.save(&path) {
+                                Ok(()) => eprintln!("plumb: saved {}", path.display()),
+                                Err(e) => eprintln!("plumb: {e}"),
+                            }
+                        }
+                        Err(e) => eprintln!("plumb: render_to_image: {e}"),
+                    });
+                }
+                cx.background_executor()
+                    .timer(Duration::from_millis(250))
+                    .await;
+            }
+        })
+        .detach();
+}
