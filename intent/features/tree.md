@@ -33,3 +33,7 @@ Files show one feature at a time. Deciding what to fix first needs the whole pic
   - Milestone: M10
   - Follows: RULE-QUIET-LOOK
   - Needs: TREE-1
+- **TREE-6** Show in tree scrolls the tree so the selected node is in view.
+  - Done when: Show in tree on FEELS-NATIVE, whose box is below the first screen, shows it selected without scrolling by hand.
+  - Milestone: M10
+  - Needs: TREE-3, READ-3

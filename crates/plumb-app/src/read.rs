@@ -552,6 +552,7 @@ impl Plumb {
                                 move |this, _, _, cx| {
                                     this.hover = Default::default();
                                     this.selected_node = Some(id2.clone());
+                                    this.tree_reveal = true;
                                     this.set_view(View::Tree, cx);
                                 },
                             )),

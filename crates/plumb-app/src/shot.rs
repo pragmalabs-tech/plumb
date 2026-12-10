@@ -94,6 +94,7 @@ pub fn run(view: Entity<Plumb>, window: &mut Window, cx: &mut App) {
                         }
                         "select" => {
                             this.selected_node = Some(arg.as_str().into());
+                            this.tree_reveal = true;
                             cx.notify();
                         }
                         "issue" => {

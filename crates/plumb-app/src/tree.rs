@@ -1,4 +1,4 @@
-//! The Tree view (M5): why → feature → what, with edges drawn from the parsed graph
+//! The Tree view (M5): goal → feature → spec, with edges drawn from the parsed graph
 //! (TREE-4: nothing is stored, so the lines always match the files).
 
 use gpui_kit::prelude::FluentBuilder;
@@ -186,7 +186,17 @@ pub fn layout(g: &Graph, width: f32) -> Layout {
 }
 
 /// The why's progress line: `now of target`, from its frontmatter.
-fn why_line(fields: &std::collections::BTreeMap<String, String>) -> Option<String> {
+/// A text line that never wraps: it ends in "…" when the box is too narrow.
+fn one_line() -> Div {
+    div()
+        .w_full()
+        .min_w_0()
+        .overflow_hidden()
+        .whitespace_nowrap()
+        .text_ellipsis()
+}
+
+fn goal_line(fields: &std::collections::BTreeMap<String, String>) -> Option<String> {
     let now = fields.get("now");
     let target = fields
         .get("target")
@@ -226,6 +236,14 @@ impl Plumb {
         let dock = if self.dock_open { self.dock_width } else { 0. };
         let width = f32::from(window.viewport_size().width) - crate::shell::PROJECT_PANEL_W - dock;
         let lay = layout(g, width);
+        if std::mem::take(&mut self.tree_reveal)
+            && let Some(sel) = &self.selected_node
+            && let Some((_, _, r)) = lay.boxes.iter().find(|(id, _, _)| id == sel)
+        {
+            // Leave a little room above, so the node isn't flush with the header.
+            let y = (r.y - 80.).max(0.);
+            self.tree_scroll.set_offset(point(px(0.), px(-y)));
+        }
         let clashing: Vec<&Id> = g
             .edges
             .iter()
@@ -319,10 +337,16 @@ impl Plumb {
             let el = match kind {
                 NodeKind::Goal => {
                     let line = match &n.data {
-                        NodeData::Goal(d) => why_line(&d.fields),
+                        NodeData::Goal(d) => goal_line(&d.fields),
                         _ => None,
                     };
-                    base.px(px(12.))
+                    let tip = match &line {
+                        Some(l) => format!("{title}\n{l}"),
+                        None => title.clone(),
+                    };
+                    // TREE-5: one line each, ending in "…", so nothing is cut at the top or bottom.
+                    base.tooltip(plumb_ui::tip(tip))
+                        .px(px(12.))
                         .flex()
                         .flex_col()
                         .justify_center()
@@ -333,17 +357,18 @@ impl Plumb {
                             t.accent.opacity(0.45)
                         })
                         .child(
-                            div()
+                            one_line()
                                 .text_size(px(13.))
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .text_color(t.text)
                                 .child(title),
                         )
                         .when_some(line, |d, l| {
-                            d.child(div().text_size(px(12.)).text_color(t.link).child(l))
+                            d.child(one_line().text_size(px(12.)).text_color(t.link).child(l))
                         })
                 }
                 NodeKind::Feature => base
+                    .tooltip(plumb_ui::tip(title.clone()))
                     .px(px(12.))
                     .flex()
                     .items_center()
@@ -351,7 +376,7 @@ impl Plumb {
                     .border_color(if is_sel { t.accent } else { t.border })
                     .text_size(px(13.))
                     .text_color(t.text)
-                    .child(title),
+                    .child(one_line().child(title)),
                 _ => {
                     let w = present::what(n);
                     let text = w.map(|w| w.text.clone()).unwrap_or_default();
@@ -406,6 +431,7 @@ impl Plumb {
                     .flex_1()
                     .min_h_0()
                     .overflow_scroll()
+                    .track_scroll(&self.tree_scroll)
                     .child(canvas_box)
                     .child(
                         div()

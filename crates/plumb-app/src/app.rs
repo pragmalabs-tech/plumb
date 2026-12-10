@@ -131,6 +131,9 @@ pub struct Plumb {
     pub issue_filter: Option<String>,
     pub folded_codes: Vec<plumb_core::Code>,
     pub selected_node: Option<Id>,
+    pub tree_scroll: ScrollHandle,
+    /// Set by Show in tree: the next tree frame scrolls the selected node into view (TREE-6).
+    pub tree_reveal: bool,
     pub selected_issue: Option<usize>,
     pub fix: Option<crate::issues::FixDraft>,
     pub terminals: crate::terminal::Terminals,
@@ -159,6 +162,8 @@ impl Plumb {
             issue_filter: None,
             folded_codes: vec![],
             selected_node: None,
+            tree_scroll: ScrollHandle::new(),
+            tree_reveal: false,
             selected_issue: None,
             fix: None,
             terminals: crate::terminal::Terminals::default(),
