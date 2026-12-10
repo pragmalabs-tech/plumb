@@ -1,0 +1,140 @@
+# RELEASE-3, RELEASE-4: a vX.Y.Z tag publishes Plumb.app and the plumb CLI.
+# Cut the tag with scripts/release.sh; see docs/releasing.md.
+name: release
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  version:
+    name: Tag matches Cargo.toml
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      prerelease: ${{ steps.v.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          version="${tag#v}"
+          semver='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$'
+          if ! [[ $version =~ $semver ]]; then
+            echo "::error::$tag is not vX.Y.Z (semver)"; exit 1
+          fi
+          cargo_version=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' Cargo.toml)
+          if [[ $version != "$cargo_version" ]]; then
+            echo "::error::tag $tag but Cargo.toml says $cargo_version. Cut releases with scripts/release.sh."; exit 1
+          fi
+          if [[ -z $(scripts/changelog-notes.sh "$version") ]]; then
+            echo "::error::CHANGELOG.md has no section for [$version]"; exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          [[ $version == *-* ]] && pre=true || pre=false
+          echo "prerelease=$pre" >> "$GITHUB_OUTPUT"
+
+  macos:
+    name: macOS app and CLI (universal)
+    needs: version
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain from rust-toolchain.toml, both Mac targets
+        run: |
+          rustup toolchain install
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+      - name: Build
+        run: |
+          for t in aarch64-apple-darwin x86_64-apple-darwin; do
+            cargo build --release --locked --target "$t" -p plumb-app -p plumb-cli
+          done
+      - name: Universal binaries
+        run: |
+          mkdir -p dist bin
+          for b in plumb-app plumb; do
+            lipo -create -output "bin/$b" \
+              "target/aarch64-apple-darwin/release/$b" "target/x86_64-apple-darwin/release/$b"
+          done
+          bin/plumb --version
+      - name: Plumb.app, zip and dmg
+        run: scripts/bundle-macos.sh "${{ needs.version.outputs.version }}" bin/plumb-app dist
+      - name: CLI archive
+        run: |
+          codesign --force --sign - bin/plumb
+          tar -czf dist/plumb-cli-macos-universal.tar.gz -C bin plumb
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: |
+            dist/Plumb-macos.zip
+            dist/Plumb-macos.dmg
+            dist/plumb-cli-macos-universal.tar.gz
+
+  linux:
+    name: Linux CLI (${{ matrix.arch }})
+    needs: version
+    strategy:
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-latest
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --release --locked -p plumb-cli
+      - run: |
+          mkdir -p dist
+          target/release/plumb --version
+          tar -czf "dist/plumb-cli-linux-${{ matrix.arch }}.tar.gz" -C target/release plumb
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-${{ matrix.arch }}
+          path: dist/*.tar.gz
+
+  publish:
+    name: GitHub release
+    needs: [version, macos, linux]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Checksums and notes
+        run: |
+          cd dist && sha256sum * > SHA256SUMS && cat SHA256SUMS && cd ..
+          scripts/changelog-notes.sh "${{ needs.version.outputs.version }}" > notes.md
+          cat >> notes.md <<'EOF'
+
+          ### Install
+
+          ```sh
+          # CLI (macOS, Linux)
+          curl -fsSL https://raw.githubusercontent.com/pragmalabs-tech/plumb/main/scripts/install.sh | sh
+          # CLI and Plumb.app (macOS)
+          curl -fsSL https://raw.githubusercontent.com/pragmalabs-tech/plumb/main/scripts/install.sh | sh -s -- --app
+          ```
+
+          Or download `Plumb-macos.dmg` below. The app isn't notarized yet, so macOS blocks the first open: choose System Settings → Privacy & Security → Open Anyway, or run `xattr -dr com.apple.quarantine /Applications/Plumb.app`. The install script needs neither.
+          EOF
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          flags=()
+          [[ "${{ needs.version.outputs.prerelease }}" == true ]] && flags+=(--prerelease)
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --title "Plumb ${{ needs.version.outputs.version }}" \
+            --notes-file notes.md "${flags[@]}"

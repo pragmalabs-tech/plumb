@@ -23,7 +23,7 @@
 
 ## Next
 
-- v1 milestones M1–M6 are built. Next: a release build check (size, first frame), a `.app` bundle, and the person testing it on real repos.
+- M7 (release): CI on every push and PR; `scripts/release.sh X.Y.Z` cuts a semver release and pushing the tag publishes Plumb.app and the CLI (docs/releasing.md). Next: the first release (v0.1.0), Developer ID signing and notarization, SHELL-7 cold start, SELF-4 needs lines.
 
 ## Not built yet (on purpose)
 

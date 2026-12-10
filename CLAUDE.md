@@ -77,3 +77,9 @@ See `docs/architecture.md` §6 for every dependency and the reason for it. In sh
 - Small commits, one milestone at a time. Run `cargo fmt`, `cargo clippy --all-targets -- -D warnings` and `cargo test` before each commit.
 - When the format spec is unclear, choose the simplest reading, add it to format-spec §11, and add a test.
 - Keep `docs/progress.md` short: what works, what's next, and decisions made.
+
+## Releasing
+
+- Semver, one version for the workspace (`[workspace.package] version`). Tags are `vX.Y.Z`.
+- Add each change under `## Unreleased` in `CHANGELOG.md` in the same commit.
+- Cut a release with `scripts/release.sh X.Y.Z` (it commits and tags, never pushes). Pushing the tag publishes the app and CLI. Details: `docs/releasing.md`, or the `release` skill.
