@@ -42,7 +42,7 @@ jobs:
   macos:
     name: macOS app and CLI (universal)
     needs: version
-    runs-on: macos-14
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
       - name: Toolchain from rust-toolchain.toml, both Mac targets

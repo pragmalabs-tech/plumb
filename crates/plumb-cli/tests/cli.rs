@@ -136,7 +136,10 @@ fn plan_orders_milestones() {
         .filter(|l| !l.starts_with(' ') && !l.is_empty())
         .map(|l| l.split_whitespace().next().unwrap_or(""))
         .collect();
-    assert_eq!(heads, ["M1", "M1.5", "M2", "M3", "M4", "M5", "M6", "M7"]);
+    // Natural order: M1.5 between M1 and M2, M10 after M9. New milestones don't break this.
+    assert_eq!(heads.get(..3), Some(&["M1", "M1.5", "M2"][..]));
+    let num = |h: &str| h.trim_start_matches('M').parse::<f64>().unwrap_or(f64::MAX);
+    assert!(heads.windows(2).all(|w| num(w[0]) < num(w[1])), "{heads:?}");
     let (_, sf) = plumb(&["plan", &shopfront()]);
     assert!(sf.starts_with("(no milestone)  11 whats · 4 live · 1 built · 4 agreed · 2 idea"));
 }

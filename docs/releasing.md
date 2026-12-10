@@ -42,6 +42,8 @@ The toolchain comes from `rust-toolchain.toml`, so CI builds with the same Rust 
 
 To undo a tag that hasn't been pushed: `git tag -d v0.2.0 && git reset --hard HEAD~1`. Never move a pushed tag; release the next patch instead.
 
+If the release workflow fails after the tag is pushed, nothing is published (the publish job needs every build). Fix the cause on `main`, add it under Fixed in the changelog, and release the next patch. v0.1.0 went this way: its Mac jobs asked for the retired `macos-14` image, so the first published release is v0.1.1. Use `macos-latest` and `ubuntu-latest` unless a job needs a specific image.
+
 ## What a release contains
 
 `.github/workflows/release.yml` builds on GitHub's runners and publishes one GitHub release per tag:
