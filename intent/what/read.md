@@ -17,7 +17,7 @@ People read intent far more often than they write it. Reading should feel like a
 
 - **READ-1** A Markdown file opens rendered, with every link the parser found styled as a link.
   - Done when: checkout.md shows its IDs, field values and the Billing link with a dotted underline.
-  - Follows: RULE-READ-FIRST, RULE-QUIET-LOOK
+  - Follows: RULE-READ-FIRST, RULE-QUIET-LOOK, RULE-ONE-ENGINE
   - Needs: SHELL-1, PARSE-6
 - **READ-2** Clicking a link opens its target, scrolled to it, and the target flashes once.
   - Done when: clicking REFERRAL-2 opens referral-credit.md at that what with one flash.

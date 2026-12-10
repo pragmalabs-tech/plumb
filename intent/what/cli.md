@@ -35,5 +35,5 @@ CI is where intent stays honest after the app is closed. The same checks run in 
   - Needs: CLI-1
 - **CLI-7** Checking a repo is instant and the tool is small enough to download in CI without caching.
   - Done when: `plumb lint examples/shopfront` finishes in under 20 ms, and the release binary is under 5 MB.
-  - Follows: RULE-BUDGETS
+  - Follows: RULE-BUDGETS, RULE-FEW-DEPS
   - Needs: CLI-1

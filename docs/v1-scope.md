@@ -103,7 +103,7 @@ Don't edit anything until I pick one. Then edit only files in intent/, and never
 Files: @intent/what/checkout.md @intent/what/referral-credit.md @intent/_foundation/rules.md
 ```
 
-Write one template for each issue code. Keep them in `crates/plumb-app/src/prompts/*.md` so they can be changed without touching code.
+The prompts come from `docs/fix-guide.md`, one section per issue code. The engine reads it, so `plumb fix` prints the same prompt the Fix tab shows (see `intent/what/fix-guide.md`).
 
 ### Terminal (right dock)
 

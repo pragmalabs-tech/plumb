@@ -20,13 +20,15 @@ This is the end of the loop: problem → fix → re-check. Each step the person 
   - Needs: SHELL-1, LINT-15
 - **FIX-2** Selecting an issue fills the Fix tab with the files involved and an editable prompt for that kind of issue.
   - Done when: selecting the clash shows checkout.md, referral-credit.md and rules.md as chips, and the clash prompt.
+  - Follows: RULE-FIX-SUGGESTED
   - Needs: FIX-1
-- **FIX-3** Each kind of issue has its own prompt template, and the templates can be changed without rebuilding Plumb.
-  - Done when: editing a template file changes the next prompt, with no rebuild.
-  - Needs: FIX-2
+- **FIX-3** Each kind of issue has its own prompt, taken from the fix guide, and the person can edit it before sending.
+  - Done when: selecting a says-how issue shows the says-how prompt from the fix guide, and edits to it are what Claude receives.
+  - Follows: RULE-FIX-SUGGESTED
+  - Needs: FIX-2, GUIDE-7
 - **FIX-4** Send to Claude opens a terminal tab on a new branch and starts Claude with the prompt, allowed to change only intent files.
   - Done when: the tab runs on branch intent/fix-clash-CHECKOUT-5, and a request to edit a file outside intent/ is refused.
-  - Follows: RULE-LOCAL-WRITES, RULE-REAL-SHELL
+  - Follows: RULE-LOCAL-WRITES, RULE-REAL-SHELL, RULE-SAFE-FIX
   - Needs: FIX-2, TERM-7
 - **FIX-5** When Claude stops, the issue disappears if it was fixed.
   - Done when: after Claude fixes CHECKOUT-6, its says-how issue is gone without any click.

@@ -24,7 +24,7 @@ crates/
   plumb-cli/               binary `plumb`: lint, graph, show, status
   plumb-ui/                design system on GPUI: theme tokens, primitives, rich text, hover card. No intent types
   plumb-term/              terminal widget: PTY + grid on alacritty_terminal, drawn with GPUI. No intent types
-  plumb-app/               the desktop app: project state, views, dock panels, actions, prompts
+  plumb-app/               the desktop app: project state, views, dock panels, actions
 intent/                    Plumb's own intent (whys, features, whats, rules), linted in CI
 examples/shopfront/        fixture repo. Its issues are deliberate: never "fix" them
 docs/  design/
@@ -59,6 +59,7 @@ plumb-cli ──► plumb-core ◄── plumb-app ──► plumb-ui
 | `lint` | One function per code (spec §7), plus `ignore` handling. Each is `fn(&Graph, &Facts) -> Vec<Issue>` |
 | `workspace` | `Workspace`: the file map, the cached `Graph`, and `update(path, text)` for incremental re-parse |
 | `patch` | `replace(span, text)` for edit-by-position, round-trip tested |
+| `fixes` | The fix guide (`docs/fix-guide.md`, embedded at build time): per code, the one-line fix and the prompt, with placeholders filled from an issue. Also `rehash` and `next_id` |
 
 ### 4.2 Main types
 
@@ -199,8 +200,7 @@ plumb-app/src/
   views/                   read.rs, source.rs, tree.rs, issues.rs: each implements MainView
   panels/                  links.rs, intent.rs, selected.rs, fix.rs
   terminal/                IdExpander (InputFilter), IdLinks (LinkDetector)
-  fix.rs                   Fix with Claude: prompt, context chips, branch, command line
-  prompts/*.md             one template per issue code; built-in copy plus an override folder on disk
+  fix.rs                   Fix with Claude: context chips, branch, command line. The prompt comes from plumb-core `fixes`
 ```
 
 ```rust
@@ -225,7 +225,8 @@ This repo is the first one built with Plumb, from spec to release.
 2. **Rules come from the docs.** Each rule in `intent/_foundation/rules.md` has a `Source:` pointing at a section of `docs/format-spec.md`, `docs/v1-scope.md`, `design/README.md` or this file, with a `Source hash`. When someone changes the spec, `plumb lint .` reports `source-changed` on the rules that came from it. The fix is to recheck the rule and update the hash, with Claude doing it from the Issues view (M6).
 3. **Lint gates CI.** From M1: `cargo run -p plumb-cli -- lint . --json` must have zero errors. Warnings are allowed while a what is still an idea.
 4. **Commits carry `What: ID` trailers.** Every commit that makes a what true ends with `What: PARSE-3` (one or more). Until the GitHub Action exists, the person who merges adds the ledger row (`built`, `PR #N`) by hand in the same PR.
-5. **Dogfood each milestone.** From M2 on, Plumb's own repo is the first folder opened in Plumb. Friction found there becomes a new what (next free number) or a new issue, not a note in chat.
+5. **Fixes are suggested the same way everywhere.** `docs/fix-guide.md` says how to fix each issue code, safely, for any repo. The engine reads it, so the CLI (`plumb fix`), the app and the prompt Claude gets all agree. Improving a fix means editing that one file.
+6. **Dogfood each milestone.** From M2 on, Plumb's own repo is the first folder opened in Plumb. Friction found there becomes a new what (next free number) or a new issue, not a note in chat.
 
 ## 10. Milestone plan
 
@@ -243,6 +244,7 @@ Each step ends green: `cargo fmt --check`, `cargo clippy --all-targets -- -D war
 8. `link`: refs → edges, reverse adjacency, `broken-link`.
 9. `lint`: the other 12 codes, ignore comments, one unit test module per code.
 10. CLI: `lint [path] [--json]`, `graph [path] --json`, `show <ID>`, `status <ID>`, with exit codes.
+    Then `fixes`: read `docs/fix-guide.md`; `lint` prints the one-line fix under each issue; `plumb fix <file:line>`, `plumb rehash <RULE>`, `plumb next-id <PREFIX>` (intent/what/fix-guide.md).
 11. Tests: the shopfront acceptance test (comparison rules in spec §11), the `graph --json` snapshot, the never-panic sweep, the budget test.
 12. Run `plumb lint .` on this repo and fix Plumb's own intent until it has no errors.
 
@@ -254,7 +256,7 @@ Each step ends green: `cargo fmt --check`, `cargo clippy --all-targets -- -D war
 | M3 | `rich_text` over `Block`s, hover card, nav and flash, Source editor with inlays, underlines and Problems, ⌘/ at the same what, ⌘S | Dotted underline may need custom painting: fall back to a 1 px dashed quad under each run |
 | M4 | plumb-term (PTY, grid, input, selection), dock tabs, context chip, Insert, `@ID`, output links | Largest piece. Build it as a standalone example first (`cargo run -p plumb-term --example term`) |
 | M5 | Tree layout (why → feature → what columns), edges painted from the graph, clash borders, Selected panel | Layout: simple layered columns, no force layout |
-| M6 | Issues view grouped by code, Fix panel, prompt templates, Send to Claude, Copy, Ignore… | `claude` flags change: check `--help` at M6, keep the command in one function |
+| M6 | Issues view grouped by code, Fix panel (prompts from core `fixes`), Send to Claude, Copy, Ignore… | `claude` flags change: check `--help` at M6, keep the command in one function |
 
 ## 11. Open decisions
 

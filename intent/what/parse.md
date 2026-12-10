@@ -17,7 +17,7 @@ The CLI, CI and the app must agree. If they each read the files their own way, a
 
 - **PARSE-1** Opening a repo in the intent format gives every why, feature, what, rule, design, component, journey and linked doc as one model.
   - Done when: the model of examples/shopfront printed as JSON matches the reviewed snapshot.
-  - Follows: RULE-DETERMINISTIC
+  - Follows: RULE-DETERMINISTIC, RULE-ONE-ENGINE
 - **PARSE-2** A broken file never hides the others; its problem shows as an issue at a position.
   - Done when: every truncation of every fixture file is read without a crash, and each broken one gives a `parse` issue.
   - Follows: RULE-TOLERANT

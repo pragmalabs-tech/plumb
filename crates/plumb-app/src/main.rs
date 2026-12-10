@@ -10,8 +10,7 @@
 //! views/        read, source, tree, issues: each implements MainView
 //! panels/       links, intent, selected, fix
 //! terminal/     IdExpander (InputFilter), IdLinks (LinkDetector)
-//! fix.rs        Fix with Claude
-//! prompts/*.md  one template per issue code
+//! fix.rs        Fix with Claude (prompts come from plumb-core's fix guide)
 //! ```
 
 fn main() {

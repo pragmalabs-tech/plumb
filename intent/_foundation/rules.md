@@ -15,7 +15,7 @@ What every Plumb what must respect. Each rule comes from a section of the docs, 
   - Source hash: b765de9
 - **RULE-ONE-RESULT** Every control has exactly one result, written in the scope doc before it is built.
   - Source: docs/v1-scope.md#every-control-and-what-it-does
-  - Source hash: 8ae8e1b
+  - Source hash: d127dac
 - **RULE-REAL-SHELL** The terminal is the person's own shell; the only thing Plumb rewrites is `@ID`.
   - Source: docs/v1-scope.md#terminal-right-dock
   - Source hash: a7c9db3
@@ -31,3 +31,18 @@ What every Plumb what must respect. Each rule comes from a section of the docs, 
 - **RULE-SAME-LOOK** A control that appears in two places looks and behaves the same in both.
   - Source: docs/architecture.md#7-plumb-ui-the-reusable-layer
   - Source hash: 7dbd7e4
+- **RULE-ONE-ENGINE** The command line, CI and the app read intent with one engine and give the same answers; the app never reads intent text on its own.
+  - Source: docs/architecture.md#1-goals-that-shape-every-choice
+  - Source hash: 598637e
+- **RULE-UI-APART** The look and the terminal know nothing about intent, so other views and other apps can reuse them.
+  - Source: docs/architecture.md#dependency-direction
+  - Source hash: 74990a8
+- **RULE-FEW-DEPS** Every dependency is listed with the reason it earns its place; anything else is written in a few lines or left out.
+  - Source: docs/architecture.md#6-dependencies
+  - Source hash: f4fbf7a
+- **RULE-FIX-SUGGESTED** Every issue, in any repo, comes with a suggested fix from the fix guide, the same in the command line, the app and the prompt for Claude.
+  - Source: docs/fix-guide.md#fix-guide
+  - Source hash: 26f78c9
+- **RULE-SAFE-FIX** A suggested fix follows the format's writing rules: edit in place, retire rather than delete, never reuse a number, never touch files outside intent.
+  - Source: docs/format-spec.md#9-writing-rules-for-people-and-agents
+  - Source hash: ae25a86

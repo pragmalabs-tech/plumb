@@ -17,7 +17,7 @@ Fixes happen in Claude Code, and Claude Code runs in a terminal. Keeping it besi
 
 - **TERM-1** The dock's Terminal tab runs the person's own shell in the repo root, unchanged.
   - Done when: the prompt, aliases and history match the person's usual terminal.
-  - Follows: RULE-REAL-SHELL
+  - Follows: RULE-REAL-SHELL, RULE-UI-APART
   - Needs: SHELL-1
 - **TERM-2** The terminal session survives switching tabs and views.
   - Done when: a command left running keeps running after switching Read → Tree → Issues and back.

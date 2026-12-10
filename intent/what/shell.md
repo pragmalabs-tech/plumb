@@ -38,9 +38,9 @@ First impressions decide whether Plumb stays open. The window has to be fast, ca
   - Needs: SHELL-1
 - **SHELL-7** Plumb opens fast and stays light.
   - Done when: cold start to first frame is under 300 ms, and the release app is under 30 MB.
-  - Follows: RULE-BUDGETS
+  - Follows: RULE-BUDGETS, RULE-FEW-DEPS
   - Needs: SHELL-1
 - **SHELL-8** Every control that appears in more than one place looks and behaves the same everywhere.
   - Done when: the gallery shows every shared control, and the shell screens use only those controls.
-  - Follows: RULE-SAME-LOOK, RULE-QUIET-LOOK
+  - Follows: RULE-SAME-LOOK, RULE-QUIET-LOOK, RULE-UI-APART
   - Needs: SHELL-1
