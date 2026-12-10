@@ -165,3 +165,54 @@ mod tests {
         }
     }
 }
+
+/// The first line of a file that `plumb agent-rules --write` keeps, so it never replaces a
+/// file someone wrote by hand (AGENT-2).
+pub const AGENT_RULES_MARK: &str =
+    "<!-- Written by `plumb agent-rules --write`. Run it again to update; don't edit by hand. -->";
+
+/// The format's rules for agents (AGENT-1): the steps for building a spec, and the rules every
+/// fix prompt ends with, word for word. `root` is the intent folder, such as `intent`.
+pub fn agent_rules(root: &str) -> String {
+    let rules = &guide().rules;
+    format!(
+        "{AGENT_RULES_MARK}
+
+# Intent rules for agents
+
+`{root}/` holds this product's intent in the intent format: goals in `{root}/goals/`, features and their specs in `{root}/features/`, rules in `{root}/_foundation/rules.md`, status in the ledger `{root}/_foundation/status.md`. Plumb reads these files; `plumb` is its command line.
+
+## When building a spec
+
+1. Before writing code, find the spec the work makes true in `{root}/features/` (`plumb show <ID>` prints one with its links).
+2. If there is none, add it to the right feature under `## Specs` first, with the next free number (`plumb next-id <PREFIX>`) and a `Done when:` line.
+3. Run `plumb lint` before each commit and fix the errors it reports.
+4. End each commit message with one trailer line per spec it makes true, such as `Spec: CHECKOUT-5`.
+
+## When fixing an issue in `{root}/`
+
+{rules}
+"
+    )
+}
+
+#[cfg(test)]
+mod agent_rules_tests {
+    use super::{AGENT_RULES_MARK, agent_rules, guide};
+
+    #[test]
+    fn has_the_fix_rules_word_for_word_and_the_steps() {
+        let text = agent_rules("intent");
+        assert!(text.starts_with(AGENT_RULES_MARK));
+        assert!(!guide().rules.is_empty());
+        assert!(text.contains(&guide().rules));
+        for step in [
+            "find the spec",
+            "next free number",
+            "plumb lint",
+            "Spec: CHECKOUT-5",
+        ] {
+            assert!(text.contains(step), "missing {step}");
+        }
+    }
+}

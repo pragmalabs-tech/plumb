@@ -25,6 +25,9 @@ Usage:
   plumb next-id <PREFIX> [PATH]   the next free spec number
   plumb migrate [PATH]            move intent from whys and whats to goals,
                                   features and specs (only files in intent/)
+  plumb agent-rules [PATH] [--write]
+                                  the format's rules for coding agents; --write
+                                  keeps them in intent/CLAUDE.md
 
 PATH is the repo root (default: current folder).";
 
@@ -38,6 +41,7 @@ enum Cmd {
     Rehash { rule: String, path: PathBuf },
     NextId { prefix: String, path: PathBuf },
     Migrate { path: PathBuf },
+    AgentRules { path: PathBuf, write: bool },
     Help,
     Version,
 }
@@ -60,10 +64,12 @@ fn parse_args() -> Result<Cmd, String> {
     let mut sub: Option<String> = None;
     let mut positional: Vec<String> = Vec::new();
     let mut json = false;
+    let mut write = false;
 
     while let Some(arg) = parser.next().map_err(|e| e.to_string())? {
         match arg {
             Long("json") => json = true,
+            Long("write") => write = true,
             Short('h') | Long("help") => return Ok(Cmd::Help),
             Short('V') | Long("version") => return Ok(Cmd::Version),
             Value(v) => {
@@ -116,6 +122,10 @@ fn parse_args() -> Result<Cmd, String> {
         },
         Some("migrate") => Cmd::Migrate {
             path: path(arg("").ok()),
+        },
+        Some("agent-rules") => Cmd::AgentRules {
+            path: path(arg("").ok()),
+            write,
         },
         Some(other) => return Err(format!("unknown command '{other}'\n\n{USAGE}")),
     };
@@ -229,6 +239,7 @@ fn run(cmd: Cmd) -> Result<ExitCode, String> {
             w(writeln!(out, "{id}"))?;
             Ok(ExitCode::SUCCESS)
         }
+        Cmd::AgentRules { path, write } => agent_rules(&path, write),
         Cmd::Migrate { path } => {
             let ws = open(&path)?;
             let m = ws.migration();
@@ -506,4 +517,36 @@ fn find_issues<'a>(g: &'a Graph, target: &str) -> Vec<&'a Issue> {
             .filter(|i| i.ids.iter().any(|id| **id == *target))
             .collect(),
     }
+}
+
+/// AGENT-1, AGENT-2: print the rules, or keep them in `<intent>/CLAUDE.md`. Writes only that
+/// file, and never one that it didn't write itself.
+fn agent_rules(path: &Path, write: bool) -> Result<ExitCode, String> {
+    let ws = open(path)?;
+    let root = ws.config().root.clone();
+    let text = fixes::agent_rules(&root);
+    if !write {
+        print!("{text}");
+        return Ok(ExitCode::SUCCESS);
+    }
+    let rel = format!("{root}/CLAUDE.md");
+    let file = path.join(&rel);
+    match std::fs::read_to_string(&file) {
+        Ok(old) if old == text => {
+            println!("{rel} is up to date.");
+            return Ok(ExitCode::SUCCESS);
+        }
+        Ok(old) if !old.starts_with(fixes::AGENT_RULES_MARK) => {
+            return Err(format!(
+                "{rel} was not written by plumb, so it is left alone. Move it aside, or copy the output of `plumb agent-rules` into it."
+            ));
+        }
+        _ => {}
+    }
+    if !path.join(&root).is_dir() {
+        return Err(format!("{} has no {root}/ folder.", path.display()));
+    }
+    std::fs::write(&file, &text).map_err(|e| format!("{rel}: {e}"))?;
+    println!("Wrote {rel}. Claude Code reads it whenever it works in {root}/.");
+    Ok(ExitCode::SUCCESS)
 }

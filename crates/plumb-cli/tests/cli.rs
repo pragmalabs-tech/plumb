@@ -225,3 +225,44 @@ fn migrate_turns_the_old_layout_into_the_new_one() {
     assert!(out.contains("Already in the goals, features and specs layout."));
     assert_eq!(plumb(&["lint", &d]).0, 1); // the fixture's own 2 errors
 }
+
+/// AGENT-2: --write creates intent/CLAUDE.md in shopfront, a second run changes nothing,
+/// nothing outside intent/ changes, and a hand-written intent/CLAUDE.md is left alone.
+#[test]
+fn agent_rules_write_keeps_one_file_in_intent() {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("agent-rules-shopfront");
+    let _ = std::fs::remove_dir_all(&dir);
+    copy_dir(&repo("examples/shopfront"), &dir);
+    let d = dir.display().to_string();
+    let before = snapshot(&dir);
+
+    let (code, printed) = plumb(&["agent-rules", &d]);
+    assert_eq!(code, 0, "{printed}");
+    assert!(
+        printed.contains("Rules: edit only files in intent/"),
+        "{printed}"
+    );
+
+    let (code, out) = plumb(&["agent-rules", &d, "--write"]);
+    assert_eq!(code, 0, "{out}");
+    let file = dir.join("intent/CLAUDE.md");
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), printed);
+    let after = snapshot(&dir);
+    let added: Vec<&String> = after
+        .iter()
+        .filter(|f| !before.contains(f))
+        .map(|f| &f.0)
+        .collect();
+    assert_eq!(added, ["intent/CLAUDE.md"]);
+    assert_eq!(after.len(), before.len() + 1);
+
+    let (code, out) = plumb(&["agent-rules", &d, "--write"]);
+    assert_eq!(code, 0, "{out}");
+    assert!(out.contains("up to date"), "{out}");
+    assert_eq!(snapshot(&dir), after);
+
+    std::fs::write(&file, "My own notes.\n").unwrap();
+    let (code, out) = plumb(&["agent-rules", &d, "--write"]);
+    assert_eq!(code, 2, "{out}");
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "My own notes.\n");
+}
