@@ -25,7 +25,7 @@
 
 ## Next
 
-- Check in a real session, then add the ledger rows: TERM-8 (wheel inside `claude`), AGENT-3 (Stop hook), AGENT-4 (`cargo test -p plumb-app -- --ignored claude_cannot`).
+- Check in a real session, then add the ledger rows: TERM-8 (wheel inside `claude`) and AGENT-3 (Stop hook).
 - Release v0.2.0: the format change breaks v0.1 repos, so the notes must point at `plumb migrate`.
 
 - M7 (release): CI on every push and PR; `scripts/release.sh X.Y.Z` cuts a semver release and pushing the tag publishes Plumb.app and the CLI (docs/releasing.md). Next: the first release (v0.1.0), Developer ID signing and notarization, SHELL-7 cold start, SELF-4 needs lines.
