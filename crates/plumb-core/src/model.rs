@@ -29,6 +29,8 @@ pub enum NodeKind {
     Component,
     Journey,
     Doc,
+    /// A decision record in `decisions/` (DECIDE-1).
+    Decision,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -56,12 +58,34 @@ pub enum NodeData {
     Rule(RuleData),
     Design(DesignData),
     Component(ComponentData),
+    Decision(DecisionData),
     /// Journeys and docs carry nothing beyond the common fields.
     None(Empty),
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 pub struct Empty {}
+
+/// A decision: the question, the options weighed, and the choice. No choice means it is
+/// still open (format-spec §2, DECIDE-1).
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+pub struct DecisionData {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub question: Option<String>,
+    pub options: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub choice: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub decided_by: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub date: Option<String>,
+}
+
+impl DecisionData {
+    pub fn is_open(&self) -> bool {
+        self.choice.is_none()
+    }
+}
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 pub struct GoalData {
@@ -156,6 +180,8 @@ pub enum EdgeKind {
     Links,
     /// rule → doc
     Source,
+    /// spec → the decision that shaped it (`Decided by:`)
+    Decided,
 }
 
 /// One link, stored once with the position where it was written.
@@ -198,10 +224,11 @@ pub enum Code {
     NeedsLater,
     UnfollowedRule,
     OldLayout,
+    OpenDecision,
 }
 
 impl Code {
-    pub const ALL: [Code; 16] = [
+    pub const ALL: [Code; 17] = [
         Code::Parse,
         Code::DuplicateId,
         Code::BrokenLink,
@@ -218,6 +245,7 @@ impl Code {
         Code::NeedsLater,
         Code::UnfollowedRule,
         Code::OldLayout,
+        Code::OpenDecision,
     ];
 
     pub fn as_str(self) -> &'static str {
@@ -238,6 +266,7 @@ impl Code {
             Code::NeedsLater => "needs-later",
             Code::UnfollowedRule => "unfollowed-rule",
             Code::OldLayout => "old-layout",
+            Code::OpenDecision => "open-decision",
         }
     }
 

@@ -66,6 +66,7 @@ Each control has a defined result. If you can't say what a button does in one li
 | Status pill next to a spec | Read-only, from the ledger. Hover shows the evidence |
 | Broken link | Wavy orange underline. Hover shows the issue message, and the card's button is **Fix with Claude** |
 | Rendered \| Source, ⌘/ | Switches to Source with the cursor on the same spec. ⌘/ again comes back at the same place |
+| Pill on a decision's title | `open` (orange) while it has no `## Choice`, else `decided`; hover shows who decided and when. An open decision is also listed in Issues |
 | Links tab in the dock | Outgoing and incoming links for the current file, grouped by kind. Click opens |
 
 ### Source view

@@ -29,4 +29,4 @@ Decisions end up scattered: in docs/progress.md, in format-spec §11, in commit 
 
 ## Notes
 
-Read from the discussion of 2026-12-10, where "design as discussion" was taken to mean decision records; confirm before building. Decisions would live in `intent/decisions/*.md`, one per file, with an `id: DEC-…` key, `## Question`, `## Options`, `## Choice` and `decided_by` and `date` keys. The goal, feature and spec rename (NAMING) becomes the first one. The format change goes into format-spec §2, §3 and §7 before it is built.
+"Design as discussion", from the discussion of 2026-12-10, was confirmed to mean decision records. Decisions live in `intent/decisions/*.md`, one per file (format-spec §3.1 and §11.24). The goal, feature and spec rename is the first one, DEC-NAMES.

@@ -18,6 +18,7 @@ pub fn run(ctx: &Ctx) -> Vec<Issue> {
     says_how(ctx, &mut out);
     orphan_design(ctx, &mut out);
     orphan_goal(ctx, &mut out);
+    open_decision(ctx, &mut out);
     source_changed(ctx, &mut out);
     ledger(ctx, &mut out);
     retired_linked(ctx, &mut out);
@@ -191,6 +192,34 @@ fn orphan_design(ctx: &Ctx, out: &mut Vec<Issue>) {
                 FILE_START,
                 "No spec links to this design (no Design: line and no data-spec).".into(),
                 vec![],
+            ));
+        }
+    }
+}
+
+/// DECIDE-3: a decision with no choice yet, so the question isn't forgotten.
+fn open_decision(ctx: &Ctx, out: &mut Vec<Issue>) {
+    for n in ctx.nodes {
+        let NodeData::Decision(d) = &n.data else {
+            continue;
+        };
+        if d.is_open() {
+            let waiting = ctx
+                .edges
+                .iter()
+                .filter(|e| e.kind == EdgeKind::Decided && e.to == n.id)
+                .count();
+            let tail = match waiting {
+                0 => String::new(),
+                1 => " 1 spec waits on it.".to_owned(),
+                k => format!(" {k} specs wait on it."),
+            };
+            out.push(issue(
+                Code::OpenDecision,
+                &n.file,
+                FILE_START,
+                format!("{} is still open: it has no ## Choice.{tail}", n.id),
+                vec![n.id.clone()],
             ));
         }
     }

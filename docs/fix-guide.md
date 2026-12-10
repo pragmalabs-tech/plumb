@@ -331,3 +331,23 @@ Run `plumb migrate`, then `git status` and `plumb lint`, and tell me what change
 Files: {{files}}
 {{rules}}
 ```
+
+## open-decision
+
+**Means:** a decision in `decisions/` has no `## Choice` yet, so the question is still open.
+
+**Fix:** Ask its owner to choose, then write the choice under `## Choice` with `decided_by` and `date`.
+
+Ways to fix:
+1. Lay the options side by side with what each costs, and ask the person who owns the question to choose.
+2. Write the choice and the reason under `## Choice`, and set `decided_by` and `date` in the frontmatter.
+3. If the question no longer matters, remove the decision and any `Decided by:` that names it.
+
+Never: write a choice nobody made.
+
+```text
+{{id}} is an open decision.
+Read it and the specs that name it in Decided by:. Compare the options in a short table, recommend one with the reason, and ask me to choose. Don't edit until I choose.
+Files: {{files}}
+{{rules}}
+```

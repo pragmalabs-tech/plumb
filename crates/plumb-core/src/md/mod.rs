@@ -169,6 +169,23 @@ impl Md {
             .map(|h| h.text.as_str())
     }
 
+    /// The `##` section named `name` (case-insensitive): its heading and the trimmed text
+    /// below it, up to the next `#` or `##` heading.
+    pub fn section<'a>(&self, text: &'a str, name: &str) -> Option<(&Heading, &'a str)> {
+        let k = self
+            .headings
+            .iter()
+            .position(|h| h.level == 2 && h.text.eq_ignore_ascii_case(name))?;
+        let h = self.headings.get(k)?;
+        let end = self
+            .headings
+            .iter()
+            .skip(k + 1)
+            .find(|n| n.level <= 2)
+            .map_or(text.len(), |n| n.range.start);
+        Some((h, text.get(h.range.end..end)?.trim()))
+    }
+
     /// Top-level list items in the `##` section named `name` (case-insensitive).
     pub fn items_in<'a>(&'a self, name: &'a str) -> impl Iterator<Item = &'a Item> + 'a {
         self.items.iter().filter(move |i| {

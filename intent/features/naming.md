@@ -18,6 +18,7 @@ Intent uses the words product people already use: a goal is the business idea wi
 
 - **NAMING-1** Intent is written as goals, features and specs: goals in `intent/goals/`, features in `intent/features/` with `goals:` in their frontmatter, `## Purpose` for the prose and `## Specs` for the list.
   - Done when: examples/shopfront in the new layout gives the same 9 issues as today, with `orphan-goal` in place of `orphan-why`.
+  - Decided by: DEC-NAMES
   - Follows: RULE-DETERMINISTIC, RULE-TOLERANT
 - **NAMING-2** The app and the command line say goal, feature and spec everywhere a person reads them.
   - Done when: the status bar reads "3 goals · 11 features · N specs", the tree, hover card, Issues and `plumb` output never use why or what as a name, and `plumb lint --help` lists `orphan-goal`.

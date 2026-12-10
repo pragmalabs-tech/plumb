@@ -764,3 +764,64 @@ mod unfollowed_rule {
         assert_eq!(ws.graph().error_count(), 1);
     }
 }
+
+mod decisions {
+    use super::*;
+    use crate::model::{EdgeKind, NodeData};
+
+    const DECIDED: &str = "---\nid: DEC-NAMES\ndecided_by: hien\ndate: 2026-12-10\n---\n\n# Names\n\n## Question\n\nWhat do we call the levels?\n\n## Options\n\n- **Goal · Feature · Spec** Business words.\n- **Why · What** The old words.\n- **Epic · Story** Tracker words.\n\n## Choice\n\nGoal · Feature · Spec.\n";
+
+    fn spec_decided_by(id: &str) -> String {
+        format!("{OK_WHAT}  - Decided by: {id}\n")
+    }
+
+    #[test]
+    fn a_decision_reads_its_question_options_and_choice() {
+        let files = repo(
+            &spec_decided_by("DEC-NAMES"),
+            "",
+            &[("intent/decisions/names.md", DECIDED)],
+        );
+        assert_eq!(codes(&files), vec![]);
+        let pairs: Vec<(&str, &str)> = files
+            .iter()
+            .map(|(p, t)| (p.as_str(), t.as_str()))
+            .collect();
+        let ws = Workspace::in_memory(&pairs);
+        let g = ws.graph();
+        let n = g.node("DEC-NAMES").expect("decision node");
+        let NodeData::Decision(d) = &n.data else {
+            panic!("not a decision")
+        };
+        assert_eq!(d.question.as_deref(), Some("What do we call the levels?"));
+        assert_eq!(d.options.len(), 3);
+        assert_eq!(d.choice.as_deref(), Some("Goal · Feature · Spec."));
+        assert_eq!(d.decided_by.as_deref(), Some("hien"));
+        assert_eq!(d.date.as_deref(), Some("2026-12-10"));
+        assert!(
+            g.edges
+                .iter()
+                .any(|e| e.kind == EdgeKind::Decided && &*e.from == "F-1" && &*e.to == "DEC-NAMES")
+        );
+    }
+
+    #[test]
+    fn no_choice_is_open_and_a_choice_clears_it() {
+        let open = DECIDED.replace("## Choice\n\nGoal · Feature · Spec.\n", "## Choice\n");
+        let files = repo(
+            &spec_decided_by("DEC-NAMES"),
+            "",
+            &[("intent/decisions/names.md", &open)],
+        );
+        assert_eq!(
+            issues(&files),
+            vec![(Code::OpenDecision, "intent/decisions/names.md".into(), 1, 1)]
+        );
+    }
+
+    #[test]
+    fn a_missing_decision_is_a_broken_link() {
+        let files = repo(&spec_decided_by("DEC-NOPE"), "", &[]);
+        assert_eq!(codes(&files), vec![Code::BrokenLink]);
+    }
+}

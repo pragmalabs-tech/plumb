@@ -15,7 +15,7 @@ What every Plumb spec must respect. Each rule comes from a section of the docs, 
   - Source hash: d4694c7
 - **RULE-ONE-RESULT** Every control has exactly one result, written in the scope doc before it is built.
   - Source: docs/v1-scope.md#every-control-and-what-it-does
-  - Source hash: a26dbb6
+  - Source hash: 8a08c28
 - **RULE-REAL-SHELL** The terminal is the person's own shell; the only thing Plumb rewrites is `@ID`.
   - Source: docs/v1-scope.md#terminal-right-dock
   - Source hash: 3bf636b
@@ -42,7 +42,7 @@ What every Plumb spec must respect. Each rule comes from a section of the docs, 
   - Source hash: 173a9dd
 - **RULE-FIX-SUGGESTED** Every issue, in any repo, comes with a suggested fix from the fix guide, the same in the command line, the app and the prompt for Claude.
   - Source: docs/fix-guide.md#fix-guide
-  - Source hash: 91a7608
+  - Source hash: d42ffaa
 - **RULE-SAFE-FIX** A suggested fix follows the format's writing rules: edit in place, retire rather than delete, never reuse a number, never touch files outside intent.
   - Source: docs/format-spec.md#9-writing-rules-for-people-and-agents
   - Source hash: 468a521

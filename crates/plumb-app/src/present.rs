@@ -91,3 +91,36 @@ pub fn summary(g: &Graph) -> String {
 pub fn span_has_line(s: &plumb_core::Span, line: u32) -> bool {
     s.line <= line && (line < s.end_line || (line == s.end_line && s.end_col > 1))
 }
+
+/// The pill on a decision's title (DECIDE-1): `open`, or `decided` with who and when.
+pub fn decision_pill(
+    g: &plumb_core::Graph,
+    file: &str,
+) -> Option<(String, plumb_ui::Tone, String)> {
+    let n = g
+        .nodes
+        .iter()
+        .find(|n| *n.file == *file && n.kind == plumb_core::NodeKind::Decision)?;
+    let plumb_core::model::NodeData::Decision(d) = &n.data else {
+        return None;
+    };
+    Some(if d.is_open() {
+        (
+            "open".into(),
+            plumb_ui::Tone::Warn,
+            "No choice yet: it is listed in Issues until someone chooses.".into(),
+        )
+    } else {
+        let who = d.decided_by.as_deref().unwrap_or("someone");
+        let when = d
+            .date
+            .as_deref()
+            .map(|w| format!(" on {w}"))
+            .unwrap_or_default();
+        (
+            "decided".into(),
+            plumb_ui::Tone::Built,
+            format!("Decided by {who}{when}"),
+        )
+    })
+}

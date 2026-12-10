@@ -108,7 +108,7 @@ impl Plumb {
             return div().into_any_element();
         };
         let (path, flash, scroll) = (tab.path.clone(), tab.flash, tab.scroll.clone());
-        let graph_status: Vec<(usize, String, Tone, String)> = {
+        let mut graph_status: Vec<(usize, String, Tone, String)> = {
             let g = self.project(cx).map(|p| p.ws.graph());
             doc.blocks
                 .iter()
@@ -125,6 +125,17 @@ impl Plumb {
                 })
                 .collect()
         };
+        // DECIDE-1: a decision's title says whether it is open or decided, by whom and when.
+        if let Some(pill) = self
+            .project(cx)
+            .and_then(|p| present::decision_pill(p.ws.graph(), &path))
+            && let Some(bi) = doc
+                .blocks
+                .iter()
+                .position(|b| b.kind == plumb_core::render::BlockKind::Heading(1))
+        {
+            graph_status.push((bi, pill.0, pill.1, pill.2));
+        }
         let mut children: Vec<AnyElement> = Vec::with_capacity(doc.blocks.len());
         for (bi, b) in doc.blocks.iter().enumerate() {
             let pill = graph_status
@@ -234,7 +245,10 @@ impl Plumb {
                 div()
                     .pt(px(top))
                     .pb(px(8.))
-                    .child(self.rich(
+                    .flex()
+                    .items_center()
+                    .gap(px(10.))
+                    .child(div().min_w_0().child(self.rich(
                         ("t", bi),
                         path,
                         b,
@@ -242,7 +256,9 @@ impl Plumb {
                         all,
                         prose.size(size).weight(FontWeight::SEMIBOLD),
                         cx,
-                    ))
+                    )))
+                    // A decision's open/decided pill sits on its title (DECIDE-1).
+                    .children(pill)
                     .into_any_element()
             }
             BlockKind::Para => div()

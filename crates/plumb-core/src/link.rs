@@ -171,7 +171,11 @@ pub fn build(
     let mut index = Index::default();
     for (i, n) in nodes.iter().enumerate() {
         let map = match n.kind {
-            NodeKind::Goal | NodeKind::Feature | NodeKind::Spec | NodeKind::Rule => &mut index.ids,
+            NodeKind::Goal
+            | NodeKind::Feature
+            | NodeKind::Spec
+            | NodeKind::Rule
+            | NodeKind::Decision => &mut index.ids,
             NodeKind::Design => &mut index.designs,
             NodeKind::Component => &mut index.components,
             NodeKind::Journey => &mut index.journeys,
@@ -293,7 +297,9 @@ pub(crate) fn issue(code: Code, file: &RelPath, pos: Pos, message: String, ids: 
 fn broken_message(config: &Config, written: &str, target: &Target) -> String {
     match target {
         Target::Id(id) | Target::SoftId(id) => {
-            format!("{written} points at nothing: no goal, feature, spec or rule is called {id}.")
+            format!(
+                "{written} points at nothing: no goal, feature, spec, rule or decision is called {id}."
+            )
         }
         Target::Design(d) => format!(
             "{written} points to {}/designs/{d}.html, which doesn't exist.",

@@ -12,8 +12,8 @@ use crate::html::{self, Tok};
 use crate::ids::{self, TagKind};
 use crate::md::{self, FrontValue, Md};
 use crate::model::{
-    Code, ComponentData, DesignData, DesignState, EdgeKind, FeatureData, GoalData, Id, Issue, Node,
-    NodeData, NodeKind, RelPath, SpecData,
+    Code, ComponentData, DecisionData, DesignData, DesignState, EdgeKind, FeatureData, GoalData,
+    Id, Issue, Node, NodeData, NodeKind, RelPath, SpecData,
 };
 use crate::text::{LineIndex, Pos};
 
@@ -21,6 +21,7 @@ use crate::text::{LineIndex, Pos};
 pub enum FileKind {
     Goal,
     Feature,
+    Decision,
     Statuses,
     Ledger,
     Rules,
@@ -47,6 +48,7 @@ impl FileKind {
             ["_foundation", "journeys.md"] => FileKind::Journeys,
             ["goals", f] if f.ends_with(".md") => FileKind::Goal,
             ["features", f] if f.ends_with(".md") => FileKind::Feature,
+            ["decisions", f] if f.ends_with(".md") => FileKind::Decision,
             ["designs", "system", f] if f.ends_with(".html") => FileKind::Component,
             ["designs", f] if f.ends_with(".html") => FileKind::Design,
             _ => FileKind::Other,
@@ -203,6 +205,7 @@ pub fn parse_file(path: &str, text: &str, config: &Config) -> FileModel {
             match kind {
                 FileKind::Goal => goal(text, &md, &ix, &mut file),
                 FileKind::Feature => feature(text, &md, &ix, &mut file),
+                FileKind::Decision => decision(text, &md, &ix, &mut file),
                 FileKind::Statuses => foundation::statuses(text, &md, &mut file),
                 FileKind::Ledger => foundation::ledger(&md, &ix, &mut file),
                 FileKind::Rules => foundation::rules(text, &md, &ix, &mut file),
@@ -366,6 +369,41 @@ fn goal(text: &str, md: &Md, ix: &LineIndex, file: &mut FileModel) {
     });
 }
 
+/// A decision record (format-spec §2): `id`, `decided_by` and `date` in the frontmatter,
+/// then `## Question`, `## Options` (a list) and `## Choice`. No choice: still open.
+fn decision(text: &str, md: &Md, ix: &LineIndex, file: &mut FileModel) {
+    let Some(front) = front_checked(md, &["id"], "decision", file) else {
+        return;
+    };
+    let Some((id, _)) = front.scalar("id") else {
+        return;
+    };
+    let body = |name: &str| {
+        md.section(text, name)
+            .map(|(_, b)| b.to_owned())
+            .filter(|b| !b.is_empty())
+    };
+    let options = md
+        .items_in("options")
+        .map(|i| md::item_line(text, i).0)
+        .collect();
+    file.nodes.push(Node {
+        kind: NodeKind::Decision,
+        id: id.into(),
+        title: md.title().map(|h| h.text.clone()),
+        summary: md.summary.clone(),
+        file: file.path.clone(),
+        span: whole(text, ix),
+        data: NodeData::Decision(DecisionData {
+            question: body("question"),
+            options,
+            choice: body("choice"),
+            decided_by: front.scalar("decided_by").map(|(v, _)| v.to_owned()),
+            date: front.scalar("date").map(|(v, _)| v.to_owned()),
+        }),
+    });
+}
+
 fn feature(text: &str, md: &Md, ix: &LineIndex, file: &mut FileModel) {
     let front = front_checked(md, &["id", "goals"], "feature", file);
     let feature_id: Id = front
@@ -497,6 +535,7 @@ fn spec(
             "needs" => file.refs.extend(list(EdgeKind::Needs, Target::Id)),
             "follows" => file.refs.extend(list(EdgeKind::Follows, Target::Id)),
             "design" => file.refs.extend(list(EdgeKind::Design, Target::Design)),
+            "decided by" => file.refs.extend(list(EdgeKind::Decided, Target::Id)),
             "seen by" => facts.seen_by = Some(value.to_ascii_lowercase()),
             "milestone" => data.milestone = Some(value),
             "retired" => {

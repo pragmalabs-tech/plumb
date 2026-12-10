@@ -20,6 +20,7 @@ intent/
     journeys.md     customer journeys, used as lowercase hashtags
   goals/*.md        one goal per file
   features/*.md     one feature per file, containing its specs
+  decisions/*.md    one decision per file: the question, the options, the choice
   designs/*.html    one design per file
   designs/system/   tokens.css, components.js, one HTML page per component
 ```
@@ -56,7 +57,17 @@ Feature file:
 | `milestone` | no | the milestone or release its specs ship in, such as `M2` or `v1.0` |
 | `owner` | no | person |
 
+Decision file (in `decisions/`, frontmatter required):
+
+| Key | Required | Meaning |
+|---|---|---|
+| `id` | yes | `UPPER-KEBAB`, unique across the repo; `DEC-` by convention |
+| `decided_by` | no | who made the choice |
+| `date` | no | when, as `YYYY-MM-DD` |
+
 Unknown keys are kept in the model and ignored by lint.
+
+A decision's body has three `##` sections: `## Question` (prose), `## Options` (a list, one option per top-level item) and `## Choice` (prose: the option chosen and why). A decision with no `## Choice`, or an empty one, is **open**. Specs point at a decision with `Decided by:`; a decision never lists its specs, the parser computes them.
 
 ### 3.2 Document shape
 
@@ -101,6 +112,7 @@ Inside `## Specs` (or `## Retired`), each top-level list item that starts with a
 | `Design` | design names, comma-separated | files in `designs/`, without `.html` |
 | `Seen by` | `customer`, `staff`, or `none` | who sees the result; `customer` needs a design |
 | `Milestone` | text | the milestone this spec ships in, when it differs from its feature's |
+| `Decided by` | decision IDs | the decisions that shaped this spec |
 | `Retired` | text | date and reason, in `## Retired` only |
 
 Keys are matched case-insensitively. Unknown keys are kept and shown, not linted. Other sub-items are prose notes on the spec.
@@ -202,6 +214,8 @@ A list of bold lowercase names. `journey:` in frontmatter and lowercase hashtags
       "states": [{"name": "valid", "specs": ["CHECKOUT-5"], "rules": [], "line": 19}], "components": ["sf-input", "sf-message"] },
     { "kind": "component", "id": "sf-input", "file": "intent/designs/system/input.html", "variants": ["default", "success", "error", "disabled", "loading"] },
     { "kind": "journey", "id": "checkout" },
+    { "kind": "decision", "id": "DEC-NAMES", "file": "intent/decisions/names.md", "question": "…",
+      "options": ["…", "…"], "choice": "…", "decided_by": "hien", "date": "2026-12-10" },
     { "kind": "doc", "id": "docs/billing.md", "file": "docs/billing.md" }
   ],
   "edges": [
@@ -216,7 +230,7 @@ A list of bold lowercase names. `journey:` in frontmatter and lowercase hashtags
 }
 ```
 
-Edge kinds: `serves` (feature → goal), `contains` (feature → spec), `clashes`, `needs`, `follows`, `design` (spec → design), `shows` (design state → spec), `applies` (design state → rule), `uses` (design → component), `mentions` (any hashtag), `links` (Markdown link to a file), `source` (rule → doc).
+Edge kinds: `serves` (feature → goal), `contains` (feature → spec), `clashes`, `needs`, `follows`, `design` (spec → design), `shows` (design state → spec), `applies` (design state → rule), `uses` (design → component), `mentions` (any hashtag), `links` (Markdown link to a file), `source` (rule → doc), `decided` (spec → decision).
 
 Lines and columns are 1-based, and columns count characters, not bytes. Every node and edge that came from text has a position.
 
@@ -241,6 +255,7 @@ Each issue has a stable `code`, a severity, a position, a one-sentence message t
 | `retired-linked` | warning | An active spec that `Needs` or `Follows` a retired one |
 | `needs-later` | warning | A spec `Needs` a spec whose milestone comes after its own |
 | `unfollowed-rule` | warning, **off by default** | A rule that no spec `Follows` and no design applies |
+| `open-decision` | warning | A decision with no `## Choice` yet. The message counts the specs that name it in `Decided by:` |
 | `old-layout` | error | The intent folder is in the v0.1 layout (`why/`, `what/`). It replaces every other issue (§11.22) |
 
 To silence one issue, put `<!-- intent: ignore <code> -->` on the line above it (in Markdown or HTML). Ignored issues are still listed in JSON, with `"ignored": true`.
@@ -313,3 +328,5 @@ These close gaps found by checking the spec against `examples/shopfront`. Each o
 20. **Lint levels and evidence without PRs** (FORMAT-2, FORMAT-3). `intent.toml` `[lint]` maps a code to `error`, `warning` or `off`; an unknown code or level makes the file invalid, and defaults are used. `unfollowed-rule` is off unless turned on, because a new repo often writes rules before the specs that follow them. A `mentions` edge doesn't count as following. `commit SHA` lets work done without pull requests, such as solo or local work, prove `built`; the hash is the commit whose `Spec:` trailer names the spec (`What:` before v0.2).
 21. **Default how words** (WORDING-1). When no glossary has a `## How words` heading, or there is no glossary, `says-how` uses a built-in starter list, in this order: Redis, Postgres, MySQL, MongoDB, Kafka, SQL, database, cache, queue, endpoint, schema, JSON, cron, microservice. A `## How words` heading replaces it entirely, even with no list items, so a repo can keep its own words or none. `[lint] says-how = "off"` turns the check off.
 22. **Goals, features and specs** (NAMING-1, decided by hien on 2026-12-10). Format v0.2 renames the v0.1 words so they read as a business idea and a product spec: `why/` → `goals/`, `what/` → `features/`, frontmatter `why:` → `goals:`, `## What` → `## Specs`, a feature's `## Why` → `## Purpose`, `data-what` → `data-spec`, the ledger column `What` → `Spec`, the commit trailer `What:` → `Spec:`, and `orphan-why` → `orphan-goal`. Only one layout is read. When any Markdown file sits directly in `why/` or `what/`, the first one gets a single `old-layout` error at 1:1 and every other issue is dropped, since nothing in such a repo is read. `plumb migrate` makes every rename above, changes only files under the intent folder, refuses to run when a new path is already taken, and finds nothing to do on a second run. It doesn't change `intent.toml`; it says so when that file names `orphan-why`.
+23. **Docs folders** (DOCS-1, DOCS-2). `docs` in `intent.toml` lists folders of docs, `["docs"]` by default. Tools may list their Markdown files and show them next to the intent; the parser reads a doc only when a link or a rule's `Source:` points at it, as before. A doc shown in Read gets its hashtags and relative links resolved like an intent file, but defines nothing and is never linted. A rule's `Source:` link points at the line of the heading its fragment names.
+24. **Decisions** (DECIDE-1..3). A Markdown file directly in `decisions/` is a decision (§3.1). Its ID shares the ID space of goals, features, specs and rules, so `Decided by:`, hashtags and `duplicate-id` work the same way. `## Options` items are kept as written, first line only. `## Choice` counts as missing when it has no text, so an empty heading is still open. An open decision is a warning, not an error: work can go on while a question waits, but it stays in Issues until someone chooses.

@@ -193,6 +193,7 @@ fn code_title(c: Code) -> &'static str {
         Code::NeedsLater => "Needs something later",
         Code::UnfollowedRule => "Rules nothing follows",
         Code::OldLayout => "Old layout",
+        Code::OpenDecision => "Open decisions",
     }
 }
 
