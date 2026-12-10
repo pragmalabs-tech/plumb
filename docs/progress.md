@@ -21,7 +21,12 @@
 
 - **M4–M6 work.** The dock terminal is a real login shell with `@ID` expansion and ⌘-click links. Tree draws goal → feature → spec from the graph. Issues groups by code; Fix with Claude fills chips and the fix-guide prompt, Send to Claude opens a tab on `intent/fix-<code>-<id>` and runs `claude` limited to `intent/`, Ignore… writes the ignore comment.
 
+- **M9–M12 (on branch `goal-feature-spec`).** Format v0.2: goals, features and specs, with `plumb migrate`. Right-click menus, folding and keyboard in the project panel, a dock up to half the window, the layout kept per repo, a terminal scrollbar and xterm wheel rules. Docs in the panel (read-only), rule Sources opening at their section, Plumb's v1 screens in `intent/designs/`. Decision records with `Decided by:` and `open-decision`. `plumb agent-rules [--write]` and a Stop hook (`plumb still`) for Fix with Claude.
+
 ## Next
+
+- Check in a real session, then add the ledger rows: TERM-8 (wheel inside `claude`), AGENT-3 (Stop hook), AGENT-4 (`cargo test -p plumb-app -- --ignored claude_cannot`).
+- Release v0.2.0: the format change breaks v0.1 repos, so the notes must point at `plumb migrate`.
 
 - M7 (release): CI on every push and PR; `scripts/release.sh X.Y.Z` cuts a semver release and pushing the tag publishes Plumb.app and the CLI (docs/releasing.md). Next: the first release (v0.1.0), Developer ID signing and notarization, SHELL-7 cold start, SELF-4 needs lines.
 
@@ -42,4 +47,6 @@
 - 2026-12-10: GPUI comes only through `gpui-kit =0.13.0`; it needs Rust 1.100.1 (architecture §6, O1).
 - 2026-12-10: Re-parsing runs on the main thread, not a background task with an `Arc<Graph>` swap (architecture §8.2). An update takes ~6 ms, so views read the graph directly and nothing locks. Revisit if a repo breaks the 50 ms budget.
 - 2026-12-10: GPUI has no dotted underline, so parsed links use a thin solid underline in the link-underline colour (architecture §10 fallback).
+- 2026-12-10: Goal · Feature · Spec, in the UI and the format (DEC-NAMES, `intent/decisions/names.md`). Decisions are recorded there from now on.
+- 2026-12-10: The app's layout state lives in `~/Library/Application Support/Plumb/state.json`, never in the repo (v1-scope "Decided defaults").
 - 2026-12-10: App views are `impl Plumb` blocks in `read.rs`, `source.rs`, `tree.rs`, `issues.rs` sharing one state, instead of separate `MainView` entities. Less plumbing for four views; split if a view grows its own state.

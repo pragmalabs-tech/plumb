@@ -115,3 +115,5 @@ Plumb's own ledger. Until the GitHub Action exists, whoever lands the work adds 
 | DECIDE-1 | built | 2026-12-10 | commit 3dc797a |
 | DECIDE-2 | built | 2026-12-10 | commit 3dc797a |
 | DECIDE-3 | built | 2026-12-10 | commit 3dc797a |
+| AGENT-1 | built | 2026-12-10 | commit c751e19 |
+| AGENT-2 | built | 2026-12-10 | commit c751e19 |
