@@ -297,3 +297,7 @@ These close gaps found by checking the spec against `examples/shopfront`. Each o
 12. **Ignore comments** are matched by line, in any file type: an issue is ignored when the line directly above its line holds `<!-- intent: ignore <code> -->` with its code.
 13. **Lint acceptance test.** The test compares `code`, `severity`, `file`, `line`, `col` and `ids` as a set. Messages are not compared, because the fixture's messages include hand-written rewrite suggestions. `plumb lint` sorts its output by file, line, col and code.
 14. **CLI.** `[path]` is the repo root (default `.`), and the intent folder is `<path>/<root from intent.toml>`. Exit code `0` means no unignored errors (warnings are fine), `1` means errors, and `2` means a usage or I/O failure.
+15. **Paths in `Source:`** are relative to the repo root (`docs/billing.md#refunds`). Markdown links are relative to the file they are in.
+16. **Component tags** in a design that have no component page are `broken-link`. A component page with no `tag:` in its header gets `<prefix><file name>`.
+17. **Who a link comes from.** A hashtag or file link comes from the innermost what or rule whose item holds it. Otherwise it comes from the file's why, feature or design. In files with no node of their own (such as `statuses.md`), it comes from the file path.
+18. **`journey:`** in a feature's frontmatter gives a `mentions` edge to the journey, and is a `broken-link` when no journey has that name.

@@ -51,7 +51,7 @@ plumb-cli ──► plumb-core ◄── plumb-app ──► plumb-ui
 | `ids` | Hand-written matchers for what IDs, UPPER-KEBAB IDs, journeys, hashtags. No regex crate |
 | `config` | `intent.toml` with defaults (§8 of the spec) |
 | `md` | Frontmatter split, YAML with positions, block walk over `pulldown-cmark`'s offset iterator, sections, whats and fields, inline links |
-| `html` | `html5ever` tokenizer pass: header comment, `data-state`/`data-what`/`data-rule`, `sf-*` tags, hashtags in text |
+| `html` | A small tolerant scanner (tags, attributes, comments, text, with exact positions): header comment, `data-state`/`data-what`/`data-rule`, `sf-*` tags, hashtags in text |
 | `foundation` | statuses, ledger, rules (with source hashes), glossary how words, journeys |
 | `file` | `FileModel`: everything one file contributes. `parse_file(path, text, &Config) -> FileModel` is pure |
 | `model` | `Node`, `Edge`, `Issue`, `Graph`, all `serde`, with field order fixed for byte-identical JSON |
@@ -139,12 +139,12 @@ Each one is here because writing it ourselves would be bigger or riskier.
 |---|---|---|
 | `pulldown-cmark` (no default features) | core | CommonMark + GFM tables with byte offsets |
 | `saphyr` | core | YAML 1.2 with node positions (`MarkedYaml`), needed for edge positions in frontmatter (`why: [GROW-ORDERS]` → col 7). `serde_yaml` is archived |
-| `html5ever` (tokenizer only) | core | Line numbers for tags. No DOM is built |
 | `sha2` | core | `Source hash` |
 | `serde`, `serde_json` | core, cli | the model and `--json` |
 | `toml` | core | `intent.toml` |
 | `lexopt` | cli | Four subcommands do not need clap. Saves ~0.5 MB and compile time. *Changes CLAUDE.md's "clap"; recorded here* |
-| `insta` (dev) | core, cli | snapshot of `graph --json` |
+| *none*: hand-written HTML scanner | core | Designs only need tags, attributes, comments and text. About 200 lines in `html.rs` replace `html5ever` and its ~10 crates, and give exact columns where html5ever gives only lines |
+| *none*: golden file | tests | `tests/snapshots/shopfront-graph.json`, rewritten with `PLUMB_BLESS=1` after review. No snapshot crate needed |
 | `gpui`, `gpui-component` | ui, app | the UI toolkit; dock, tabs, tree, editor |
 | `alacritty_terminal` | term | PTY and grid. Zed's terminal is GPL: read it for the approach, copy nothing |
 | `notify` + `notify-debouncer-mini` | app | file watching |
@@ -234,8 +234,10 @@ Each step ends green: `cargo fmt --check`, `cargo clippy --all-targets -- -D war
 
 ### M1: plumb-core and the CLI (no UI)
 
-1. `text`: `LineIndex` and spans, with tests for CRLF, tabs and multi-byte characters. *(scaffolded)*
-2. `model` and JSON shape, matching spec §6, with fixed key order. *(scaffolded)*
+Status: **done** (2026-12-10). 102 tests; one update in a 500-file repo takes 5.4 ms (release); `plumb` is 1.05 MB.
+
+1. `text`: `LineIndex` and spans, with tests for CRLF, tabs and multi-byte characters.
+2. `model` and JSON shape, matching spec §6, with fixed key order.
 3. `md`: frontmatter split and YAML with positions → why and feature nodes and `parse` issues.
 4. `md`: the block walk → title, summary, sections, whats, fields, retired whats, render blocks.
 5. `md` inline: hashtags (spec §3.4 and §11), Markdown links, skipping code.

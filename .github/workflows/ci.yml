@@ -18,6 +18,7 @@ jobs:
       - run: cargo test
       - name: plumb-core stays free of GPUI (architecture §3)
         run: "! cargo tree -p plumb-core -e normal | grep -q gpui"
-      # SELF-1: switch on when `plumb lint` lands (end of M1).
-      # - name: Plumb's own intent has no errors
-      #   run: cargo run --release -p plumb-cli -- lint .
+      - name: Speed budget (PARSE-5), release build
+        run: cargo test --release -p plumb-core --test budget
+      - name: Plumb's own intent has no errors (SELF-1)
+        run: cargo run --release -p plumb-cli -- lint .

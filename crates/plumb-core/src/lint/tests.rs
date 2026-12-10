@@ -1,0 +1,547 @@
+//! One test group per lint code. Each starts from a small clean repo in memory and
+//! changes one thing.
+
+use crate::model::Code;
+use crate::workspace::Workspace;
+
+const STATUSES: &str = "# Statuses\n\n## Statuses\n\n- **idea** Proposed.\n- **agreed** Approved.\n  - Evidence: review PR #N\n- **built** Merged.\n  - Evidence: PR #N (a merged PR)\n- **live** Deployed.\n  - Evidence: deploy #N\n- **retired** Gone.\n  - Evidence: PR #N\n";
+const GLOSSARY: &str = "# Glossary\n\n## How words\n\nWords about how.\n\n- Redis, cache, table\n";
+const JOURNEYS: &str = "# Journeys\n\n- **checkout** Cart to paid.\n";
+const RULES: &str = "# Rules\n\n## Rules\n\n- **RULE-VAT** Prices include VAT.\n";
+const WHY: &str = "---\nid: GROW\nmetric: orders\ntarget: +10%\n---\n\n# Grow\n";
+const LEDGER_HEAD: &str = "# Ledger\n\n| What | Status | Since | Evidence |\n|---|---|---|---|\n";
+
+/// A clean repo, with the feature file's `## What` body and the ledger rows given.
+fn repo(whats: &str, rows: &str, extra: &[(&str, &str)]) -> Vec<(String, String)> {
+    let feature = format!(
+        "---\nid: F\nwhy: [GROW]\njourney: checkout\n---\n\n# F\n\nOne line.\n\n## What\n\n{whats}"
+    );
+    let mut files = vec![
+        (
+            "intent/_foundation/statuses.md".to_owned(),
+            STATUSES.to_owned(),
+        ),
+        (
+            "intent/_foundation/glossary.md".to_owned(),
+            GLOSSARY.to_owned(),
+        ),
+        (
+            "intent/_foundation/journeys.md".to_owned(),
+            JOURNEYS.to_owned(),
+        ),
+        ("intent/_foundation/rules.md".to_owned(), RULES.to_owned()),
+        (
+            "intent/_foundation/status.md".to_owned(),
+            format!("{LEDGER_HEAD}{rows}"),
+        ),
+        ("intent/why/grow.md".to_owned(), WHY.to_owned()),
+        ("intent/what/f.md".to_owned(), feature),
+    ];
+    for (p, t) in extra {
+        if let Some(f) = files.iter_mut().find(|(fp, _)| fp == p) {
+            f.1 = (*t).to_owned();
+        } else {
+            files.push(((*p).to_owned(), (*t).to_owned()));
+        }
+    }
+    files
+}
+
+const OK_WHAT: &str = "- **F-1** A customer can pay.\n  - Done when: they get a receipt.\n";
+
+/// `(code, file, line, col)` for every issue that isn't ignored.
+fn issues(files: &[(String, String)]) -> Vec<(Code, String, u32, u32)> {
+    let pairs: Vec<(&str, &str)> = files
+        .iter()
+        .map(|(p, t)| (p.as_str(), t.as_str()))
+        .collect();
+    let ws = Workspace::in_memory(&pairs);
+    ws.graph()
+        .issues
+        .iter()
+        .filter(|i| !i.ignored)
+        .map(|i| (i.code, i.file.to_string(), i.pos.line, i.pos.col))
+        .collect()
+}
+
+fn codes(files: &[(String, String)]) -> Vec<Code> {
+    issues(files).into_iter().map(|i| i.0).collect()
+}
+
+#[test]
+fn clean_repo_has_no_issues() {
+    assert_eq!(issues(&repo(OK_WHAT, "", &[])), vec![]);
+}
+
+mod parse {
+    use super::*;
+
+    #[test]
+    fn invalid_yaml() {
+        let bad = [("intent/why/grow.md", "---\nid: [GROW\n---\n# G\n")];
+        assert!(codes(&repo(OK_WHAT, "", &bad)).contains(&Code::Parse));
+    }
+
+    #[test]
+    fn missing_required_key() {
+        let bad = [("intent/why/grow.md", "---\nid: GROW\nmetric: m\n---\n# G\n")];
+        let got = issues(&repo(OK_WHAT, "", &bad));
+        assert!(
+            got.contains(&(Code::Parse, "intent/why/grow.md".into(), 1, 1)),
+            "{got:?}"
+        );
+    }
+
+    #[test]
+    fn malformed_bold_id() {
+        let got = issues(&repo("- **F_1** Bad.\n  - Done when: x.\n", "", &[]));
+        assert_eq!(got, vec![(Code::Parse, "intent/what/f.md".into(), 13, 5)]);
+    }
+
+    #[test]
+    fn no_frontmatter() {
+        let bad = [(
+            "intent/what/g.md",
+            "# G\n\n## What\n\n- **G-1** X.\n  - Done when: y.\n",
+        )];
+        assert!(codes(&repo(OK_WHAT, "", &bad)).contains(&Code::Parse));
+    }
+}
+
+mod duplicate_id {
+    use super::*;
+
+    #[test]
+    fn active_and_retired_share_an_id() {
+        let whats =
+            format!("{OK_WHAT}\n## Retired\n\n- **F-1** Old.\n  - Retired: 2026-01-01, merged.\n");
+        let got = issues(&repo(&whats, "", &[]));
+        assert_eq!(
+            got,
+            vec![(Code::DuplicateId, "intent/what/f.md".into(), 18, 1)]
+        );
+    }
+
+    #[test]
+    fn across_files() {
+        let other = [(
+            "intent/what/g.md",
+            "---\nid: G\nwhy: [GROW]\n---\n# G\n\n## What\n\n- **F-1** Again.\n  - Done when: x.\n",
+        )];
+        assert_eq!(codes(&repo(OK_WHAT, "", &other)), vec![Code::DuplicateId]);
+    }
+}
+
+mod broken_link {
+    use super::*;
+
+    #[test]
+    fn field_to_missing_id() {
+        let got = issues(&repo(&format!("{OK_WHAT}  - Needs: F-9\n"), "", &[]));
+        assert_eq!(
+            got,
+            vec![(Code::BrokenLink, "intent/what/f.md".into(), 15, 12)]
+        );
+    }
+
+    #[test]
+    fn missing_design_journey_and_file() {
+        let whats = format!(
+            "{OK_WHAT}  - Design: nope\n\nSee #nojourney, #design/gone and [x](../../docs/none.md).\n"
+        );
+        let got = codes(&repo(&whats, "", &[]));
+        assert_eq!(
+            got.iter().filter(|c| **c == Code::BrokenLink).count(),
+            4,
+            "{got:?}"
+        );
+    }
+
+    #[test]
+    fn design_attribute_to_missing_what() {
+        let design =
+            "<!-- intent: design -->\n<section data-state=\"a\" data-what=\"F-1 F-7\"></section>\n";
+        let got = issues(&repo(OK_WHAT, "", &[("intent/designs/d.html", design)]));
+        assert_eq!(
+            got,
+            vec![(Code::BrokenLink, "intent/designs/d.html".into(), 2, 40)]
+        );
+    }
+
+    #[test]
+    fn soft_hashtags_and_code_are_not_links() {
+        let whats = format!("{OK_WHAT}\nReview PR #N, `#F-99` and #F resolve quietly.\n");
+        assert_eq!(codes(&repo(&whats, "", &[])), vec![]);
+    }
+
+    #[test]
+    fn existing_links_resolve() {
+        let whats = format!(
+            "{OK_WHAT}\nSee #F-1, #RULE-VAT, #checkout, #GROW and [doc](../../docs/a.md).\n"
+        );
+        let got = codes(&repo(&whats, "", &[("docs/a.md", "# A\n")]));
+        assert_eq!(got, vec![]);
+    }
+}
+
+mod clash {
+    use super::*;
+
+    const WHATS: &str = "- **F-1** One coupon.\n  - Done when: x.\n  - Clashes: F-2\n- **F-2** Two coupons.\n  - Done when: y.\n";
+
+    #[test]
+    fn both_agreed() {
+        let rows =
+            "| F-1 | built | 2026-01-01 | PR #3 |\n| F-2 | agreed | 2026-01-01 | review PR #2 |\n";
+        let got = issues(&repo(WHATS, rows, &[]));
+        assert_eq!(got, vec![(Code::Clash, "intent/what/f.md".into(), 15, 14)]);
+    }
+
+    #[test]
+    fn one_is_an_idea() {
+        let rows = "| F-1 | agreed | 2026-01-01 | review PR #2 |\n";
+        assert_eq!(codes(&repo(WHATS, rows, &[])), vec![]);
+    }
+}
+
+mod missing_done_when {
+    use super::*;
+
+    #[test]
+    fn active_what() {
+        let got = issues(&repo("- **F-1** No check.\n", "", &[]));
+        assert_eq!(
+            got,
+            vec![(Code::MissingDoneWhen, "intent/what/f.md".into(), 13, 1)]
+        );
+    }
+
+    #[test]
+    fn retired_what_is_fine() {
+        let whats = format!("{OK_WHAT}\n## Retired\n\n- **F-0** Old.\n  - Retired: 2026-01-01.\n");
+        assert_eq!(codes(&repo(&whats, "", &[])), vec![]);
+    }
+}
+
+mod needs_design {
+    use super::*;
+
+    const SEEN: &str =
+        "- **F-1** A banner shows.\n  - Done when: it shows.\n  - Seen by: customer\n";
+
+    #[test]
+    fn customer_without_design() {
+        let got = issues(&repo(SEEN, "", &[]));
+        assert_eq!(
+            got,
+            vec![(Code::NeedsDesign, "intent/what/f.md".into(), 13, 1)]
+        );
+    }
+
+    #[test]
+    fn a_design_state_names_it() {
+        let design = "<section data-state=\"a\" data-what=\"F-1\"></section>";
+        assert_eq!(
+            codes(&repo(SEEN, "", &[("intent/designs/d.html", design)])),
+            vec![]
+        );
+    }
+
+    #[test]
+    fn staff_needs_none() {
+        let staff = SEEN.replace("customer", "staff");
+        assert_eq!(codes(&repo(&staff, "", &[])), vec![]);
+    }
+}
+
+mod says_how {
+    use super::*;
+
+    #[test]
+    fn first_word_in_list_order() {
+        // "Cache" appears first in the text, but Redis comes first in the list.
+        let got = issues(&repo(
+            "- **F-1** Cache coupon checks in Redis.\n  - Done when: fast.\n",
+            "",
+            &[],
+        ));
+        assert_eq!(
+            got,
+            vec![(Code::SaysHow, "intent/what/f.md".into(), 13, 34)]
+        );
+    }
+
+    #[test]
+    fn done_when_is_checked_separately() {
+        let got = codes(&repo(
+            "- **F-1** Fast checks.\n  - Done when: the table holds 1 row.\n",
+            "",
+            &[],
+        ));
+        assert_eq!(got, vec![Code::SaysHow]);
+    }
+
+    #[test]
+    fn whole_words_and_notes_are_fine() {
+        let whats = "- **F-1** Results are redistributable.\n  - Done when: it works.\n\n## Notes\n\nWe use Redis.\n";
+        assert_eq!(codes(&repo(whats, "", &[])), vec![]);
+    }
+}
+
+mod orphans {
+    use super::*;
+
+    #[test]
+    fn design_nothing_links() {
+        let got = issues(&repo(
+            OK_WHAT,
+            "",
+            &[("intent/designs/old.html", "<p>old</p>")],
+        ));
+        assert_eq!(
+            got,
+            vec![(Code::OrphanDesign, "intent/designs/old.html".into(), 1, 1)]
+        );
+    }
+
+    #[test]
+    fn design_linked_by_a_what() {
+        let whats = format!("{OK_WHAT}  - Design: old\n");
+        assert_eq!(
+            codes(&repo(
+                &whats,
+                "",
+                &[("intent/designs/old.html", "<p>old</p>")]
+            )),
+            vec![]
+        );
+    }
+
+    #[test]
+    fn component_pages_are_not_orphans() {
+        let page = "<!-- intent: component · tag: sf-x -->\n<section data-state=\"a\"></section>";
+        assert_eq!(
+            codes(&repo(
+                OK_WHAT,
+                "",
+                &[("intent/designs/system/x.html", page)]
+            )),
+            vec![]
+        );
+    }
+
+    #[test]
+    fn why_no_feature_serves() {
+        let other = [(
+            "intent/why/lonely.md",
+            "---\nid: LONELY\nmetric: m\ntarget: t\n---\n# L\n",
+        )];
+        let whats = format!("{OK_WHAT}\nSee #LONELY.\n");
+        let got = issues(&repo(&whats, "", &other));
+        assert_eq!(
+            got,
+            vec![(Code::OrphanWhy, "intent/why/lonely.md".into(), 1, 1)]
+        );
+    }
+}
+
+mod source_changed {
+    use super::*;
+
+    const DOC: &str = "# Billing\n\n## Refunds\n\n14 days.\n\n## Invoices\n\nVAT.\n";
+
+    fn rules(hash: &str) -> String {
+        format!(
+            "# Rules\n\n## Rules\n\n- **RULE-VAT** Prices include VAT.\n  - Source: docs/billing.md#refunds\n{hash}"
+        )
+    }
+
+    fn now() -> String {
+        crate::foundation::short_hash(crate::foundation::source_section(DOC, "refunds").unwrap())
+    }
+
+    #[test]
+    fn hash_differs() {
+        let r = rules("  - Source hash: 0000000\n");
+        let got = issues(&repo(
+            OK_WHAT,
+            "",
+            &[
+                ("intent/_foundation/rules.md", &r),
+                ("docs/billing.md", DOC),
+            ],
+        ));
+        assert_eq!(
+            got,
+            vec![(
+                Code::SourceChanged,
+                "intent/_foundation/rules.md".into(),
+                7,
+                5
+            )]
+        );
+    }
+
+    #[test]
+    fn hash_matches() {
+        let r = rules(&format!("  - Source hash: {}\n", now()));
+        assert_eq!(
+            codes(&repo(
+                OK_WHAT,
+                "",
+                &[
+                    ("intent/_foundation/rules.md", &r),
+                    ("docs/billing.md", DOC)
+                ]
+            )),
+            vec![]
+        );
+    }
+
+    #[test]
+    fn no_hash_yet() {
+        let r = rules("");
+        assert_eq!(
+            codes(&repo(
+                OK_WHAT,
+                "",
+                &[
+                    ("intent/_foundation/rules.md", &r),
+                    ("docs/billing.md", DOC)
+                ]
+            )),
+            vec![Code::SourceChanged]
+        );
+    }
+
+    #[test]
+    fn missing_doc_or_heading_is_a_broken_link() {
+        let r = rules(&format!("  - Source hash: {}\n", now()));
+        assert_eq!(
+            codes(&repo(OK_WHAT, "", &[("intent/_foundation/rules.md", &r)])),
+            vec![Code::BrokenLink]
+        );
+        let r = r.replace("#refunds", "#nope");
+        assert_eq!(
+            codes(&repo(
+                OK_WHAT,
+                "",
+                &[
+                    ("intent/_foundation/rules.md", &r),
+                    ("docs/billing.md", DOC)
+                ]
+            )),
+            vec![Code::BrokenLink]
+        );
+    }
+}
+
+mod ledger {
+    use super::*;
+
+    fn with(row: &str) -> Vec<Code> {
+        codes(&repo(OK_WHAT, row, &[]))
+    }
+
+    #[test]
+    fn evidence_that_fits() {
+        assert_eq!(
+            with("| F-1 | agreed | 2026-01-01 | review PR #301 |\n"),
+            vec![]
+        );
+        assert_eq!(
+            with("| F-1 | built | 2026-01-01 | review PR #1, PR #2 |\n"),
+            vec![]
+        );
+        assert_eq!(with("| F-1 | live | 2026-01-01 | deploy #84 |\n"), vec![]);
+    }
+
+    #[test]
+    fn no_evidence() {
+        let got = issues(&repo(OK_WHAT, "| F-1 | live | 2026-01-01 | |\n", &[]));
+        assert_eq!(
+            got,
+            vec![(
+                Code::NoEvidence,
+                "intent/_foundation/status.md".into(),
+                5,
+                1
+            )]
+        );
+    }
+
+    #[test]
+    fn evidence_that_doesnt_fit_or_isnt_known() {
+        assert_eq!(
+            with("| F-1 | live | 2026-01-01 | PR #3 |\n"),
+            vec![Code::NoEvidence]
+        );
+        assert_eq!(
+            with("| F-1 | built | 2026-01-01 | trust me |\n"),
+            vec![Code::NoEvidence]
+        );
+    }
+
+    #[test]
+    fn unknown_status_and_unknown_id() {
+        assert_eq!(
+            with("| F-1 | shipped | 2026-01-01 | PR #3 |\n"),
+            vec![Code::UnknownStatus]
+        );
+        assert_eq!(
+            with("| F-9 | built | 2026-01-01 | PR #3 |\n"),
+            vec![Code::UnknownStatus]
+        );
+    }
+
+    #[test]
+    fn evidence_patterns() {
+        use crate::lint::evidence_matches as m;
+        assert!(m("review PR #N", "review PR #301"));
+        assert!(m("PR #N", "pr #3"));
+        assert!(!m("PR #N", "review PR #301"));
+        assert!(!m("deploy #N", "deploy #"));
+        assert!(!m("deploy #N", "deploy #8x"));
+    }
+}
+
+mod retired_linked {
+    use super::*;
+
+    #[test]
+    fn needs_a_retired_what() {
+        let whats = format!(
+            "{OK_WHAT}  - Needs: F-0\n\n## Retired\n\n- **F-0** Old.\n  - Retired: 2026-01-01.\n"
+        );
+        let got = issues(&repo(&whats, "", &[]));
+        assert_eq!(
+            got,
+            vec![(Code::RetiredLinked, "intent/what/f.md".into(), 15, 12)]
+        );
+    }
+}
+
+mod ignore {
+    use super::*;
+
+    #[test]
+    fn comment_on_the_line_above_silences_it() {
+        let whats = "<!-- intent: ignore missing-done-when -->\n- **F-1** No check.\n";
+        let files = repo(whats, "", &[]);
+        assert_eq!(codes(&files), vec![]);
+        let pairs: Vec<(&str, &str)> = files
+            .iter()
+            .map(|(p, t)| (p.as_str(), t.as_str()))
+            .collect();
+        let ws = Workspace::in_memory(&pairs);
+        assert_eq!(ws.graph().issues.len(), 1);
+        assert!(ws.graph().issues[0].ignored);
+        assert_eq!(ws.graph().error_count(), 0);
+    }
+
+    #[test]
+    fn other_codes_still_fire() {
+        let whats = "<!-- intent: ignore says-how -->\n- **F-1** No check.\n";
+        assert_eq!(codes(&repo(whats, "", &[])), vec![Code::MissingDoneWhen]);
+    }
+}

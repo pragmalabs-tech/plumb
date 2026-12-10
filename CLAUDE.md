@@ -39,8 +39,8 @@ See `docs/architecture.md` §6 for every dependency and the reason for it. In sh
 
 - `pulldown-cmark` with `into_offset_iter()`, plus a `LineIndex` (columns count chars).
 - Frontmatter split by hand, parsed with `saphyr` (`MarkedYaml` for positions).
-- `html5ever` tokenizer only, no DOM.
-- `sha2`, `serde`/`serde_json`, `toml`, `lexopt` (not clap), `insta`, `notify`.
+- HTML designs: a small hand-written scanner in `html.rs`, not html5ever.
+- `sha2`, `serde`/`serde_json`, `toml`, `lexopt` (not clap), `notify`. Snapshots are golden files (`PLUMB_BLESS=1`), not insta.
 - No regex crate, no async runtime.
 - GPUI: pin the source and exact versions at M2 start (architecture §6 / O1). Until then no crate depends on GPUI.
 - Terminal: `alacritty_terminal`. Zed's terminal crates are GPL: read them for the approach and copy nothing.

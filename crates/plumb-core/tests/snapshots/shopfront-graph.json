@@ -1,0 +1,1188 @@
+{
+  "version": 1,
+  "root": "intent",
+  "nodes": [
+    {
+      "kind": "doc",
+      "id": "docs/billing.md",
+      "file": "docs/billing.md"
+    },
+    {
+      "kind": "journey",
+      "id": "checkout",
+      "summary": "Cart to paid order.",
+      "file": "intent/_foundation/journeys.md",
+      "span": {
+        "line": 5,
+        "col": 1,
+        "end_line": 6,
+        "end_col": 1
+      }
+    },
+    {
+      "kind": "journey",
+      "id": "signup",
+      "summary": "First visit to a usable account.",
+      "file": "intent/_foundation/journeys.md",
+      "span": {
+        "line": 6,
+        "col": 1,
+        "end_line": 7,
+        "end_col": 1
+      }
+    },
+    {
+      "kind": "journey",
+      "id": "referral",
+      "summary": "Inviting a friend to using the credit.",
+      "file": "intent/_foundation/journeys.md",
+      "span": {
+        "line": 7,
+        "col": 1,
+        "end_line": 8,
+        "end_col": 1
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "RULE-VAT",
+      "file": "intent/_foundation/rules.md",
+      "span": {
+        "line": 7,
+        "col": 1,
+        "end_line": 8,
+        "end_col": 1
+      },
+      "text": "Prices shown to customers include VAT."
+    },
+    {
+      "kind": "rule",
+      "id": "RULE-PRICE",
+      "file": "intent/_foundation/rules.md",
+      "span": {
+        "line": 8,
+        "col": 1,
+        "end_line": 9,
+        "end_col": 1
+      },
+      "text": "The total shown before paying is the total charged."
+    },
+    {
+      "kind": "rule",
+      "id": "RULE-REFUND",
+      "file": "intent/_foundation/rules.md",
+      "span": {
+        "line": 9,
+        "col": 1,
+        "end_line": 12,
+        "end_col": 1
+      },
+      "text": "Customers can get a refund within 30 days of delivery.",
+      "source": "docs/billing.md#refunds",
+      "source_hash": "5d1c0a2"
+    },
+    {
+      "kind": "rule",
+      "id": "RULE-A11Y",
+      "file": "intent/_foundation/rules.md",
+      "span": {
+        "line": 12,
+        "col": 1,
+        "end_line": 13,
+        "end_col": 1
+      },
+      "text": "Every screen works with a keyboard and a screen reader."
+    },
+    {
+      "kind": "rule",
+      "id": "RULE-COPY",
+      "file": "intent/_foundation/rules.md",
+      "span": {
+        "line": 13,
+        "col": 1,
+        "end_line": 14,
+        "end_col": 1
+      },
+      "text": "Error messages say what happened and what to do next, without blame."
+    },
+    {
+      "kind": "design",
+      "id": "checkout-totals",
+      "title": "Checkout totals",
+      "file": "intent/designs/checkout-totals.html",
+      "span": {
+        "line": 1,
+        "col": 1,
+        "end_line": 24,
+        "end_col": 1
+      },
+      "short_id": "D-TOTALS",
+      "states": [
+        {
+          "name": "default",
+          "whats": [
+            "CHECKOUT-1"
+          ],
+          "rules": [
+            "RULE-PRICE"
+          ],
+          "line": 14
+        }
+      ],
+      "components": []
+    },
+    {
+      "kind": "design",
+      "id": "coupon-field",
+      "title": "Coupon field",
+      "file": "intent/designs/coupon-field.html",
+      "span": {
+        "line": 1,
+        "col": 1,
+        "end_line": 30,
+        "end_col": 1
+      },
+      "short_id": "D-COUPON",
+      "states": [
+        {
+          "name": "empty",
+          "whats": [
+            "CHECKOUT-6"
+          ],
+          "rules": [
+            "RULE-A11Y"
+          ],
+          "line": 14
+        },
+        {
+          "name": "valid",
+          "whats": [
+            "CHECKOUT-5"
+          ],
+          "rules": [],
+          "line": 19
+        },
+        {
+          "name": "invalid",
+          "whats": [
+            "CHECKOUT-6"
+          ],
+          "rules": [
+            "RULE-COPY"
+          ],
+          "line": 24
+        }
+      ],
+      "components": [
+        "sf-input",
+        "sf-button",
+        "sf-message"
+      ]
+    },
+    {
+      "kind": "design",
+      "id": "referral-banner",
+      "title": "Referral banner",
+      "file": "intent/designs/referral-banner.html",
+      "span": {
+        "line": 1,
+        "col": 1,
+        "end_line": 19,
+        "end_col": 1
+      },
+      "short_id": "D-REFERRAL",
+      "states": [
+        {
+          "name": "default",
+          "whats": [],
+          "rules": [],
+          "line": 14
+        }
+      ],
+      "components": [
+        "sf-message"
+      ]
+    },
+    {
+      "kind": "design",
+      "id": "signup-google",
+      "title": "Sign up with Google",
+      "file": "intent/designs/signup-google.html",
+      "span": {
+        "line": 1,
+        "col": 1,
+        "end_line": 24,
+        "end_col": 1
+      },
+      "short_id": "D-SIGNUP",
+      "states": [
+        {
+          "name": "default",
+          "whats": [
+            "GOOGLE-1"
+          ],
+          "rules": [
+            "RULE-A11Y"
+          ],
+          "line": 14
+        },
+        {
+          "name": "loading",
+          "whats": [
+            "GOOGLE-1"
+          ],
+          "rules": [],
+          "line": 19
+        }
+      ],
+      "components": [
+        "sf-button"
+      ]
+    },
+    {
+      "kind": "component",
+      "id": "sf-button",
+      "title": "Button",
+      "file": "intent/designs/system/button.html",
+      "span": {
+        "line": 1,
+        "col": 1,
+        "end_line": 18,
+        "end_col": 1
+      },
+      "variants": [
+        "primary",
+        "secondary",
+        "loading"
+      ]
+    },
+    {
+      "kind": "component",
+      "id": "sf-input",
+      "title": "Input",
+      "file": "intent/designs/system/input.html",
+      "span": {
+        "line": 1,
+        "col": 1,
+        "end_line": 20,
+        "end_col": 1
+      },
+      "variants": [
+        "default",
+        "success",
+        "error",
+        "disabled",
+        "loading"
+      ]
+    },
+    {
+      "kind": "component",
+      "id": "sf-message",
+      "title": "Message",
+      "file": "intent/designs/system/message.html",
+      "span": {
+        "line": 1,
+        "col": 1,
+        "end_line": 18,
+        "end_col": 1
+      },
+      "variants": [
+        "success",
+        "error",
+        "info"
+      ]
+    },
+    {
+      "kind": "feature",
+      "id": "CHECKOUT",
+      "title": "Checkout",
+      "summary": "Customers can pay for what's in their cart, quickly and without surprises.",
+      "file": "intent/what/checkout.md",
+      "span": {
+        "line": 1,
+        "col": 1,
+        "end_line": 41,
+        "end_col": 1
+      },
+      "why": [
+        "GROW-ORDERS"
+      ],
+      "journey": "checkout",
+      "fields": {
+        "owner": "hien"
+      }
+    },
+    {
+      "kind": "what",
+      "id": "CHECKOUT-1",
+      "file": "intent/what/checkout.md",
+      "span": {
+        "line": 19,
+        "col": 1,
+        "end_line": 23,
+        "end_col": 1
+      },
+      "feature": "CHECKOUT",
+      "text": "A customer can pay for their cart with a saved card.",
+      "done_when": "they reach confirmation and get a receipt email.",
+      "retired": false,
+      "status": "live",
+      "status_since": "2026-09-02",
+      "evidence": [
+        "deploy #84"
+      ]
+    },
+    {
+      "kind": "what",
+      "id": "CHECKOUT-2",
+      "file": "intent/what/checkout.md",
+      "span": {
+        "line": 23,
+        "col": 1,
+        "end_line": 25,
+        "end_col": 1
+      },
+      "feature": "CHECKOUT",
+      "text": "A failed payment leaves the cart exactly as it was.",
+      "done_when": "every item and the coupon are still there.",
+      "retired": false,
+      "status": "live",
+      "status_since": "2026-09-02",
+      "evidence": [
+        "deploy #84"
+      ]
+    },
+    {
+      "kind": "what",
+      "id": "CHECKOUT-5",
+      "file": "intent/what/checkout.md",
+      "span": {
+        "line": 25,
+        "col": 1,
+        "end_line": 30,
+        "end_col": 1
+      },
+      "feature": "CHECKOUT",
+      "text": "Only one coupon applies per order; a second replaces the first.",
+      "done_when": "a second code swaps in and the total updates.",
+      "retired": false,
+      "status": "built",
+      "status_since": "2026-12-08",
+      "evidence": [
+        "PR #318"
+      ]
+    },
+    {
+      "kind": "what",
+      "id": "CHECKOUT-6",
+      "file": "intent/what/checkout.md",
+      "span": {
+        "line": 30,
+        "col": 1,
+        "end_line": 34,
+        "end_col": 1
+      },
+      "feature": "CHECKOUT",
+      "text": "Cache coupon checks in Redis for speed.",
+      "done_when": "the coupon result shows without a visible wait.",
+      "retired": false,
+      "status": "idea"
+    },
+    {
+      "kind": "feature",
+      "id": "REFERRAL",
+      "title": "Referral credit",
+      "summary": "Customers who were promised credit can actually spend it.",
+      "file": "intent/what/referral-credit.md",
+      "span": {
+        "line": 1,
+        "col": 1,
+        "end_line": 26,
+        "end_col": 1
+      },
+      "why": [
+        "GROW-ORDERS"
+      ],
+      "journey": "referral",
+      "fields": {
+        "owner": "hien"
+      }
+    },
+    {
+      "kind": "what",
+      "id": "REFERRAL-1",
+      "file": "intent/what/referral-credit.md",
+      "span": {
+        "line": 14,
+        "col": 1,
+        "end_line": 17,
+        "end_col": 1
+      },
+      "feature": "REFERRAL",
+      "text": "A customer can use their credit at checkout.",
+      "done_when": "the credit shows as a line in the totals and lowers the charge.",
+      "retired": false,
+      "status": "agreed",
+      "status_since": "2026-11-20",
+      "evidence": [
+        "review PR #301"
+      ]
+    },
+    {
+      "kind": "what",
+      "id": "REFERRAL-2",
+      "file": "intent/what/referral-credit.md",
+      "span": {
+        "line": 17,
+        "col": 1,
+        "end_line": 21,
+        "end_col": 1
+      },
+      "feature": "REFERRAL",
+      "text": "Credit can be used together with one coupon.",
+      "done_when": "an order with credit and a coupon charges the right total.",
+      "retired": false,
+      "status": "agreed",
+      "status_since": "2026-11-20",
+      "evidence": [
+        "review PR #301"
+      ]
+    },
+    {
+      "kind": "what",
+      "id": "REFERRAL-3",
+      "file": "intent/what/referral-credit.md",
+      "span": {
+        "line": 21,
+        "col": 1,
+        "end_line": 23,
+        "end_col": 1
+      },
+      "feature": "REFERRAL",
+      "text": "Credit never takes an order total below zero.",
+      "retired": false,
+      "status": "agreed",
+      "status_since": "2026-11-20",
+      "evidence": [
+        "review PR #301"
+      ]
+    },
+    {
+      "kind": "feature",
+      "id": "RETRY",
+      "title": "Retry failed cards",
+      "summary": "A temporary decline doesn't lose the order.",
+      "file": "intent/what/retry-failed-cards.md",
+      "span": {
+        "line": 1,
+        "col": 1,
+        "end_line": 19,
+        "end_col": 1
+      },
+      "why": [
+        "FEWER-FAILED"
+      ],
+      "journey": "checkout",
+      "fields": {
+        "owner": "hien"
+      }
+    },
+    {
+      "kind": "what",
+      "id": "RETRY-1",
+      "file": "intent/what/retry-failed-cards.md",
+      "span": {
+        "line": 14,
+        "col": 1,
+        "end_line": 16,
+        "end_col": 1
+      },
+      "feature": "RETRY",
+      "text": "A declined card is retried once, a minute later, before we tell the customer.",
+      "done_when": "a soft decline followed by a success ends in a paid order with one charge.",
+      "retired": false,
+      "status": "live",
+      "status_since": "2026-12-01"
+    },
+    {
+      "kind": "what",
+      "id": "RETRY-2",
+      "file": "intent/what/retry-failed-cards.md",
+      "span": {
+        "line": 16,
+        "col": 1,
+        "end_line": 19,
+        "end_col": 1
+      },
+      "feature": "RETRY",
+      "text": "When a card fails, the customer is told why in plain words.",
+      "done_when": "each decline reason we receive maps to a message.",
+      "retired": false,
+      "status": "idea"
+    },
+    {
+      "kind": "feature",
+      "id": "SIGNUP",
+      "title": "Sign in with Google",
+      "summary": "New customers can create an account without typing a password or an address twice.",
+      "file": "intent/what/sign-in-google.md",
+      "span": {
+        "line": 1,
+        "col": 1,
+        "end_line": 24,
+        "end_col": 1
+      },
+      "why": [
+        "FASTER-SIGNUP"
+      ],
+      "journey": "signup",
+      "fields": {
+        "owner": "hien"
+      }
+    },
+    {
+      "kind": "what",
+      "id": "GOOGLE-1",
+      "file": "intent/what/sign-in-google.md",
+      "span": {
+        "line": 14,
+        "col": 1,
+        "end_line": 17,
+        "end_col": 1
+      },
+      "feature": "SIGNUP",
+      "text": "A customer can create an account with Google in one step.",
+      "done_when": "after choosing a Google account they land on the shop, signed in.",
+      "retired": false,
+      "status": "agreed",
+      "status_since": "2026-11-28",
+      "evidence": [
+        "review PR #305"
+      ]
+    },
+    {
+      "kind": "what",
+      "id": "ADDRESS-2",
+      "file": "intent/what/sign-in-google.md",
+      "span": {
+        "line": 17,
+        "col": 1,
+        "end_line": 20,
+        "end_col": 1
+      },
+      "feature": "SIGNUP",
+      "text": "The address form asks only for what delivery needs.",
+      "done_when": "the form has at most 5 fields.",
+      "retired": false,
+      "status": "live",
+      "status_since": "2026-08-14",
+      "evidence": [
+        "deploy #79"
+      ]
+    },
+    {
+      "kind": "what",
+      "id": "ADDRESS-1",
+      "file": "intent/what/sign-in-google.md",
+      "span": {
+        "line": 22,
+        "col": 1,
+        "end_line": 24,
+        "end_col": 1
+      },
+      "feature": "SIGNUP",
+      "text": "Address is checked against the postal database while typing.",
+      "retired": true,
+      "status": "retired",
+      "fields": {
+        "Retired": "2026-08-14, replaced by ADDRESS-2."
+      }
+    },
+    {
+      "kind": "why",
+      "id": "FASTER-SIGNUP",
+      "title": "Faster sign-up",
+      "summary": "New customers get to shopping sooner.",
+      "file": "intent/why/faster-signup.md",
+      "span": {
+        "line": 1,
+        "col": 1,
+        "end_line": 12,
+        "end_col": 1
+      },
+      "fields": {
+        "metric": "median time to a usable account",
+        "now": "2m 40s",
+        "owner": "hien",
+        "target": "2m by 2027-01-31"
+      }
+    },
+    {
+      "kind": "why",
+      "id": "FEWER-FAILED",
+      "title": "Fewer failed payments",
+      "summary": "Fewer orders are lost because a card was declined.",
+      "file": "intent/why/fewer-failed-payments.md",
+      "span": {
+        "line": 1,
+        "col": 1,
+        "end_line": 16,
+        "end_col": 1
+      },
+      "fields": {
+        "metric": "failed payments",
+        "now": "3.1%",
+        "owner": "hien",
+        "target": "under 2% by 2027-02-28"
+      }
+    },
+    {
+      "kind": "why",
+      "id": "FEWER-TICKETS",
+      "title": "Fewer support tickets",
+      "summary": "Customers sort out common problems without writing to us.",
+      "file": "intent/why/fewer-support-tickets.md",
+      "span": {
+        "line": 1,
+        "col": 1,
+        "end_line": 12,
+        "end_col": 1
+      },
+      "fields": {
+        "metric": "support tickets per 1,000 orders",
+        "now": "12",
+        "owner": "hien",
+        "target": "under 8 by 2027-06-30"
+      }
+    },
+    {
+      "kind": "why",
+      "id": "GROW-ORDERS",
+      "title": "Grow paid orders",
+      "summary": "More carts end in a paid order.",
+      "file": "intent/why/grow-paid-orders.md",
+      "span": {
+        "line": 1,
+        "col": 1,
+        "end_line": 16,
+        "end_col": 1
+      },
+      "fields": {
+        "metric": "paid orders per week",
+        "now": "+9%",
+        "owner": "hien",
+        "target": "+15% by 2027-03-31"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "RULE-REFUND",
+      "to": "docs/billing.md",
+      "kind": "source",
+      "file": "intent/_foundation/rules.md",
+      "line": 10,
+      "col": 13
+    },
+    {
+      "from": "checkout-totals",
+      "to": "RULE-VAT",
+      "kind": "mentions",
+      "file": "intent/designs/checkout-totals.html",
+      "line": 12,
+      "col": 62
+    },
+    {
+      "from": "checkout-totals",
+      "to": "CHECKOUT-1",
+      "kind": "shows",
+      "file": "intent/designs/checkout-totals.html",
+      "line": 14,
+      "col": 42
+    },
+    {
+      "from": "checkout-totals",
+      "to": "RULE-PRICE",
+      "kind": "applies",
+      "file": "intent/designs/checkout-totals.html",
+      "line": 14,
+      "col": 65
+    },
+    {
+      "from": "coupon-field",
+      "to": "checkout",
+      "kind": "mentions",
+      "file": "intent/designs/coupon-field.html",
+      "line": 12,
+      "col": 49
+    },
+    {
+      "from": "coupon-field",
+      "to": "CHECKOUT-6",
+      "kind": "shows",
+      "file": "intent/designs/coupon-field.html",
+      "line": 14,
+      "col": 40
+    },
+    {
+      "from": "coupon-field",
+      "to": "RULE-A11Y",
+      "kind": "applies",
+      "file": "intent/designs/coupon-field.html",
+      "line": 14,
+      "col": 63
+    },
+    {
+      "from": "coupon-field",
+      "to": "sf-input",
+      "kind": "uses",
+      "file": "intent/designs/coupon-field.html",
+      "line": 15,
+      "col": 3
+    },
+    {
+      "from": "coupon-field",
+      "to": "sf-button",
+      "kind": "uses",
+      "file": "intent/designs/coupon-field.html",
+      "line": 16,
+      "col": 3
+    },
+    {
+      "from": "coupon-field",
+      "to": "CHECKOUT-5",
+      "kind": "shows",
+      "file": "intent/designs/coupon-field.html",
+      "line": 19,
+      "col": 40
+    },
+    {
+      "from": "coupon-field",
+      "to": "sf-message",
+      "kind": "uses",
+      "file": "intent/designs/coupon-field.html",
+      "line": 21,
+      "col": 3
+    },
+    {
+      "from": "coupon-field",
+      "to": "CHECKOUT-6",
+      "kind": "shows",
+      "file": "intent/designs/coupon-field.html",
+      "line": 24,
+      "col": 42
+    },
+    {
+      "from": "coupon-field",
+      "to": "RULE-COPY",
+      "kind": "applies",
+      "file": "intent/designs/coupon-field.html",
+      "line": 24,
+      "col": 65
+    },
+    {
+      "from": "referral-banner",
+      "to": "sf-message",
+      "kind": "uses",
+      "file": "intent/designs/referral-banner.html",
+      "line": 15,
+      "col": 3
+    },
+    {
+      "from": "signup-google",
+      "to": "signup",
+      "kind": "mentions",
+      "file": "intent/designs/signup-google.html",
+      "line": 12,
+      "col": 4
+    },
+    {
+      "from": "signup-google",
+      "to": "GOOGLE-1",
+      "kind": "shows",
+      "file": "intent/designs/signup-google.html",
+      "line": 14,
+      "col": 42
+    },
+    {
+      "from": "signup-google",
+      "to": "RULE-A11Y",
+      "kind": "applies",
+      "file": "intent/designs/signup-google.html",
+      "line": 14,
+      "col": 63
+    },
+    {
+      "from": "signup-google",
+      "to": "sf-button",
+      "kind": "uses",
+      "file": "intent/designs/signup-google.html",
+      "line": 15,
+      "col": 3
+    },
+    {
+      "from": "signup-google",
+      "to": "GOOGLE-1",
+      "kind": "shows",
+      "file": "intent/designs/signup-google.html",
+      "line": 19,
+      "col": 42
+    },
+    {
+      "from": "CHECKOUT",
+      "to": "GROW-ORDERS",
+      "kind": "serves",
+      "file": "intent/what/checkout.md",
+      "line": 3,
+      "col": 7
+    },
+    {
+      "from": "CHECKOUT",
+      "to": "checkout",
+      "kind": "mentions",
+      "file": "intent/what/checkout.md",
+      "line": 4,
+      "col": 10
+    },
+    {
+      "from": "CHECKOUT",
+      "to": "CHECKOUT-1",
+      "kind": "contains",
+      "file": "intent/what/checkout.md",
+      "line": 19,
+      "col": 1
+    },
+    {
+      "from": "CHECKOUT-1",
+      "to": "RULE-PRICE",
+      "kind": "follows",
+      "file": "intent/what/checkout.md",
+      "line": 21,
+      "col": 14
+    },
+    {
+      "from": "CHECKOUT-1",
+      "to": "checkout-totals",
+      "kind": "design",
+      "file": "intent/what/checkout.md",
+      "line": 22,
+      "col": 13
+    },
+    {
+      "from": "CHECKOUT",
+      "to": "CHECKOUT-2",
+      "kind": "contains",
+      "file": "intent/what/checkout.md",
+      "line": 23,
+      "col": 1
+    },
+    {
+      "from": "CHECKOUT",
+      "to": "CHECKOUT-5",
+      "kind": "contains",
+      "file": "intent/what/checkout.md",
+      "line": 25,
+      "col": 1
+    },
+    {
+      "from": "CHECKOUT-5",
+      "to": "REFERRAL-2",
+      "kind": "clashes",
+      "file": "intent/what/checkout.md",
+      "line": 27,
+      "col": 14
+    },
+    {
+      "from": "CHECKOUT-5",
+      "to": "RULE-VAT",
+      "kind": "follows",
+      "file": "intent/what/checkout.md",
+      "line": 28,
+      "col": 14
+    },
+    {
+      "from": "CHECKOUT-5",
+      "to": "coupon-field",
+      "kind": "design",
+      "file": "intent/what/checkout.md",
+      "line": 29,
+      "col": 13
+    },
+    {
+      "from": "CHECKOUT",
+      "to": "CHECKOUT-6",
+      "kind": "contains",
+      "file": "intent/what/checkout.md",
+      "line": 30,
+      "col": 1
+    },
+    {
+      "from": "CHECKOUT-6",
+      "to": "coupon-field",
+      "kind": "design",
+      "file": "intent/what/checkout.md",
+      "line": 32,
+      "col": 13
+    },
+    {
+      "from": "CHECKOUT",
+      "to": "docs/billing.md",
+      "kind": "links",
+      "file": "intent/what/checkout.md",
+      "line": 36,
+      "col": 35
+    },
+    {
+      "from": "CHECKOUT",
+      "to": "RULE-REFUND",
+      "kind": "mentions",
+      "file": "intent/what/checkout.md",
+      "line": 36,
+      "col": 81
+    },
+    {
+      "from": "REFERRAL",
+      "to": "GROW-ORDERS",
+      "kind": "serves",
+      "file": "intent/what/referral-credit.md",
+      "line": 3,
+      "col": 7
+    },
+    {
+      "from": "REFERRAL",
+      "to": "referral",
+      "kind": "mentions",
+      "file": "intent/what/referral-credit.md",
+      "line": 4,
+      "col": 10
+    },
+    {
+      "from": "REFERRAL",
+      "to": "REFERRAL-1",
+      "kind": "contains",
+      "file": "intent/what/referral-credit.md",
+      "line": 14,
+      "col": 1
+    },
+    {
+      "from": "REFERRAL",
+      "to": "REFERRAL-2",
+      "kind": "contains",
+      "file": "intent/what/referral-credit.md",
+      "line": 17,
+      "col": 1
+    },
+    {
+      "from": "REFERRAL-2",
+      "to": "RULE-PRICE",
+      "kind": "follows",
+      "file": "intent/what/referral-credit.md",
+      "line": 20,
+      "col": 14
+    },
+    {
+      "from": "REFERRAL",
+      "to": "REFERRAL-3",
+      "kind": "contains",
+      "file": "intent/what/referral-credit.md",
+      "line": 21,
+      "col": 1
+    },
+    {
+      "from": "REFERRAL",
+      "to": "FEWER-TICKETS",
+      "kind": "mentions",
+      "file": "intent/what/referral-credit.md",
+      "line": 25,
+      "col": 44
+    },
+    {
+      "from": "RETRY",
+      "to": "FEWER-FAILED",
+      "kind": "serves",
+      "file": "intent/what/retry-failed-cards.md",
+      "line": 3,
+      "col": 7
+    },
+    {
+      "from": "RETRY",
+      "to": "checkout",
+      "kind": "mentions",
+      "file": "intent/what/retry-failed-cards.md",
+      "line": 4,
+      "col": 10
+    },
+    {
+      "from": "RETRY",
+      "to": "RETRY-1",
+      "kind": "contains",
+      "file": "intent/what/retry-failed-cards.md",
+      "line": 14,
+      "col": 1
+    },
+    {
+      "from": "RETRY",
+      "to": "RETRY-2",
+      "kind": "contains",
+      "file": "intent/what/retry-failed-cards.md",
+      "line": 16,
+      "col": 1
+    },
+    {
+      "from": "RETRY-2",
+      "to": "RULE-COPY",
+      "kind": "follows",
+      "file": "intent/what/retry-failed-cards.md",
+      "line": 18,
+      "col": 14
+    },
+    {
+      "from": "SIGNUP",
+      "to": "FASTER-SIGNUP",
+      "kind": "serves",
+      "file": "intent/what/sign-in-google.md",
+      "line": 3,
+      "col": 7
+    },
+    {
+      "from": "SIGNUP",
+      "to": "signup",
+      "kind": "mentions",
+      "file": "intent/what/sign-in-google.md",
+      "line": 4,
+      "col": 10
+    },
+    {
+      "from": "SIGNUP",
+      "to": "GOOGLE-1",
+      "kind": "contains",
+      "file": "intent/what/sign-in-google.md",
+      "line": 14,
+      "col": 1
+    },
+    {
+      "from": "GOOGLE-1",
+      "to": "signup-google",
+      "kind": "design",
+      "file": "intent/what/sign-in-google.md",
+      "line": 16,
+      "col": 13
+    },
+    {
+      "from": "SIGNUP",
+      "to": "ADDRESS-2",
+      "kind": "contains",
+      "file": "intent/what/sign-in-google.md",
+      "line": 17,
+      "col": 1
+    },
+    {
+      "from": "SIGNUP",
+      "to": "ADDRESS-1",
+      "kind": "contains",
+      "file": "intent/what/sign-in-google.md",
+      "line": 22,
+      "col": 1
+    }
+  ],
+  "issues": [
+    {
+      "code": "source-changed",
+      "severity": "warning",
+      "file": "intent/_foundation/rules.md",
+      "line": 11,
+      "col": 5,
+      "message": "docs/billing.md#refunds changed since RULE-REFUND was checked (now a879d11, rule says 5d1c0a2). The rule may no longer match its source.",
+      "ids": [
+        "RULE-REFUND"
+      ]
+    },
+    {
+      "code": "no-evidence",
+      "severity": "warning",
+      "file": "intent/_foundation/status.md",
+      "line": 13,
+      "col": 1,
+      "message": "RETRY-1 is marked live with no evidence. Live needs deploy #N.",
+      "ids": [
+        "RETRY-1"
+      ]
+    },
+    {
+      "code": "orphan-design",
+      "severity": "warning",
+      "file": "intent/designs/referral-banner.html",
+      "line": 1,
+      "col": 1,
+      "message": "No what links to this design (no Design: line and no data-what).",
+      "ids": []
+    },
+    {
+      "code": "clash",
+      "severity": "error",
+      "file": "intent/what/checkout.md",
+      "line": 27,
+      "col": 14,
+      "message": "CHECKOUT-5 clashes with REFERRAL-2, and both are agreed or later. One of them must change.",
+      "ids": [
+        "CHECKOUT-5",
+        "REFERRAL-2"
+      ]
+    },
+    {
+      "code": "says-how",
+      "severity": "warning",
+      "file": "intent/what/checkout.md",
+      "line": 30,
+      "col": 41,
+      "message": "CHECKOUT-6 says how, not what (\"Redis\"). Rewrite it as an outcome a user would notice, or move the detail to ## Notes.",
+      "ids": [
+        "CHECKOUT-6"
+      ]
+    },
+    {
+      "code": "broken-link",
+      "severity": "error",
+      "file": "intent/what/referral-credit.md",
+      "line": 16,
+      "col": 13,
+      "message": "Design: referral-banner-v2 points to intent/designs/referral-banner-v2.html, which doesn't exist.",
+      "ids": [
+        "REFERRAL-1"
+      ]
+    },
+    {
+      "code": "needs-design",
+      "severity": "warning",
+      "file": "intent/what/referral-credit.md",
+      "line": 17,
+      "col": 1,
+      "message": "REFERRAL-2 is seen by customers but has no Design.",
+      "ids": [
+        "REFERRAL-2"
+      ]
+    },
+    {
+      "code": "missing-done-when",
+      "severity": "warning",
+      "file": "intent/what/referral-credit.md",
+      "line": 21,
+      "col": 1,
+      "message": "REFERRAL-3 has no Done when.",
+      "ids": [
+        "REFERRAL-3"
+      ]
+    },
+    {
+      "code": "orphan-why",
+      "severity": "warning",
+      "file": "intent/why/fewer-support-tickets.md",
+      "line": 1,
+      "col": 1,
+      "message": "No feature lists FEWER-TICKETS in its why:.",
+      "ids": [
+        "FEWER-TICKETS"
+      ]
+    }
+  ]
+}

@@ -2,22 +2,32 @@
 
 ## Works
 
-- Repo, docs and fixture are in place. The product is named Plumb, and the format keeps the `intent` names.
-- Plan: `docs/architecture.md`. Spec clarifications: `docs/format-spec.md` §11.
-- Plumb's own intent: `intent/` (3 whys, 9 features, rules sourced from the docs).
-- Workspace scaffold: five crates.
-  - `plumb-core` has the real model types and `LineIndex`, with tests.
-  - The CLI parses its arguments and prints the (still empty) graph.
+- **M1 is done: the engine (`plumb-core`) and the `plumb` CLI.**
+  - `plumb lint examples/shopfront` gives exactly the 9 expected issues, each with a fix line from `docs/fix-guide.md`.
+  - `plumb graph --json` is deterministic and checked against a golden file.
+  - Commands: `lint [--json]`, `graph --json`, `show`, `status`, `fix`, `rehash`, `next-id`.
+  - 102 tests: every lint code, the acceptance test, the never-panic sweep over every truncation of every fixture file, CLI exit codes.
+  - Budgets: one update in a 500-file repo takes 5.4 ms in release (budget 50 ms). `plumb lint` takes under 10 ms. The binary is 1.05 MB (budget 5 MB).
+- **Plumb lints itself clean**: 3 whys, 11 features, 81 whats, 14 rules. CI runs the check.
+- **The self-improvement loop works.** Editing architecture §6 made Plumb flag RULE-FEW-DEPS; after rechecking the rule, `plumb rehash` cleared it.
 
 ## Next
 
-- M1, steps 3–12 in `docs/architecture.md` §10.
+- M1.5: use the engine on Plumb's own docs. Fix what it finds, and note what the format can't express.
+- Ledger rows for the M1 whats, once this work lands through a PR (evidence `PR #N`).
+- A short GPUI spike to pin versions (architecture O1).
+- Then M2.
+
+## Not built yet (on purpose)
+
+- Render blocks for the Read view (architecture §4.2). They come with M3, when there is a view to test them against.
 
 ## Decisions
 
 - 2026-12-10: Use `lexopt` instead of clap, for size and compile time.
 - 2026-12-10: Use `saphyr` for YAML, because it gives node positions.
 - 2026-12-10: No GPUI dependency until M2. Pin it then (architecture O1).
-- 2026-12-10: Format clarifications 1–14 are in format-spec §11.
-- 2026-12-10: Fix suggestions live in `docs/fix-guide.md` and belong to the engine, not the app, so the CLI and the app give the same advice in any repo.
-- 2026-12-10: Architecture decisions show up in intent as rules sourced from `docs/architecture.md` (RULE-ONE-ENGINE, RULE-UI-APART, RULE-FEW-DEPS, RULE-BUDGETS, RULE-SAME-LOOK).
+- 2026-12-10: Format clarifications are in format-spec §11 (1–18).
+- 2026-12-10: Fix suggestions live in `docs/fix-guide.md` and belong to the engine, so the CLI and the app give the same advice in any repo.
+- 2026-12-10: Architecture decisions show up in intent as rules sourced from `docs/architecture.md`.
+- 2026-12-10: A hand-written HTML scanner replaces html5ever, and golden files replace insta. Both mean fewer dependencies (RULE-FEW-DEPS).

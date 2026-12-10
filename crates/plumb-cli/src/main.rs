@@ -1,20 +1,27 @@
-//! `plumb`: check intent from the command line or CI (intent/what/cli.md).
+//! `plumb`: check intent from the command line or CI (intent/what/cli.md, fix-guide.md).
 //!
 //! Exit codes (format-spec §11.14): 0 no unignored errors, 1 errors, 2 usage or I/O failure.
 
-use std::path::PathBuf;
+use std::io::Write;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use plumb_core::Workspace;
+use plumb_core::fixes;
+use plumb_core::model::NodeData;
+use plumb_core::{Graph, Issue, Node, Severity, Workspace};
 
 const USAGE: &str = "\
 plumb: check a repo's intent files
 
 Usage:
-  plumb lint   [PATH] [--json]   list every issue
-  plumb graph  [PATH] --json     print the whole model
-  plumb show   <ID> [PATH]       a node, its fields and its links
-  plumb status <ID> [PATH]       status, since when, and evidence
+  plumb lint    [PATH] [--json]   list every issue, each with a suggested fix
+  plumb graph   [PATH] --json     print the whole model
+  plumb show    <ID> [PATH]       a node, its fields and its links both ways
+  plumb status  <ID> [PATH]       status, since when, and evidence
+  plumb fix     <FILE:LINE|ID> [PATH]
+                                  a ready prompt for Claude for that issue
+  plumb rehash  <RULE> [PATH]     record the current hash of a rule's source
+  plumb next-id <PREFIX> [PATH]   the next free what number
 
 PATH is the repo root (default: current folder).";
 
@@ -23,6 +30,9 @@ enum Cmd {
     Graph { path: PathBuf },
     Show { id: String, path: PathBuf },
     Status { id: String, path: PathBuf },
+    Fix { target: String, path: PathBuf },
+    Rehash { rule: String, path: PathBuf },
+    NextId { prefix: String, path: PathBuf },
     Help,
     Version,
 }
@@ -64,64 +74,294 @@ fn parse_args() -> Result<Cmd, String> {
 
     let mut pos = positional.into_iter();
     let path = |p: Option<String>| PathBuf::from(p.unwrap_or_else(|| ".".into()));
+    let mut arg = |what: &str| pos.next().ok_or(format!("{what} is missing\n\n{USAGE}"));
     let cmd = match sub.as_deref() {
         None => Cmd::Help,
         Some("lint") => Cmd::Lint {
-            path: path(pos.next()),
+            path: path(arg("").ok()),
             json,
         },
         Some("graph") if json => Cmd::Graph {
-            path: path(pos.next()),
+            path: path(arg("").ok()),
         },
         Some("graph") => return Err("graph needs --json".into()),
-        Some(c @ ("show" | "status")) => {
-            let id = pos.next().ok_or(format!("{c} needs an ID\n\n{USAGE}"))?;
-            let path = path(pos.next());
-            if c == "show" {
-                Cmd::Show { id, path }
-            } else {
-                Cmd::Status { id, path }
-            }
-        }
+        Some("show") => Cmd::Show {
+            id: arg("ID")?,
+            path: path(arg("").ok()),
+        },
+        Some("status") => Cmd::Status {
+            id: arg("ID")?,
+            path: path(arg("").ok()),
+        },
+        Some("fix") => Cmd::Fix {
+            target: arg("FILE:LINE or ID")?,
+            path: path(arg("").ok()),
+        },
+        Some("rehash") => Cmd::Rehash {
+            rule: arg("RULE")?,
+            path: path(arg("").ok()),
+        },
+        Some("next-id") => Cmd::NextId {
+            prefix: arg("PREFIX")?,
+            path: path(arg("").ok()),
+        },
         Some(other) => return Err(format!("unknown command '{other}'\n\n{USAGE}")),
     };
-    if pos.next().is_some() {
+    if arg("").is_ok() {
         return Err(format!("too many arguments\n\n{USAGE}"));
     }
     Ok(cmd)
 }
 
+fn open(path: &Path) -> Result<Workspace, String> {
+    Workspace::open(path).map_err(|e| e.to_string())
+}
+
+fn exit_for(graph: &Graph) -> ExitCode {
+    if graph.error_count() > 0 {
+        ExitCode::from(1)
+    } else {
+        ExitCode::SUCCESS
+    }
+}
+
 fn run(cmd: Cmd) -> Result<ExitCode, String> {
+    let mut out = std::io::stdout().lock();
+    let w = |r: std::io::Result<()>| r.map_err(|e| e.to_string());
     match cmd {
         Cmd::Help => {
-            println!("{USAGE}");
+            w(writeln!(out, "{USAGE}"))?;
             Ok(ExitCode::SUCCESS)
         }
         Cmd::Version => {
-            println!("plumb {}", env!("CARGO_PKG_VERSION"));
+            w(writeln!(out, "plumb {}", env!("CARGO_PKG_VERSION")))?;
             Ok(ExitCode::SUCCESS)
+        }
+        Cmd::Lint { path, json } => {
+            let ws = open(&path)?;
+            let g = ws.graph();
+            if json {
+                let doc = serde_json::json!({ "root": g.root, "issues": g.issues });
+                w(writeln!(out, "{}", to_json(&doc)?))?;
+            } else {
+                w(print_lint(&mut out, g))?;
+            }
+            Ok(exit_for(g))
         }
         Cmd::Graph { path } => {
-            let ws = Workspace::open(&path).map_err(|e| e.to_string())?;
-            let json = serde_json::to_string_pretty(ws.graph()).map_err(|e| e.to_string())?;
-            println!("{json}");
+            let ws = open(&path)?;
+            w(writeln!(out, "{}", to_json(ws.graph())?))?;
             Ok(ExitCode::SUCCESS)
         }
-        // Scaffold: these fail loudly until the parser lands, so CI can't pass by accident.
-        Cmd::Lint { path, json } => {
-            let ws = Workspace::open(&path).map_err(|e| e.to_string())?;
-            let mode = if json { "lint --json" } else { "lint" };
-            Err(format!(
-                "{mode} is not built yet (M1 step 9); {} intent files found",
-                ws.files().len()
-            ))
+        Cmd::Show { id, path } => {
+            let ws = open(&path)?;
+            let g = ws.graph();
+            let node = g.node(&id).ok_or(format!("no node {id}"))?;
+            w(print_show(&mut out, g, node))?;
+            Ok(ExitCode::SUCCESS)
         }
-        Cmd::Show { id, path } | Cmd::Status { id, path } => {
-            let ws = Workspace::open(&path).map_err(|e| e.to_string())?;
-            match ws.graph().node(&id) {
-                Some(_) => Err("show/status output is not built yet (M1 step 10)".into()),
-                None => Err(format!("no node {id} (the parser lands in M1 steps 3–8)")),
+        Cmd::Status { id, path } => {
+            let ws = open(&path)?;
+            let node = ws.graph().node(&id).ok_or(format!("no node {id}"))?;
+            let NodeData::What(what) = &node.data else {
+                return Err(format!("{id} is not a what; only whats have a status"));
+            };
+            w(writeln!(out, "{}", status_line(&id, what)))?;
+            Ok(ExitCode::SUCCESS)
+        }
+        Cmd::Fix { target, path } => {
+            let ws = open(&path)?;
+            let g = ws.graph();
+            let found = find_issues(g, &target);
+            if found.is_empty() {
+                return Err(format!("no issue at {target}"));
             }
+            for (n, issue) in found.iter().enumerate() {
+                if n > 0 {
+                    w(writeln!(out, "\n---\n"))?;
+                }
+                let prompt = fixes::prompt(issue, g).unwrap_or_default();
+                w(writeln!(out, "{prompt}"))?;
+            }
+            Ok(ExitCode::SUCCESS)
         }
+        Cmd::Rehash { rule, path } => {
+            let ws = open(&path)?;
+            let r = ws.rehash(&rule)?;
+            let root = ws.root().ok_or("no repo root")?;
+            std::fs::write(root.join(&*r.file), &r.text).map_err(|e| e.to_string())?;
+            let old = r.old.as_deref().unwrap_or("none");
+            w(writeln!(
+                out,
+                "{rule}: {old} → {} ({}:{})",
+                r.new, r.file, r.line
+            ))?;
+            Ok(ExitCode::SUCCESS)
+        }
+        Cmd::NextId { prefix, path } => {
+            let ws = open(&path)?;
+            let id = ws.next_id(&prefix).ok_or(format!(
+                "{prefix} isn't a valid prefix (capitals and digits, like CHECKOUT)"
+            ))?;
+            w(writeln!(out, "{id}"))?;
+            Ok(ExitCode::SUCCESS)
+        }
+    }
+}
+
+fn to_json<T: serde::Serialize>(v: &T) -> Result<String, String> {
+    serde_json::to_string_pretty(v).map_err(|e| e.to_string())
+}
+
+fn print_lint(out: &mut impl Write, g: &Graph) -> std::io::Result<()> {
+    let guide = fixes::guide();
+    let shown: Vec<&Issue> = g.issues.iter().filter(|i| !i.ignored).collect();
+    for i in &shown {
+        let sev = match i.severity {
+            Severity::Error => "error",
+            Severity::Warning => "warning",
+        };
+        writeln!(
+            out,
+            "{}:{}:{}  {sev}  {}  {}",
+            i.file,
+            i.pos.line,
+            i.pos.col,
+            i.code.as_str(),
+            i.message
+        )?;
+        if let Some(fix) = guide.get(i.code) {
+            writeln!(out, "    fix: {}", fix.one_line)?;
+        }
+    }
+    let errors = shown
+        .iter()
+        .filter(|i| i.severity == Severity::Error)
+        .count();
+    let warnings = shown.len() - errors;
+    let ignored = g.issues.len() - shown.len();
+    let plural = |n: usize, w: &str| format!("{n} {w}{}", if n == 1 { "" } else { "s" });
+    let mut summary = format!(
+        "{}: {}, {}",
+        plural(shown.len(), "issue"),
+        plural(errors, "error"),
+        plural(warnings, "warning")
+    );
+    if ignored > 0 {
+        summary.push_str(&format!(", {ignored} ignored"));
+    }
+    if !shown.is_empty() {
+        writeln!(out)?;
+    }
+    writeln!(out, "{summary}")
+}
+
+fn status_line(id: &str, w: &plumb_core::model::WhatData) -> String {
+    match &w.status_since {
+        Some(since) => {
+            let ev = if w.evidence.is_empty() {
+                "no evidence".to_owned()
+            } else {
+                w.evidence.join(", ")
+            };
+            format!("{id} · {} since {since} · {ev}", w.status)
+        }
+        None if w.retired => format!("{id} · retired"),
+        None => format!("{id} · {} (no ledger row)", w.status),
+    }
+}
+
+fn print_show(out: &mut impl Write, g: &Graph, n: &Node) -> std::io::Result<()> {
+    let kind = serde_json::to_value(n.kind)
+        .ok()
+        .and_then(|v| v.as_str().map(str::to_owned))
+        .unwrap_or_default();
+    let head = match &n.data {
+        NodeData::What(w) => status_line(&n.id, w),
+        _ => n.id.to_string(),
+    };
+    writeln!(out, "{head}  ({kind})")?;
+    let line = n.span.map_or(String::new(), |s| format!(":{}", s.line));
+    writeln!(out, "{}{line}", n.file)?;
+    let text = match &n.data {
+        NodeData::What(w) => Some(w.text.as_str()),
+        NodeData::Rule(r) => Some(r.text.as_str()),
+        _ => n.title.as_deref(),
+    };
+    if let Some(t) = text {
+        writeln!(out, "{t}")?;
+    }
+    if let NodeData::What(w) = &n.data
+        && let Some(d) = &w.done_when
+    {
+        writeln!(out, "Done when: {d}")?;
+    }
+    if let Some(s) = &n.summary {
+        writeln!(out, "{s}")?;
+    }
+    let edge_line = |e: &plumb_core::Edge, other: &str| {
+        let at = match (&e.file, e.at) {
+            (Some(f), Some(p)) => format!("{f}:{}", p.line),
+            _ => String::new(),
+        };
+        let kind = serde_json::to_value(e.kind)
+            .ok()
+            .and_then(|v| v.as_str().map(str::to_owned))
+            .unwrap_or_default();
+        format!("  {kind:<9} {other:<20} {at}")
+    };
+    let outgoing: Vec<_> = g.edges.iter().filter(|e| e.from == n.id).collect();
+    let incoming: Vec<_> = g.edges.iter().filter(|e| e.to == n.id).collect();
+    if !outgoing.is_empty() {
+        writeln!(out, "\nLinks out")?;
+        for e in outgoing {
+            writeln!(out, "{}", edge_line(e, &e.to))?;
+        }
+    }
+    if !incoming.is_empty() {
+        writeln!(out, "\nLinks in")?;
+        for e in incoming {
+            writeln!(out, "{}", edge_line(e, &e.from))?;
+        }
+    }
+    let issues: Vec<_> = g
+        .issues
+        .iter()
+        .filter(|i| !i.ignored && i.ids.contains(&n.id))
+        .collect();
+    if !issues.is_empty() {
+        writeln!(out, "\nIssues")?;
+        for i in issues {
+            writeln!(
+                out,
+                "  {}:{}  {}  {}",
+                i.file,
+                i.pos.line,
+                i.code.as_str(),
+                i.message
+            )?;
+        }
+    }
+    Ok(())
+}
+
+/// Issues at `file:line[:col]`, or about an ID.
+fn find_issues<'a>(g: &'a Graph, target: &str) -> Vec<&'a Issue> {
+    let live = g.issues.iter().filter(|i| !i.ignored);
+    let mut parts = target.split(':');
+    let file = parts.next().unwrap_or("");
+    let line: Option<u32> = parts.next().and_then(|l| l.parse().ok());
+    let col: Option<u32> = parts.next().and_then(|c| c.parse().ok());
+    match line {
+        Some(line) => live
+            .filter(|i| {
+                (*i.file == *file || i.file.ends_with(&format!("/{file}")))
+                    && i.pos.line == line
+                    && col.is_none_or(|c| i.pos.col == c)
+            })
+            .collect(),
+        None => live
+            .filter(|i| i.ids.iter().any(|id| **id == *target))
+            .collect(),
     }
 }
