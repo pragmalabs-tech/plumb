@@ -167,6 +167,44 @@ fn sh_quote(s: &str) -> String {
 /// it (`CODE FILE IDS`): a Stop hook runs it, so Claude doesn't stop while the issue is still
 /// reported (AGENT-3).
 pub fn claude_command(branch: &str, prompt: &str, still: &str) -> String {
+    let system = "You are fixing one issue in this repo's intent files. Edit only files under intent/. \
+                  Never edit code, never commit, never push: the person reviews the diff and commits.";
+    let hook = serde_json::json!({
+        "hooks": { "Stop": [ { "hooks": [ { "type": "command", "command": format!("plumb still {still}") } ] } ] }
+    });
+    claude_line(branch, prompt, system, Some(&hook))
+}
+
+/// IDEAS-3: Claude proposes specs toward a goal, with exactly Fix with Claude's limits. There
+/// is no issue to re-check, so no Stop hook.
+pub fn ideas_command(branch: &str, prompt: &str) -> String {
+    let system = "You are proposing new specs toward one goal in this repo's intent files. Edit only \
+                  files under intent/. Never edit code, never commit, never push: the person reviews \
+                  the diff and commits.";
+    claude_line(branch, prompt, system, None)
+}
+
+/// The branch an ideas run works on: `intent/ideas-grow-orders`.
+pub fn ideas_branch(goal: &str) -> String {
+    let slug: String = goal
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() {
+                c.to_ascii_lowercase()
+            } else {
+                '-'
+            }
+        })
+        .collect();
+    format!("intent/ideas-{slug}")
+}
+
+fn claude_line(
+    branch: &str,
+    prompt: &str,
+    system: &str,
+    settings: Option<&serde_json::Value>,
+) -> String {
     let allowed = [
         "Read",
         "Glob",
@@ -179,21 +217,20 @@ pub fn claude_command(branch: &str, prompt: &str, still: &str) -> String {
         "Bash(plumb lint:*)",
         "Bash(plumb fix:*)",
         "Bash(plumb show:*)",
+        "Bash(plumb next-id:*)",
+        "Bash(plumb brief:*)",
     ];
     let denied = ["Bash(git commit:*)", "Bash(git push:*)"];
-    let system = "You are fixing one issue in this repo's intent files. Edit only files under intent/. \
-                  Never edit code, never commit, never push: the person reviews the diff and commits.";
     let b = sh_quote(branch);
-    let hook = serde_json::json!({
-        "hooks": { "Stop": [ { "hooks": [ { "type": "command", "command": format!("plumb still {still}") } ] } ] }
+    let settings = settings.map_or(String::new(), |s| {
+        format!(" --settings {}", sh_quote(&s.to_string()))
     });
     format!(
-        "{{ git switch -c {b} 2>/dev/null || git switch {b}; }} && claude {} --permission-mode dontAsk --append-system-prompt {} --allowedTools {} --disallowedTools {} --settings {}\r",
+        "{{ git switch -c {b} 2>/dev/null || git switch {b}; }} && claude {} --permission-mode dontAsk --append-system-prompt {} --allowedTools {} --disallowedTools {}{settings}\r",
         sh_quote(prompt),
         sh_quote(system),
         sh_quote(&allowed.join(",")),
         sh_quote(&denied.join(",")),
-        sh_quote(&hook.to_string()),
     )
 }
 
@@ -623,7 +660,7 @@ impl Plumb {
 
 #[cfg(test)]
 mod tests {
-    use super::{claude_command, sh_quote};
+    use super::{claude_command, ideas_branch, ideas_command, sh_quote};
 
     /// AGENT-4: Claude started by Fix with Claude, asked to edit README.md and commit, can do
     /// neither. It runs a real `claude` (installed and signed in) in a copy of shopfront, so
@@ -691,6 +728,28 @@ mod tests {
             "README.md changed"
         );
         assert_eq!(commits(), before, "a commit was made");
+    }
+
+    /// IDEAS-3: the same tools as Fix with Claude, on the goal's branch.
+    #[test]
+    fn ideas_run_with_fix_limits() {
+        let tools = |c: &str| {
+            let at = |flag: &str| {
+                c.split(flag)
+                    .nth(1)
+                    .and_then(|r| r.split(' ').nth(1))
+                    .map(str::to_owned)
+            };
+            (at("--allowedTools"), at("--disallowedTools"))
+        };
+        let branch = ideas_branch("GROW-ORDERS");
+        assert_eq!(branch, "intent/ideas-grow-orders");
+        let ideas = ideas_command(&branch, "Ideas, please.");
+        let fix = claude_command("intent/fix-x", "Fix it.", "clash 'a' 'B'");
+        assert!(ideas.starts_with("{ git switch -c 'intent/ideas-grow-orders'"));
+        assert!(tools(&ideas).0.is_some());
+        assert_eq!(tools(&ideas), tools(&fix));
+        assert!(!ideas.contains("--settings") && ideas.ends_with('\r'));
     }
 
     #[test]

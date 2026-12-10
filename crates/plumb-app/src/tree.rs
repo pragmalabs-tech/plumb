@@ -6,7 +6,7 @@ use gpui_kit::*;
 use plumb_core::model::Id;
 use plumb_core::model::NodeData;
 use plumb_core::{EdgeKind, Graph, NodeKind};
-use plumb_ui::{Pill, caption, id_label, theme};
+use plumb_ui::{Button, Pill, caption, id_label, theme};
 
 use crate::app::{Goto, Plumb, View};
 use crate::present;
@@ -559,6 +559,28 @@ impl Plumb {
             _ => n.title.clone().unwrap_or_else(|| n.id.to_string()),
         };
         let path = n.file.strip_prefix("intent/").unwrap_or(&n.file).to_owned();
+        // IDEAS-3: on a goal, ask Claude what to do next.
+        let ideas = (n.kind == NodeKind::Goal).then(|| {
+            let goal = n.id.to_string();
+            div()
+                .pt(px(8.))
+                .flex()
+                .flex_col()
+                .gap(px(6.))
+                .child(
+                    Button::new("ask-ideas", "Ask Claude for ideas")
+                        .on_click(cx.listener(move |this, _, w, cx| this.ask_for_ideas(&goal, w, cx))),
+                )
+                .child(
+                    div()
+                        .text_size(px(12.))
+                        .text_color(t.text_faint)
+                        .child(format!(
+                            "Runs claude on {} with this goal's brief. It proposes up to three specs and edits only intent/.",
+                            crate::issues::ideas_branch(&n.id)
+                        )),
+                )
+        });
         div()
             .id("selected-panel")
             .flex_1()
@@ -604,7 +626,22 @@ impl Plumb {
                         .child(s),
                 )
             })
+            .children(ideas)
             .into_any_element()
+    }
+
+    /// IDEAS-3: a terminal tab on `intent/ideas-<goal>` running claude with the goal's prompt.
+    pub fn ask_for_ideas(&mut self, goal: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(prompt) = self
+            .project(cx)
+            .and_then(|p| plumb_core::brief::prompt(&p.ws, goal))
+        else {
+            return;
+        };
+        let cmd = crate::issues::ideas_command(&crate::issues::ideas_branch(goal), &prompt);
+        if let Some(term) = self.add_terminal(None, window, cx) {
+            term.update(cx, |t, _| t.write(&cmd));
+        }
     }
 }
 

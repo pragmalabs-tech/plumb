@@ -21,6 +21,7 @@ Every release of Plumb, newest first. Versions follow [semantic versioning](http
 - Monospace text shows exactly what is written: no ligatures turning `-->` into an arrow.
 - `plumb brief GOAL` prints one page about a goal: its metric, now and target, its features with their specs by status, and its open issues (IDEAS-1).
 - `plumb brief GOAL --prompt` prints a prompt asking Claude for at most three new specs as ideas toward the goal, with open questions as decisions; the prompt lives in the fix guide and ends with its rules (IDEAS-2).
+- **Ask Claude for ideas** on a goal in Tree's Selected tab opens a terminal tab on `intent/ideas-<goal>` and runs `claude` with the goal's prompt, with Fix with Claude's limits: it edits only `intent/` and never commits or pushes (IDEAS-3).
 
 ### Fixed
 

@@ -144,6 +144,8 @@ pub fn run(view: Entity<Plumb>, window: &mut Window, cx: &mut App) {
                                 .unwrap_or_default();
                             this.new_design(&arg, &text, window, cx);
                         }
+                        // `ideas GOAL`: press Ask Claude for ideas (IDEAS-3).
+                        "ideas" => this.ask_for_ideas(&arg, window, cx),
                         // `dfilter TEXT`: type into the Designs filter (DESIGNS-4).
                         "dfilter" => {
                             let f = this.design_filter(window, cx);

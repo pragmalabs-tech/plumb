@@ -23,7 +23,8 @@
 
 - **M9–M12 (on branch `goal-feature-spec`).** Format v0.2: goals, features and specs, with `plumb migrate`. Right-click menus, folding and keyboard in the project panel, a dock up to half the window, the layout kept per repo, a terminal scrollbar and xterm wheel rules. Docs in the panel (read-only), rule Sources opening at their section, Plumb's v1 screens in `intent/designs/`. Decision records with `Decided by:` and `open-decision`. `plumb agent-rules [--write]` and a Stop hook (`plumb still`) for Fix with Claude.
 
-- **M13 (on branch `designs-view`).** Double-click on the title bar zooms (SHELL-13). The Designs view shows a card per design (DESIGNS-1; DESIGNS-2..8 next). Read highlights code blocks by language with a Copy bar and sideways scroll (READ-8, READ-9), and draws Mermaid flowcharts natively (READ-10, READ-11).
+- **M13 (on branch `designs-view`).** Double-click on the title bar zooms (SHELL-13). The Designs view is done (DESIGNS-1..8): cards grouped by feature with status, a filter, the Design tab, a Components switch, New design for specs that need one, and Quick Look pictures cached outside the repo. Read highlights code blocks by language with a Copy bar and sideways scroll (READ-8, READ-9), and draws Mermaid flowcharts natively (READ-10, READ-11).
+- **M14 (on branch `designs-view`).** Ideas toward a goal (IDEAS-1..3): `plumb brief GOAL`, `--prompt`, and **Ask Claude for ideas** in Tree. Plumb never starts Claude on its own; a scheduled run belongs outside the app.
 
 ## Next
 
