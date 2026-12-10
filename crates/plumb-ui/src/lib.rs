@@ -17,7 +17,7 @@ pub mod text;
 pub mod theme;
 pub mod tokens;
 
-pub use bars::{status_bar, title_bar};
+pub use bars::{status_bar, title_bar, title_bar_control};
 pub use button::{Button, ButtonKind};
 pub use chip::Chip;
 pub use hover_card::HoverCard;

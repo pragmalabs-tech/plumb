@@ -6,6 +6,7 @@ use gpui_kit::*;
 use plumb_ui::tokens::size as sz;
 use plumb_ui::{
     Button, Segment, Segmented, TabItem, TabStrip, caption, mono, status_bar, theme, title_bar,
+    title_bar_control,
 };
 
 use crate::app::{DockTab, Goto, Mode, Plumb, View};
@@ -45,7 +46,7 @@ impl Plumb {
             .children(branch.map(|b| mono(format!("⎇ {b}"), cx).text_color(t.text_muted)))
             .child(div().flex_1())
             .when(has_project, |d| {
-                d.child(
+                d.child(title_bar_control(
                     Segmented::new(
                         "views",
                         vec![
@@ -64,12 +65,12 @@ impl Plumb {
                             let _ = this.update(cx, |this, cx| this.set_view(v, cx));
                         }
                     }),
-                )
+                ))
             })
             .child(div().flex_1())
             .when(has_project, |d| {
                 let on = self.dock_open;
-                d.child(
+                d.child(title_bar_control(
                     Button::new("terminal-toggle", "Terminal")
                         .keys("⌃`")
                         .kind(if on {
@@ -81,7 +82,7 @@ impl Plumb {
                             this.dock_open = !this.dock_open;
                             cx.notify();
                         })),
-                )
+                ))
             })
     }
 

@@ -5,7 +5,7 @@ use gpui_kit::*;
 use plumb_ui::tokens::{Tone, color, size as sz};
 use plumb_ui::{
     Button, Chip, HoverCard, Look, Pill, RichText, Row, Segment, Segmented, Span, TabItem,
-    TabStrip, TextBase, caption, id_label, mono, status_bar, theme, title_bar,
+    TabStrip, TextBase, caption, id_label, mono, status_bar, theme, title_bar, title_bar_control,
 };
 
 struct Gallery;
@@ -89,7 +89,7 @@ impl Render for Gallery {
                 title_bar(cx)
                     .child("Gallery")
                     .child(div().flex_1())
-                    .child(Segmented::new(
+                    .child(title_bar_control(Segmented::new(
                         "views",
                         vec![
                             Segment::new("Read"),
@@ -98,7 +98,7 @@ impl Render for Gallery {
                             Segment::new("Board").disabled("Later: not in v1"),
                         ],
                         0,
-                    )),
+                    ))),
             )
             .child(
                 div()

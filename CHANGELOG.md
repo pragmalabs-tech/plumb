@@ -4,6 +4,10 @@ Every release of Plumb, newest first. Versions follow [semantic versioning](http
 
 ## Unreleased
 
+### Added
+
+- Double-clicking an empty part of the title bar does what macOS is set to do (zoom by default, or minimize). A double-click on a view or the Terminal toggle only does what that control does (SHELL-13).
+
 ## [0.2.0] - 2026-12-10
 
 ### Changed
