@@ -1,27 +1,618 @@
-//! The Issues view and Fix with Claude (M6). Filled in at M6.
+//! The Issues view and Fix with Claude (M6). Prompts come from plumb-core `fixes`, which reads
+//! docs/fix-guide.md, so the app, `plumb fix` and Claude all get the same words.
+//! Plumb writes only an ignore comment under intent/, and never commits or pushes (FIX-8).
 
+use gpui_kit::component::input::{Textarea, TextareaState};
+use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
+use plumb_core::model::Id;
+use plumb_core::{Code, Graph, Issue};
+use plumb_ui::{Button, Chip, caption, mono, theme};
 
-use crate::app::Plumb;
+use crate::app::{DockTab, Goto, Plumb, View};
 use crate::project::Project;
 
-pub struct FixDraft;
+/// What identifies an issue across re-parses: indexes shift, these don't.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Key {
+    code: Code,
+    file: String,
+    ids: Vec<Id>,
+}
+
+impl Key {
+    fn of(i: &Issue) -> Self {
+        Key {
+            code: i.code,
+            file: i.file.to_string(),
+            ids: i.ids.clone(),
+        }
+    }
+    fn find(&self, g: &Graph) -> Option<usize> {
+        g.issues
+            .iter()
+            .position(|i| !i.ignored && Key::of(i) == *self)
+    }
+}
+
+pub struct FixDraft {
+    key: Key,
+    line: u32,
+    /// Context chips: the files that go with the prompt. Each can be removed.
+    pub files: Vec<String>,
+    /// The `@a @b` list as it is in the prompt, to swap when a chip is removed.
+    files_line: String,
+    prompt: Entity<TextareaState>,
+    /// The issue is gone after a re-parse: fixed, or ignored.
+    gone: bool,
+    confirm_ignore: bool,
+}
+
+fn at_list(files: &[String]) -> String {
+    files
+        .iter()
+        .map(|f| format!("@{f}"))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
 
 impl FixDraft {
-    pub fn refresh(&mut self, _: &Project) {}
+    /// The chips and prompt for an issue, read from the graph.
+    fn content(issue: &Issue, g: &Graph) -> (Vec<String>, String) {
+        let files = plumb_core::fixes::context_files(issue, g);
+        let text = plumb_core::fixes::prompt(issue, g)
+            .unwrap_or_else(|| format!("{}\nFiles: {}", issue.message, at_list(&files)));
+        (files, text)
+    }
+
+    fn new(
+        issue: &Issue,
+        files: Vec<String>,
+        text: String,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Self {
+        let prompt = cx.new(|cx| {
+            let mut s = TextareaState::new(window, cx);
+            s.set_value(text, window, cx);
+            s
+        });
+        FixDraft {
+            key: Key::of(issue),
+            line: issue.pos.line,
+            files_line: at_list(&files),
+            files,
+            prompt,
+            gone: false,
+            confirm_ignore: false,
+        }
+    }
+
+    /// After a parse: finds the issue again. `None` when it is gone (FIX-5).
+    pub fn refresh(&mut self, p: &Project) -> Option<usize> {
+        let g = p.ws.graph();
+        let found = self.key.find(g);
+        self.gone = found.is_none();
+        if let Some(i) = found.and_then(|ix| g.issues.get(ix)) {
+            self.line = i.pos.line;
+        }
+        found
+    }
+
+    fn text(&self, cx: &App) -> String {
+        self.prompt.read(cx).value().to_string()
+    }
+
+    /// The prompt as sent: always ends with its file list (FIX-6).
+    fn full_text(&self, cx: &App) -> String {
+        let text = self.text(cx);
+        let list = at_list(&self.files);
+        if self.files.is_empty() || text.contains(&list) {
+            text
+        } else {
+            format!("{}\nFiles: {list}", text.trim_end())
+        }
+    }
+
+    fn branch(&self) -> String {
+        let id = self
+            .key
+            .ids
+            .first()
+            .map(|i| i.to_string())
+            .unwrap_or_else(|| {
+                let name = self.key.file.rsplit('/').next().unwrap_or(&self.key.file);
+                name.trim_end_matches(".md")
+                    .trim_end_matches(".html")
+                    .to_owned()
+            });
+        let id: String = id
+            .chars()
+            .map(|c| {
+                if c.is_ascii_alphanumeric() || c == '-' {
+                    c
+                } else {
+                    '-'
+                }
+            })
+            .collect();
+        format!("intent/fix-{}-{id}", self.key.code.as_str())
+    }
+}
+
+/// `'text'` for a POSIX shell.
+fn sh_quote(s: &str) -> String {
+    format!("'{}'", s.replace('\'', r"'\''"))
+}
+
+/// The one place the `claude` command line is written (architecture §8.2). Claude may read
+/// anything, edit only under intent/, and is refused commits and pushes; `dontAsk` refuses
+/// whatever isn't allowed here instead of asking.
+pub fn claude_command(branch: &str, prompt: &str) -> String {
+    let allowed = [
+        "Read",
+        "Glob",
+        "Grep",
+        "Edit(intent/**)",
+        "Write(intent/**)",
+        "Bash(git status:*)",
+        "Bash(git diff:*)",
+        "Bash(plumb lint:*)",
+        "Bash(plumb fix:*)",
+        "Bash(plumb show:*)",
+    ];
+    let denied = ["Bash(git commit:*)", "Bash(git push:*)"];
+    let system = "You are fixing one issue in this repo's intent files. Edit only files under intent/. \
+                  Never edit code, never commit, never push: the person reviews the diff and commits.";
+    let b = sh_quote(branch);
+    format!(
+        "{{ git switch -c {b} 2>/dev/null || git switch {b}; }} && claude {} --permission-mode dontAsk --append-system-prompt {} --allowedTools {} --disallowedTools {}\r",
+        sh_quote(prompt),
+        sh_quote(system),
+        sh_quote(&allowed.join(",")),
+        sh_quote(&denied.join(",")),
+    )
+}
+
+/// A group header's words for each code.
+fn code_title(c: Code) -> &'static str {
+    match c {
+        Code::Parse => "Can't be read",
+        Code::DuplicateId => "Duplicate IDs",
+        Code::BrokenLink => "Broken links",
+        Code::Clash => "Clashes between whats",
+        Code::MissingDoneWhen => "No Done when",
+        Code::NeedsDesign => "Needs a design",
+        Code::SaysHow => "Says how, not what",
+        Code::OrphanDesign => "Designs nothing points to",
+        Code::OrphanWhy => "Whys with nothing serving them",
+        Code::SourceChanged => "Rule source changed",
+        Code::NoEvidence => "Status without evidence",
+        Code::UnknownStatus => "Unknown statuses",
+        Code::RetiredLinked => "Links to retired whats",
+        Code::NeedsLater => "Needs something later",
+        Code::UnfollowedRule => "Rules nothing follows",
+    }
 }
 
 impl Plumb {
-    pub fn render_issues(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        div().p(px(20.)).child("Issues: M6")
-    }
-
-    pub fn render_fix_panel(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        div()
-    }
-
-    pub fn select_issue(&mut self, ix: usize, _: &mut Window, cx: &mut Context<Self>) {
+    pub fn select_issue(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(p) = self.project(cx) else { return };
+        let g = p.ws.graph();
+        let Some(issue) = g.issues.get(ix).cloned() else {
+            return;
+        };
+        let (files, text) = FixDraft::content(&issue, g);
+        let draft = FixDraft::new(&issue, files, text, window, cx);
         self.selected_issue = Some(ix);
+        self.fix = Some(draft);
+        self.dock_open = true;
+        self.dock_tab = DockTab::Panel;
         cx.notify();
+    }
+
+    fn send_to_claude(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(fix) = &self.fix else { return };
+        let cmd = claude_command(&fix.branch(), &fix.full_text(cx));
+        if let Some(term) = self.add_terminal(None, window, cx) {
+            // The shell needs a moment to print its prompt; the PTY buffers what comes first.
+            term.update(cx, |t, _| t.write(&cmd));
+        }
+    }
+
+    fn copy_prompt(&mut self, cx: &mut Context<Self>) {
+        if let Some(fix) = &self.fix {
+            cx.write_to_clipboard(ClipboardItem::new_string(fix.full_text(cx)));
+            self.notice = Some("Prompt copied".into());
+            cx.notify();
+        }
+    }
+
+    /// The Ignore… confirmation, answered yes (for the shot driver).
+    #[cfg(feature = "shot")]
+    pub fn ignore_selected(&mut self, cx: &mut Context<Self>) {
+        self.ignore_issue(cx);
+    }
+
+    fn ignore_issue(&mut self, cx: &mut Context<Self>) {
+        let Some(fix) = &mut self.fix else { return };
+        fix.confirm_ignore = false;
+        let (file, line, code) = (fix.key.file.clone(), fix.line, fix.key.code);
+        let Some(project) = self.project.clone() else {
+            return;
+        };
+        let result = project.update(cx, |p, cx| {
+            let text = p.ws.text(&file).map(str::to_owned).ok_or_else(|| format!("{file} isn't loaded"))?;
+            let new = plumb_core::patch::ignore_above(&text, line, code.as_str()).map_err(|e| match e {
+                plumb_core::patch::IgnoreError::Frontmatter => format!(
+                    "{file}:{line} is in the frontmatter, where a comment would break it. Fix it, or set {} = \"off\" under [lint] in intent.toml.",
+                    code.as_str()
+                ),
+                plumb_core::patch::IgnoreError::NoLine => format!("{file} has no line {line}"),
+            })?;
+            p.save(&file, new, cx)
+        });
+        self.notice = Some(match result {
+            Ok(()) => format!("Ignored {} at {file}:{line}", code.as_str()),
+            Err(e) => e,
+        });
+        cx.notify();
+    }
+
+    pub fn render_issues(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let t = theme(cx).clone();
+        let Some(p) = self.project(cx) else {
+            return div().into_any_element();
+        };
+        let g = p.ws.graph();
+        let filter = self.issue_filter.clone();
+        let shown: Vec<(usize, &Issue)> = g
+            .issues
+            .iter()
+            .enumerate()
+            .filter(|(_, i)| !i.ignored)
+            .filter(|(_, i)| filter.as_deref().is_none_or(|f| *i.file == *f))
+            .collect();
+        let mut codes: Vec<Code> = shown.iter().map(|(_, i)| i.code).collect();
+        codes.sort_by_key(|c| Code::ALL.iter().position(|x| x == c));
+        codes.dedup();
+        let this = cx.entity().downgrade();
+        let selected = self.selected_issue;
+
+        let mut list = div().flex().flex_col().px(px(16.)).pb(px(24.));
+        if shown.is_empty() {
+            list = list.child(
+                div()
+                    .pt(px(24.))
+                    .text_color(t.text_muted)
+                    .child("No issues. Every link resolves and every rule holds."),
+            );
+        }
+        for code in codes {
+            let folded = self.folded_codes.contains(&code);
+            let rows: Vec<&(usize, &Issue)> =
+                shown.iter().filter(|(_, i)| i.code == code).collect();
+            let w = this.clone();
+            list = list.child(
+                div()
+                    .id(SharedString::from(format!("group-{}", code.as_str())))
+                    .flex()
+                    .items_center()
+                    .gap(px(6.))
+                    .pt(px(16.))
+                    .pb(px(6.))
+                    .px(px(4.))
+                    .cursor_pointer()
+                    .on_click(move |_, _, cx| {
+                        let _ = w.update(cx, |this, cx| {
+                            if let Some(i) = this.folded_codes.iter().position(|c| *c == code) {
+                                this.folded_codes.remove(i);
+                            } else {
+                                this.folded_codes.push(code);
+                            }
+                            cx.notify();
+                        });
+                    })
+                    .child(
+                        div()
+                            .text_color(t.text_faint)
+                            .text_size(px(10.))
+                            .child(if folded { "▸" } else { "▾" }),
+                    )
+                    .child(caption(code_title(code).to_uppercase(), cx))
+                    .child(mono(code.as_str(), cx).text_color(t.text_faint))
+                    .child(div().flex_1())
+                    .child(
+                        div()
+                            .text_size(px(12.))
+                            .text_color(t.text_muted)
+                            .child(rows.len().to_string()),
+                    ),
+            );
+            if folded {
+                continue;
+            }
+            for (ix, issue) in rows {
+                let ix = *ix;
+                let is_sel = selected == Some(ix);
+                let label = if issue.ids.is_empty() {
+                    format!(
+                        "{}:{}",
+                        issue.file.strip_prefix("intent/").unwrap_or(&issue.file),
+                        issue.pos.line
+                    )
+                } else {
+                    issue
+                        .ids
+                        .iter()
+                        .map(|i| i.to_string())
+                        .collect::<Vec<_>>()
+                        .join(" ↔ ")
+                };
+                let (w1, w2) = (this.clone(), this.clone());
+                let (file, line) = (issue.file.to_string(), issue.pos.line);
+                let color = if issue.severity == plumb_core::Severity::Error {
+                    t.warn
+                } else {
+                    t.warn.opacity(0.8)
+                };
+                list = list.child(
+                    div()
+                        .id(("issue", ix))
+                        .flex()
+                        .items_center()
+                        .gap(px(12.))
+                        .px(px(10.))
+                        .py(px(6.))
+                        .rounded(px(4.))
+                        .border_l_2()
+                        .border_color(if is_sel {
+                            t.accent
+                        } else {
+                            transparent_black()
+                        })
+                        .when(is_sel, |d| d.bg(t.bg_selected))
+                        .when(!is_sel, |d| d.hover(|d| d.bg(t.bg_hover_row)))
+                        .cursor_pointer()
+                        .on_click(move |ev, win, cx| {
+                            let (file, double) = (file.clone(), ev.click_count() >= 2);
+                            let _ = w1.update(cx, |this, cx| {
+                                if double {
+                                    this.set_view(View::Read, cx);
+                                    this.open(&file, Goto::Line(line), win, cx);
+                                } else {
+                                    this.select_issue(ix, win, cx);
+                                }
+                            });
+                        })
+                        .child(div().flex_none().text_color(color).child("⚠"))
+                        .child(
+                            div()
+                                .flex_none()
+                                .w(px(220.))
+                                .overflow_hidden()
+                                .whitespace_nowrap()
+                                .text_ellipsis()
+                                .font_family(t.mono_font.clone())
+                                .text_size(px(12.))
+                                .text_color(t.link)
+                                .child(label),
+                        )
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .text_size(px(13.))
+                                .text_color(t.text)
+                                .child(issue.message.clone()),
+                        )
+                        .child(Button::new(("fix-row", ix), "Fix with Claude").on_click(
+                            move |_, win, cx| {
+                                cx.stop_propagation();
+                                let _ = w2.update(cx, |this, cx| this.select_issue(ix, win, cx));
+                            },
+                        )),
+                );
+            }
+        }
+
+        let total = g.issues.iter().filter(|i| !i.ignored).count();
+        let clear = this.clone();
+        div()
+            .flex()
+            .flex_col()
+            .size_full()
+            .bg(t.bg_editor)
+            .child(
+                div()
+                    .flex()
+                    .flex_none()
+                    .items_center()
+                    .gap(px(12.))
+                    .h(px(44.))
+                    .px(px(20.))
+                    .border_b_1()
+                    .border_color(t.border)
+                    .child(div().text_size(px(16.)).font_weight(FontWeight::SEMIBOLD).text_color(t.text).child("Issues"))
+                    .child(div().text_size(px(13.)).text_color(t.text_muted).child(format!(
+                        "{total} found across whys, whats, designs, rules and the ledger · updated on every save"
+                    )))
+                    .child(div().flex_1())
+                    .when_some(filter, |d, f| {
+                        d.child(Chip::new("issue-filter", f).on_remove(move |_, _, cx| {
+                            let _ = clear.update(cx, |this, cx| {
+                                this.issue_filter = None;
+                                cx.notify();
+                            });
+                        }))
+                    }),
+            )
+            .child(div().id("issues-scroll").flex_1().min_h_0().overflow_y_scroll().child(list))
+            .into_any_element()
+    }
+
+    pub fn render_fix_panel(&mut self, _: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        let t = theme(cx).clone();
+        let Some(fix) = &self.fix else {
+            return div()
+                .p(px(16.))
+                .text_color(t.text_muted)
+                .child("Select an issue to get a prompt for Claude, with the files it needs.")
+                .into_any_element();
+        };
+        let this = cx.entity().downgrade();
+        if fix.gone {
+            return div()
+                .p(px(16.))
+                .flex()
+                .flex_col()
+                .gap(px(8.))
+                .child(div().text_color(t.text).child("✓ This issue is gone."))
+                .child(
+                    div()
+                        .text_size(px(13.))
+                        .text_color(t.text_muted)
+                        .child(format!(
+                            "Fixed or ignored in {}. Review the diff and commit in the terminal.",
+                            fix.key.file
+                        )),
+                )
+                .into_any_element();
+        }
+        let mut chips = div().flex().flex_wrap().gap(px(6.));
+        for (i, f) in fix.files.iter().enumerate() {
+            let w = this.clone();
+            chips = chips.child(
+                Chip::new(
+                    ("ctx", i),
+                    f.strip_prefix("intent/").unwrap_or(f).to_owned(),
+                )
+                .on_remove(move |_, win, cx| {
+                    let _ = w.update(cx, |this, cx| {
+                        if let Some(fix) = &mut this.fix {
+                            fix.files.remove(i);
+                            let new_list = at_list(&fix.files);
+                            let text = fix.text(cx).replace(&fix.files_line, &new_list);
+                            fix.files_line = new_list;
+                            fix.prompt.update(cx, |s, cx| s.set_value(text, win, cx));
+                        }
+                        cx.notify();
+                    });
+                }),
+            );
+        }
+        let branch = fix.branch();
+        let (send, copy, ign, yes, no) = (
+            this.clone(),
+            this.clone(),
+            this.clone(),
+            this.clone(),
+            this.clone(),
+        );
+        let confirm = fix.confirm_ignore;
+        let ignore_line = format!("<!-- intent: ignore {} -->", fix.key.code.as_str());
+        let place = format!("{}:{}", fix.key.file, fix.line);
+        div()
+            .flex()
+            .flex_col()
+            .size_full()
+            .child(
+                div()
+                    .id("fix-panel")
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_y_scroll()
+                    .p(px(16.))
+                    .flex()
+                    .flex_col()
+                    .gap(px(10.))
+                    .child(caption("CONTEXT SENT", cx))
+                    .child(chips)
+                    .child(div().pt(px(6.)).child(caption("PROMPT · EDITABLE", cx)))
+                    .child(
+                        div()
+                            .font_family(t.mono_font.clone())
+                            .text_size(px(12.))
+                            .child(Textarea::new(&fix.prompt).h(px(260.))),
+                    )
+                    .child(div().pt(px(6.)).child(caption("WHAT HAPPENS", cx)))
+                    .child(div().text_size(px(13.)).text_color(t.text_muted).child(format!(
+                        "A new terminal tab switches to branch {branch} and runs claude with this prompt. \
+                         Claude may only edit files in intent/, and can't commit or push. The issue clears \
+                         itself when the files are fixed. You review the diff, then commit or discard."
+                    ))),
+            )
+            .child(
+                div()
+                    .flex_none()
+                    .flex()
+                    .flex_col()
+                    .gap(px(8.))
+                    .p(px(12.))
+                    .border_t_1()
+                    .border_color(t.border)
+                    .when(confirm, |d| {
+                        d.child(div().text_size(px(13.)).text_color(t.text).child(format!("Add {ignore_line} above {place}?")))
+                            .child(
+                                div()
+                                    .flex()
+                                    .gap(px(8.))
+                                    .child(Button::new("ignore-yes", "Ignore").primary().on_click(move |_, _, cx| {
+                                        let _ = yes.update(cx, |this, cx| this.ignore_issue(cx));
+                                    }))
+                                    .child(Button::new("ignore-no", "Cancel").on_click(move |_, _, cx| {
+                                        let _ = no.update(cx, |this, cx| {
+                                            if let Some(f) = &mut this.fix {
+                                                f.confirm_ignore = false;
+                                            }
+                                            cx.notify();
+                                        });
+                                    })),
+                            )
+                    })
+                    .when(!confirm, |d| {
+                        d.child(
+                            div()
+                                .flex()
+                                .gap(px(8.))
+                                .child(Button::new("send-claude", "Send to Claude").primary().on_click(move |_, w, cx| {
+                                    let _ = send.update(cx, |this, cx| this.send_to_claude(w, cx));
+                                }))
+                                .child(Button::new("copy-prompt", "Copy prompt").on_click(move |_, _, cx| {
+                                    let _ = copy.update(cx, |this, cx| this.copy_prompt(cx));
+                                }))
+                                .child(Button::new("ignore", "Ignore…").on_click(move |_, _, cx| {
+                                    let _ = ign.update(cx, |this, cx| {
+                                        if let Some(f) = &mut this.fix {
+                                            f.confirm_ignore = true;
+                                        }
+                                        cx.notify();
+                                    });
+                                })),
+                        )
+                    }),
+            )
+            .into_any_element()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{claude_command, sh_quote};
+
+    #[test]
+    fn quoting_survives_apostrophes() {
+        assert_eq!(sh_quote("it's"), r"'it'\''s'");
+    }
+
+    #[test]
+    fn claude_runs_on_a_branch_and_may_edit_only_intent() {
+        let c = claude_command("intent/fix-clash-CHECKOUT-5", "Fix it.");
+        assert!(c.starts_with("{ git switch -c 'intent/fix-clash-CHECKOUT-5'"));
+        assert!(c.contains("claude 'Fix it.' --permission-mode dontAsk"));
+        assert!(c.contains("Edit(intent/**)"));
+        assert!(c.contains("--disallowedTools 'Bash(git commit:*),Bash(git push:*)'"));
+        assert!(!c.contains("Edit,") && !c.contains("git commit -"));
+        assert!(c.ends_with('\r'));
     }
 }

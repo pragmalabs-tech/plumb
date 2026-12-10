@@ -222,7 +222,16 @@ A later view (Board, Designs) is one file in `views/` that implements `MainView`
 
 **State rule**: `Project` owns the `Workspace`. A re-parse runs on the background executor and swaps in a new `Arc<Graph>`. Views keep the `Arc` they render from, so they never lock, and redraw on the `GraphChanged` event.
 
-**Fix with Claude**: `git switch -c intent/fix-<code>-<id>`, then `claude "<prompt>"` in a new terminal tab, with permission rules that allow `Edit(intent/**)` and deny `git commit` / `git push`. Check the exact flag syntax with `claude --help` and the Claude Code permission docs at M6, and write it here. The app itself never commits, pushes or writes outside `intent/`.
+**Fix with Claude**: a new terminal tab (a plain login shell) gets one command line, written in one function, `issues::claude_command`:
+
+```sh
+{ git switch -c 'intent/fix-<code>-<id>' 2>/dev/null || git switch 'intent/fix-<code>-<id>'; } && \
+claude '<prompt>' --permission-mode dontAsk --append-system-prompt '<edit only intent/, never commit or push>' \
+  --allowedTools 'Read,Glob,Grep,Edit(intent/**),Write(intent/**),Bash(git status:*),Bash(git diff:*),Bash(plumb lint:*),Bash(plumb fix:*),Bash(plumb show:*)' \
+  --disallowedTools 'Bash(git commit:*),Bash(git push:*)'
+```
+
+`dontAsk` refuses any tool call not allowed above instead of asking, so an edit outside `intent/` is refused (FIX-4). The prompt comes before the options because `--allowedTools` takes a list. The tab stays a shell, so the person commits there after reviewing the diff. FIX-5 needs no exit hook: Claude's edits reach the file watcher like any other, and the Fix tab says "This issue is gone" when its code, file and IDs no longer match an issue. Ignore… writes `<!-- intent: ignore <code> -->` above the issue's line with `plumb_core::patch::ignore_above`, which refuses lines in frontmatter. The app itself never commits, pushes or writes outside `intent/`.
 
 ## 9. Self-hosting: Plumb plans and checks itself
 
@@ -282,5 +291,5 @@ Status: **done** (2026-12-10). The GPUI spike is `spikes/gpui-window/` (run it w
 |---|---|---|
 | O1 | ~~GPUI source and pins~~ **Decided:** `gpui-kit =0.13.0`, Rust 1.100.1 (§6) | done in M1.5 |
 | O2 | Rendered Markdown: our own `rich_text` over core `Block`s (proposed), or gpui-component's Markdown view if it supports styled, interactive link spans. gpui-component 0.13 also renders HTML, which may later cover the design pages that are out of scope for v1 | M3 start, one-hour spike |
-| O3 | Exact `claude` permission flags for Fix with Claude | M6 start |
+| O3 | ~~Exact `claude` permission flags for Fix with Claude~~ **Decided:** `--permission-mode dontAsk` with allow and deny lists (§8.2) | done in M6 |
 | O4 | Fonts: bundle JetBrains Mono and Source Serif 4 (about 1 MB), system UI font for UI text | M2 |

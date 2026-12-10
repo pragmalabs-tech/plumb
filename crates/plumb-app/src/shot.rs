@@ -103,6 +103,7 @@ pub fn run(view: Entity<Plumb>, window: &mut Window, cx: &mut App) {
                         }
                         "type" => this.type_in_terminal(&arg, window, cx),
                         "terminal" => this.toggle_terminal(window, cx),
+                        "ignore" => this.ignore_selected(cx),
                         "shot" => {
                             window.refresh();
                         }

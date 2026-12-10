@@ -129,6 +129,7 @@ pub struct Plumb {
     pub focus_before_terminal: Option<FocusHandle>,
     /// Issues view: show only this file's issues.
     pub issue_filter: Option<String>,
+    pub folded_codes: Vec<plumb_core::Code>,
     pub selected_node: Option<Id>,
     pub selected_issue: Option<usize>,
     pub fix: Option<crate::issues::FixDraft>,
@@ -156,6 +157,7 @@ impl Plumb {
             focus: cx.focus_handle(),
             focus_before_terminal: None,
             issue_filter: None,
+            folded_codes: vec![],
             selected_node: None,
             selected_issue: None,
             fix: None,
@@ -232,7 +234,7 @@ impl Plumb {
         if let Some(fix) = &mut self.fix
             && let Some(p) = self.project.as_ref()
         {
-            fix.refresh(p.read(cx));
+            self.selected_issue = fix.refresh(p.read(cx));
         }
         self.sync_terminal_ids(cx);
         cx.notify();

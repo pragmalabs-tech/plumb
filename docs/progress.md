@@ -19,9 +19,11 @@
 - **M2 and M3 work.** `cargo run -p plumb-app -- examples/shopfront` opens the shell, Read view (links, pills, hover card, Links tab), Source (highlighting, underlines, status inlays, Problems, Intent tab), ⌘P, ⌘/, ⌘S, and live re-parse on outside edits. `plumb_core::render` turns a file into blocks with link spans, so the app never parses text.
 - The app binary is `plumb-app`, not `Plumb`: macOS file names ignore case, so `Plumb` overwrote the CLI `plumb` in `target/`. Screens are checked with `cargo run -p plumb-app --features shot` and `PLUMB_STEPS` (see `src/shot.rs`), which saves real frames as PNGs.
 
+- **M4–M6 work.** The dock terminal is a real login shell with `@ID` expansion and ⌘-click links. Tree draws why → feature → what from the graph. Issues groups by code; Fix with Claude fills chips and the fix-guide prompt, Send to Claude opens a tab on `intent/fix-<code>-<id>` and runs `claude` limited to `intent/`, Ignore… writes the ignore comment.
+
 ## Next
 
-- M4: terminal in the dock. Then M5 (Tree) and M6 (Issues, Fix with Claude).
+- v1 milestones M1–M6 are built. Next: a release build check (size, first frame), a `.app` bundle, and the person testing it on real repos.
 
 ## Not built yet (on purpose)
 
