@@ -145,6 +145,10 @@ pub fn link_to(n: &Node) -> plumb_core::render::LinkTo {
 /// One card in the Designs view (DESIGNS-1).
 pub struct DesignCard {
     pub name: String,
+    /// The features of the specs it shows, in graph order (DESIGNS-2).
+    pub features: Vec<String>,
+    /// Its file's issues that aren't ignored: index into `Graph::issues`, and the message.
+    pub issues: Vec<(usize, String)>,
     pub short_id: Option<String>,
     pub states: Vec<String>,
     /// The specs it shows, from its states or from their `Design:` lines, then the rules
@@ -163,6 +167,8 @@ pub fn design_cards(g: &Graph) -> Vec<DesignCard> {
             let NodeData::Design(d) = &n.data else {
                 return DesignCard {
                     name: n.id.to_string(),
+                    features: vec![],
+                    issues: vec![],
                     short_id: None,
                     states: vec![],
                     specs: vec![],
@@ -187,8 +193,25 @@ pub fn design_cards(g: &Graph) -> Vec<DesignCard> {
                 .collect();
             rules.sort();
             rules.dedup();
+            let mut features: Vec<String> = specs
+                .iter()
+                .filter_map(|id| what(g.node(id)?))
+                .map(|w| w.feature.to_string())
+                .collect();
+            let order = |f: &String| g.nodes.iter().position(|n| *n.id == **f);
+            features.sort_by_key(order);
+            features.dedup();
+            let issues = g
+                .issues
+                .iter()
+                .enumerate()
+                .filter(|(_, i)| !i.ignored && *i.file == *n.file)
+                .map(|(ix, i)| (ix, i.message.clone()))
+                .collect();
             DesignCard {
                 name: n.id.to_string(),
+                features,
+                issues,
                 short_id: d.short_id.clone(),
                 states: d.states.iter().map(|s| s.name.clone()).collect(),
                 specs,
@@ -196,6 +219,35 @@ pub fn design_cards(g: &Graph) -> Vec<DesignCard> {
             }
         })
         .collect()
+}
+
+/// The Designs view's groups (DESIGNS-2): `(key, title, card indexes)`, one per feature
+/// that has designs, in graph order, then "Not linked" for designs that show no spec. A
+/// design that shows specs of two features is in both.
+pub fn design_groups(g: &Graph, cards: &[DesignCard]) -> Vec<(String, String, Vec<usize>)> {
+    let mut out: Vec<(String, String, Vec<usize>)> = vec![];
+    for n in g.nodes.iter().filter(|n| n.kind == NodeKind::Feature) {
+        let ix: Vec<usize> = cards
+            .iter()
+            .enumerate()
+            .filter(|(_, c)| c.features.iter().any(|f| *f == *n.id))
+            .map(|(i, _)| i)
+            .collect();
+        if !ix.is_empty() {
+            let title = n.title.clone().unwrap_or_else(|| n.id.to_string());
+            out.push((n.id.to_string(), title, ix));
+        }
+    }
+    let loose: Vec<usize> = cards
+        .iter()
+        .enumerate()
+        .filter(|(_, c)| c.features.is_empty())
+        .map(|(i, _)| i)
+        .collect();
+    if !loose.is_empty() {
+        out.push((String::new(), "Not linked".into(), loose));
+    }
+    out
 }
 
 /// `D-COUPON · 3 states: empty, valid, invalid`.
@@ -289,5 +341,36 @@ mod tests {
         assert_eq!(coupon.specs, ["CHECKOUT-5", "CHECKOUT-6"]);
         assert_eq!(coupon.rules, ["RULE-A11Y", "RULE-COPY"]);
         assert!(cards[2].specs.is_empty());
+    }
+
+    #[test]
+    fn shopfront_design_groups() {
+        let root =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/shopfront");
+        let ws = plumb_core::Workspace::open(&root).expect("fixture opens");
+        let g = ws.graph();
+        let cards = design_cards(g);
+        let groups: Vec<(String, Vec<&str>)> = design_groups(g, &cards)
+            .into_iter()
+            .map(|(_, title, ix)| (title, ix.iter().map(|&i| cards[i].name.as_str()).collect()))
+            .collect();
+        assert_eq!(
+            groups,
+            [
+                (
+                    "Checkout".to_owned(),
+                    vec!["checkout-totals", "coupon-field"]
+                ),
+                ("Sign in with Google".to_owned(), vec!["signup-google"]),
+                ("Not linked".to_owned(), vec!["referral-banner"]),
+            ]
+        );
+        let banner = &cards[2];
+        assert!(
+            banner
+                .issues
+                .iter()
+                .any(|(ix, _)| g.issues[*ix].code == plumb_core::Code::OrphanDesign)
+        );
     }
 }

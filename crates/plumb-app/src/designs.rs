@@ -5,7 +5,7 @@ use gpui_kit::*;
 use plumb_core::NodeKind;
 use plumb_ui::{caption, id_label, mono, theme};
 
-use crate::app::Plumb;
+use crate::app::{Plumb, View};
 use crate::present;
 
 const CARD_W: f32 = 300.;
@@ -42,55 +42,50 @@ impl Plumb {
 
         let mut n = 0usize;
         let mut els: Vec<AnyElement> = vec![];
-        for c in &cards {
-            let mut links = div().flex().flex_wrap().gap(px(6.));
-            for id in c.specs.iter().chain(&c.rules) {
-                n += 1;
-                let to = g.node(id).map(present::link_to);
-                links = links.child(
-                    div()
-                        .id(("design-link", n))
-                        .px(px(5.))
-                        .rounded(px(3.))
-                        .bg(t.bg_chrome)
-                        .hover(|s| s.bg(t.bg_hover_row))
-                        .child(id_label(id.clone(), cx))
-                        .on_click(cx.listener(move |this, _, w, cx| {
-                            if let Some(to) = &to {
-                                this.go_to(to, w, cx);
-                            }
-                        })),
-                );
-            }
-            if c.specs.is_empty() && c.rules.is_empty() {
-                links = links.child(
-                    div()
-                        .text_size(px(12.))
-                        .text_color(t.text_faint)
-                        .child("Links to no spec"),
-                );
-            }
+        for (gi, (key, title, ix)) in present::design_groups(g, &cards).into_iter().enumerate() {
+            let folded = self.folded_design_groups.contains(&key);
+            let k = key.clone();
             els.push(
                 div()
-                    .w(px(CARD_W))
+                    .id(("design-group", gi))
                     .flex()
-                    .flex_col()
-                    .gap(px(8.))
-                    .p(px(12.))
-                    .rounded(px(4.))
-                    .border_1()
-                    .border_color(t.border)
-                    .bg(t.bg_panel)
-                    .child(mono(format!("{}.html", c.name), cx).text_color(t.text))
+                    .items_center()
+                    .gap(px(6.))
+                    .h(px(24.))
+                    .mt(px(if gi == 0 { 0. } else { 12. }))
+                    .text_size(px(12.))
+                    .text_color(t.text_muted)
+                    .child(if folded { "▸" } else { "▾" })
                     .child(
                         div()
-                            .text_size(px(12.))
-                            .text_color(t.text_muted)
-                            .child(present::design_summary(c)),
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(t.text)
+                            .child(title),
                     )
-                    .child(links)
+                    .child(format!("{}", ix.len()))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        if !this.folded_design_groups.remove(&k) {
+                            this.folded_design_groups.insert(k.clone());
+                        }
+                        cx.notify();
+                    }))
                     .into_any_element(),
             );
+            if !folded {
+                // A design in two groups is drawn in each.
+                let row: Vec<AnyElement> = ix
+                    .iter()
+                    .filter_map(|&i| Some(design_card(cards.get(i)?, g, &mut n, cx)))
+                    .collect();
+                els.push(
+                    div()
+                        .flex()
+                        .flex_wrap()
+                        .gap(px(12.))
+                        .children(row)
+                        .into_any_element(),
+                );
+            }
         }
         if cards.is_empty() {
             els.push(
@@ -112,7 +107,7 @@ impl Plumb {
                     .min_h_0()
                     .overflow_y_scroll()
                     .p(px(16.))
-                    .child(div().flex().flex_wrap().gap(px(12.)).children(els)),
+                    .child(div().flex().flex_col().children(els)),
             )
             .into_any_element()
     }
@@ -124,4 +119,82 @@ impl Plumb {
             .child("Each card shows a design's states and the specs and rules it links to. Click an ID to open it.")
             .into_any_element()
     }
+}
+
+/// One design's card: name, summary, its specs and rules as links, and its issues
+/// (DESIGNS-1, DESIGNS-2). `n` numbers the clickable parts so their ids stay unique.
+fn design_card(
+    c: &present::DesignCard,
+    g: &plumb_core::Graph,
+    n: &mut usize,
+    cx: &Context<Plumb>,
+) -> AnyElement {
+    let t = theme(cx).clone();
+    let mut links = div().flex().flex_wrap().gap(px(6.));
+    for id in c.specs.iter().chain(&c.rules) {
+        *n += 1;
+        let to = g.node(id).map(present::link_to);
+        links = links.child(
+            div()
+                .id(("design-link", *n))
+                .px(px(5.))
+                .rounded(px(3.))
+                .bg(t.bg_chrome)
+                .hover(|s| s.bg(t.bg_hover_row))
+                .child(id_label(id.clone(), cx))
+                .on_click(cx.listener(move |this, _, w, cx| {
+                    if let Some(to) = &to {
+                        this.go_to(to, w, cx);
+                    }
+                })),
+        );
+    }
+    if c.specs.is_empty() && c.rules.is_empty() {
+        links = links.child(
+            div()
+                .text_size(px(12.))
+                .text_color(t.text_faint)
+                .child("Links to no spec"),
+        );
+    }
+    // DESIGNS-2: the design's issues; clicking one opens Issues at it.
+    let mut warns = div().flex().flex_col().gap(px(2.));
+    for (ix, message) in &c.issues {
+        *n += 1;
+        let ix = *ix;
+        warns = warns.child(
+            div()
+                .id(("design-issue", *n))
+                .text_size(px(12.))
+                .text_color(t.warn)
+                .rounded(px(3.))
+                .hover(|s| s.bg(t.bg_hover_row))
+                .child(format!("⚠ {message}"))
+                .on_click(cx.listener(move |this, _, w, cx| {
+                    this.issue_filter = None;
+                    this.set_view(View::Issues, cx);
+                    this.select_issue(ix, w, cx);
+                })),
+        );
+    }
+    div()
+        .w(px(CARD_W))
+        .flex()
+        .flex_col()
+        .gap(px(8.))
+        .p(px(12.))
+        .rounded(px(4.))
+        .border_1()
+        .border_color(t.border)
+        .bg(t.bg_panel)
+        .child(mono(format!("{}.html", c.name), cx).text_color(t.text))
+        .child(
+            div()
+                .text_size(px(12.))
+                .text_color(t.text_muted)
+                .child(present::design_summary(c)),
+        )
+        .child(links)
+        .child(warns)
+        .into_any_element()
 }

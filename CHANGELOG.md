@@ -8,6 +8,7 @@ Every release of Plumb, newest first. Versions follow [semantic versioning](http
 
 - Double-clicking an empty part of the title bar does what macOS is set to do (zoom by default, or minimize). A double-click on a view or the Terminal toggle only does what that control does (SHELL-13).
 - The Designs view (⌘4): every design in the repo as a card with its states and the specs and rules it links to. Click an ID to open it (DESIGNS-1).
+- Designs are grouped by the feature of the specs they show, with a last Not linked group; each group folds, and a design's issues show on its card and open in Issues (DESIGNS-2).
 - Code blocks in Read show their language in a bar above the code and colour the code the way Source does, for Rust, Bash, JSON, TOML, YAML, HTML, CSS, JavaScript, TypeScript, Python, Go and Markdown (READ-8).
 - Code blocks have a Copy button, and long lines scroll sideways instead of wrapping (READ-9).
 - Mermaid flowcharts in Markdown are drawn as diagrams: boxes, diamonds and circles, labelled and dotted or thick edges, in any direction, with loops routed around the side. Other Mermaid diagrams, and flowcharts with a mistake, show as code under one line saying why, with the line and column of the mistake (READ-10, READ-11).
