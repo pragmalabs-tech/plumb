@@ -1,6 +1,6 @@
 //! Dev only (feature `shot`): play `PLUMB_STEPS` and save frames to `PLUMB_SHOT` (a folder).
 //! Steps are separated by `|`: `open PATH`, `goto ID`, `view read|tree|issues`, `source`,
-//! `hover LABEL`, `select ID`, `fold KEY`, `focus panel`, `key NAME`, `issue N`, `type TEXT`, `wait MS`, `shot NAME`, `quit`.
+//! `hover LABEL`, `select ID`, `fold KEY`, `dock WIDTH`, `menu WHAT ARG`, `focus panel`, `key NAME`, `issue N`, `type TEXT`, `wait MS`, `shot NAME`, `quit`.
 
 use std::path::PathBuf;
 use std::time::Duration;
@@ -132,6 +132,12 @@ pub fn run(view: Entity<Plumb>, window: &mut Window, cx: &mut App) {
                             };
                             if let Some(items) = items {
                                 this.show_menu(point(px(600.), px(300.)), items, window, cx);
+                            }
+                        }
+                        "dock" => {
+                            if let Ok(w) = arg.parse() {
+                                this.dock_width = w;
+                                cx.notify();
                             }
                         }
                         "select" => {

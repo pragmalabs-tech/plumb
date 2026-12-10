@@ -12,7 +12,7 @@ What every Plumb spec must respect. Each rule comes from a section of the docs, 
   - Source hash: 49c2502
 - **RULE-LOCAL-WRITES** Plumb writes only files under `intent/`, only when the person saves or approves, and never commits or pushes.
   - Source: docs/v1-scope.md#decided-defaults
-  - Source hash: d779226
+  - Source hash: d4694c7
 - **RULE-ONE-RESULT** Every control has exactly one result, written in the scope doc before it is built.
   - Source: docs/v1-scope.md#every-control-and-what-it-does
   - Source hash: ec11e70

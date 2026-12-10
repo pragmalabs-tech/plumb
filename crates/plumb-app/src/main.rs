@@ -13,6 +13,7 @@ mod shell;
 #[cfg(feature = "shot")]
 mod shot;
 mod source;
+mod state;
 mod terminal;
 mod tree;
 

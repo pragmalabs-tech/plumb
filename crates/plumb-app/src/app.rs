@@ -150,6 +150,9 @@ pub struct Plumb {
     pub flash_task: Option<Task<()>>,
     pub tick: Option<Task<()>>,
     pub notice: Option<String>,
+    /// The state last written for this repo, so the tick writes only changes (SHELL-11).
+    saved_state: Option<crate::state::RepoState>,
+    _quit: Option<Subscription>,
     _subs: Vec<Subscription>,
 }
 
@@ -186,8 +189,14 @@ impl Plumb {
             flash_task: None,
             tick: None,
             notice: None,
+            saved_state: None,
+            _quit: None,
             _subs: vec![],
         };
+        me._quit = Some(cx.on_app_quit(|this, cx| {
+            this.save_state(cx);
+            async {}
+        }));
         if let Some(root) = root {
             me.open_project(root, window, cx);
         }
@@ -195,7 +204,11 @@ impl Plumb {
         me.tick = Some(cx.spawn(async move |this, cx| {
             loop {
                 cx.background_executor().timer(Duration::from_secs(5)).await;
-                if this.update(cx, |_, cx| cx.notify()).is_err() {
+                let alive = this.update(cx, |this, cx| {
+                    this.save_state(cx);
+                    cx.notify()
+                });
+                if alive.is_err() {
                     break;
                 }
             }
@@ -234,6 +247,7 @@ impl Plumb {
                 ProjectEvent::Changed => this.project_changed(window, cx),
             },
         )];
+        self.save_state(cx);
         let root = project.read(cx).root.clone();
         window.set_window_title(&format!("{} — Plumb", project.read(cx).name()));
         self.project = Some(project);
@@ -243,7 +257,59 @@ impl Plumb {
         self.terminals = crate::terminal::Terminals::default();
         self.terminals.set_root(root);
         self.sync_terminal_ids(cx);
+        self.restore_state(window, cx);
         cx.notify();
+    }
+
+    /// The layout to keep for this repo (SHELL-11).
+    fn repo_state(&self, cx: &App) -> Option<(PathBuf, crate::state::RepoState)> {
+        let p = self.project(cx)?;
+        Some((
+            p.root.clone(),
+            crate::state::RepoState {
+                tabs: self.tabs.iter().map(|t| t.path.clone()).collect(),
+                active: self.active,
+                dock_width: Some(self.dock_width),
+                folded: self.folded.iter().cloned().collect(),
+            },
+        ))
+    }
+
+    /// Writes the layout if it changed since the last write. Outside the repo, so it is not
+    /// one of the app's file writes (RULE-LOCAL-WRITES).
+    pub fn save_state(&mut self, cx: &App) {
+        let Some((root, s)) = self.repo_state(cx) else {
+            return;
+        };
+        if self.saved_state.as_ref() != Some(&s) && crate::state::save(&root, &s) {
+            self.saved_state = Some(s);
+        }
+    }
+
+    fn restore_state(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(root) = self.project(cx).map(|p| p.root.clone()) else {
+            return;
+        };
+        let s = crate::state::load(&root);
+        if let Some(w) = s.dock_width {
+            self.dock_width = w;
+        }
+        for path in &s.tabs {
+            let html = path.ends_with(".html") || path.ends_with(".htm");
+            if !html && root.join(path).is_file() {
+                self.open(path, Goto::Top, window, cx);
+            }
+        }
+        if let Some(ix) = s
+            .tabs
+            .get(s.active)
+            .and_then(|p| self.tabs.iter().position(|t| t.path == *p))
+        {
+            self.active = ix;
+        }
+        // After opening, which unfolds the folders that hold the tabs.
+        self.folded = s.folded.iter().cloned().collect();
+        self.saved_state = self.repo_state(cx).map(|(_, s)| s);
     }
 
     fn project_changed(&mut self, window: &mut Window, cx: &mut Context<Self>) {

@@ -167,3 +167,4 @@ These were open questions. They're decided now so the work isn't blocked; change
 - **Status** is read only from the ledger. In v1 the app reads it and lints it, but never writes it.
 - **Evidence** forms are `review PR #N`, `PR #N` and `deploy #N`. They're checked against the status for shape only; GitHub isn't called in v1.
 - **The app writes** only files under `intent/` that the person edits in Source. Fix with Claude edits on a branch. The app never commits or pushes.
+- **Layout state** (open tabs, dock width, folded folders) is the app's own, not the repo's. It is kept per repo in `~/Library/Application Support/Plumb/state.json` (`$XDG_STATE_HOME/plumb` on Linux), never inside the repo.
