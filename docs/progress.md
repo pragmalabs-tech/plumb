@@ -18,8 +18,6 @@
 
 ## Next
 
-- Decide FORMAT-2 (evidence without PRs), then add ledger rows for the built M1 and M1.5 whats.
-- Decide FORMAT-3 (report rules nothing follows).
 - M2: add the root `rust-toolchain.toml` (1.100.1), add gpui-kit to `plumb-ui` and `plumb-app`, then build the shell.
 
 ## Not built yet (on purpose)
@@ -35,4 +33,5 @@
 - 2026-12-10: Fix suggestions live in `docs/fix-guide.md` and belong to the engine, so the CLI and the app give the same advice in any repo.
 - 2026-12-10: Architecture decisions show up in intent as rules sourced from `docs/architecture.md`.
 - 2026-12-10: A hand-written HTML scanner replaces html5ever, and golden files replace insta. Both mean fewer dependencies (RULE-FEW-DEPS).
+- 2026-12-10: `commit SHA` is evidence for built, so solo work can fill the ledger (FORMAT-2). `unfollowed-rule` is opt-in through `[lint]` in `intent.toml`, which can set any code to error, warning or off (FORMAT-3). Plumb turns it on.
 - 2026-12-10: GPUI comes only through `gpui-kit =0.13.0`; it needs Rust 1.100.1 (architecture §6, O1).

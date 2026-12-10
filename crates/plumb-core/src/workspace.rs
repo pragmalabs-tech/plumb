@@ -107,7 +107,17 @@ impl Workspace {
             docs: DocStore::default(),
             graph: Graph::empty(""),
         };
+        if let Some(c) = files
+            .iter()
+            .find(|(p, _)| *p == "intent.toml")
+            .and_then(|(_, t)| Config::from_toml(t).ok())
+        {
+            ws.config = c;
+        }
         for (p, t) in files {
+            if *p == "intent.toml" {
+                continue;
+            }
             if ws.is_intent(p) {
                 ws.put((*p).into(), (*t).to_owned());
             } else {

@@ -156,7 +156,7 @@ The first GFM table with the columns `What | Status | Since | Evidence`.
 
 - One row per what that is past `idea`. A what with no row is `idea`.
 - `Since` is an ISO date.
-- Evidence forms in v1: `review PR #N`, `PR #N`, `deploy #N`. Several are allowed, separated by commas.
+- Evidence forms in v1: `review PR #N`, `PR #N`, `commit SHA`, `deploy #N`. Several are allowed, separated by commas.
 - Status comes only from here. The parser never reads a status written next to a what.
 - Later, a GitHub Action writes rows: a PR review approval makes a what `agreed`, a merged PR whose commits have a `What: ID` trailer makes it `built`, and a deployment that includes that PR makes it `live`.
 
@@ -240,6 +240,7 @@ Each issue has a stable `code`, a severity, a position, a one-sentence message t
 | `unknown-status` | error | A ledger status not listed in `statuses.md`, or a ledger row for an ID that doesn't exist |
 | `retired-linked` | warning | An active what that `Needs` or `Follows` a retired one |
 | `needs-later` | warning | A what `Needs` a what whose milestone comes after its own |
+| `unfollowed-rule` | warning, **off by default** | A rule that no what `Follows` and no design applies |
 
 To silence one issue, put `<!-- intent: ignore <code> -->` on the line above it (in Markdown or HTML). Ignored issues are still listed in JSON, with `"ignored": true`.
 
@@ -252,11 +253,13 @@ root = "intent"
 component_prefix = "sf-"
 [evidence]
 agreed = "review PR #N"
-built = "PR #N"
+built = "PR #N or commit SHA"
 live = "deploy #N"
+[lint]
+unfollowed-rule = "warning"
 ```
 
-Every value has a default, so a repo with no `intent.toml` behaves like the example.
+Every value has a default, so a repo with no `intent.toml` behaves like the example. `[evidence]` overrides `statuses.md`; `[lint]` sets a code to `error`, `warning` or `off`.
 
 ## 9. Writing rules, for people and agents
 
@@ -293,7 +296,7 @@ These close gaps found by checking the spec against `examples/shopfront`. Each o
    - Uppercase with at least one `-` (`#RULE-VAT`, `#CHECKOUT-5`) links to an ID. If no ID matches, that's `broken-link`.
    - Uppercase with no `-` (`#CHECKOUT`, `#N`) is a link only if that ID exists, and is otherwise ignored. That lets feature IDs be tagged, and keeps `review PR #N` in `statuses.md` quiet.
 7. **Status order and "agreed or later".** Order is the list order in `statuses.md`. A what is active when it is not under `## Retired` and its status is not one named `retired`. `clash` fires only when both whats are active and at `agreed` or later. A what under `## Retired` with no ledger row has status `retired` and needs no evidence.
-8. **Evidence patterns** come from `intent.toml` `[evidence]`. When a status has no entry there, the pattern is the `Evidence:` text in `statuses.md` up to the first `(`, trimmed. `N` matches one or more digits, and patterns are tried longest first, so `review PR #N` wins over `PR #N`. A status with neither (such as `idea`) needs no evidence.
+8. **Evidence patterns** come from `intent.toml` `[evidence]`. When a status has no entry there, the pattern is the `Evidence:` text in `statuses.md` up to the first `(`, trimmed. `#N` matches `#` and one or more digits, and `SHA` matches a commit hash of 7 to 40 hex digits. A pattern can list alternatives joined by ` or `, such as `PR #N or commit SHA`; evidence fits if it matches any of them. Patterns are tried longest first, so `review PR #N` wins over `PR #N`. A status with neither (such as `idea`) needs no evidence. When `statuses.md` lists no statuses, the built-in set is used: agreed `review PR #N`, built `PR #N or commit SHA`, live `deploy #N`.
 9. **Design header**: the first HTML comment whose text starts with `intent:`, with `key: value` pairs split on `·`.
 10. **Markdown links** are checked only when relative: no scheme and not starting with `#` or `/`. The `#fragment` is dropped before checking that the file exists. The target becomes a `doc` node with its repo-relative path as the ID.
 11. **Duplicate IDs**: the first definition in output order (file, then offset) wins. Each later one gets a `duplicate-id` issue.
@@ -305,3 +308,4 @@ These close gaps found by checking the spec against `examples/shopfront`. Each o
 17. **Who a link comes from.** A hashtag or file link comes from the innermost what or rule whose item holds it. Otherwise it comes from the file's why, feature or design. In files with no node of their own (such as `statuses.md`), it comes from the file path.
 18. **`journey:`** in a feature's frontmatter gives a `mentions` edge to the journey, and is a `broken-link` when no journey has that name.
 19. **Milestones** (added after Plumb's first pass over its own intent, FORMAT-1). A what ships in its own `Milestone:`, else its feature's `milestone:`, else none. Names sort naturally: runs of digits compare as numbers and the rest compares ignoring case, so `M1` < `M1.5` < `M2` < `M10` and `v1.2` < `v1.10`. `needs-later` compares two whats only when both have a milestone. `plumb plan` lists whats by milestone, with no milestone last.
+20. **Lint levels and evidence without PRs** (FORMAT-2, FORMAT-3). `intent.toml` `[lint]` maps a code to `error`, `warning` or `off`; an unknown code or level makes the file invalid, and defaults are used. `unfollowed-rule` is off unless turned on, because a new repo often writes rules before the whats that follow them. A `mentions` edge doesn't count as following. `commit SHA` lets work done without pull requests, such as solo or local work, prove `built`; the hash is the commit whose `What:` trailer names the what.

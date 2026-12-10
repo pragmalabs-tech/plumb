@@ -1,0 +1,9 @@
+# Plumb's own config (format-spec §8).
+
+[evidence]
+# Solo work lands as commits with `What:` trailers until the repo has pull requests.
+built = "PR #N or commit SHA"
+
+[lint]
+# Every rule here should constrain something.
+unfollowed-rule = "warning"

@@ -20,12 +20,15 @@ The format was designed before anyone used it. Plumb's own plan is its first rea
   - Done when: `milestone:` on a feature and `Milestone:` on a what are read, a what's own value wins, and M1 sorts before M1.5, M2 and M10.
   - Follows: RULE-SAFE-FIX
 - **FORMAT-2** Work done without pull requests, such as in a solo or local repo, can still prove a what is built.
-  - Done when: the team agrees an evidence form for it (for example `commit <hash>`), the format spec lists it, and Plumb's own M1 whats get ledger rows with it.
+  - Done when: a ledger row `built` with `commit 1a2b3c4` passes when `built` allows `PR #N or commit SHA`, the format spec lists the form, and Plumb's own built whats have ledger rows with it.
   - Needs: FORMAT-1
 - **FORMAT-3** A rule that no what follows and no design applies is reported, the way a why that nothing serves is.
-  - Done when: the team agrees the code and its severity, the fix guide has its section, and a rule with no followers in a test repo is reported.
+  - Done when: `unfollowed-rule` is off by default, `[lint] unfollowed-rule = "warning"` in `intent.toml` turns it on, the fix guide has its section, and examples/shopfront still gives its 9 issues.
 
 ## Notes
+
+Decided 2026-12-10: commits count as evidence for `built` (FORMAT-2), and `unfollowed-rule` is a warning that a repo turns on (FORMAT-3), with `[lint]` levels for every code.
+
 
 Found by M1.5, the first pass of Plumb over its own intent:
 

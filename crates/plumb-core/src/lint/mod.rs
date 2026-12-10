@@ -22,6 +22,7 @@ pub fn run(ctx: &Ctx) -> Vec<Issue> {
     ledger(ctx, &mut out);
     retired_linked(ctx, &mut out);
     needs_later(ctx, &mut out);
+    unfollowed_rule(ctx, &mut out);
     out
 }
 
@@ -267,6 +268,7 @@ fn source_changed(ctx: &Ctx, out: &mut Vec<Issue>) {
 }
 
 /// The evidence pattern a status needs: `intent.toml` first, then `statuses.md` up to `(`.
+/// A pattern may list alternatives joined by ` or ` (format-spec §11.8).
 fn evidence_pattern(ctx: &Ctx, status: &str) -> Option<String> {
     if let Some(p) = ctx.config.evidence.get(status) {
         return Some(p.clone());
@@ -277,27 +279,52 @@ fn evidence_pattern(ctx: &Ctx, status: &str) -> Option<String> {
     (!p.is_empty()).then(|| p.to_owned())
 }
 
-/// `review PR #N` matches `review PR #301`: `N` after `#` is one or more digits.
+/// The alternatives in a pattern: `PR #N or commit SHA` is two.
+fn alternatives(pattern: &str) -> impl Iterator<Item = &str> {
+    pattern
+        .split(" or ")
+        .map(str::trim)
+        .filter(|a| !a.is_empty())
+}
+
+/// `review PR #N` matches `review PR #301`: `#N` is `#` and one or more digits, and `SHA` is
+/// a commit hash of 7 to 40 hex digits. A pattern with ` or ` matches if any part does.
 pub fn evidence_matches(pattern: &str, evidence: &str) -> bool {
-    let mut ev = evidence.trim();
-    let mut pieces = pattern.split("#N").peekable();
-    while let Some(piece) = pieces.next() {
-        let Some(rest) = strip_prefix_ci(ev, piece) else {
+    alternatives(pattern).any(|a| matches_one(a, evidence.trim()))
+}
+
+fn matches_one(pattern: &str, evidence: &str) -> bool {
+    let mut ev = evidence;
+    let mut pat = pattern;
+    loop {
+        let next = [pat.find("#N"), pat.find("SHA")]
+            .into_iter()
+            .flatten()
+            .min();
+        let Some(at) = next else {
+            return strip_prefix_ci(ev, pat).is_some_and(str::is_empty);
+        };
+        let (lit, rest) = pat.split_at(at);
+        let Some(after) = strip_prefix_ci(ev, lit) else {
             return false;
         };
-        ev = rest;
-        if pieces.peek().is_some() {
-            let Some(rest) = ev.strip_prefix('#') else {
+        let (taken, ok) = if let Some(r) = rest.strip_prefix("#N") {
+            pat = r;
+            let Some(digits) = after.strip_prefix('#') else {
                 return false;
             };
-            let digits = rest.bytes().take_while(u8::is_ascii_digit).count();
-            if digits == 0 {
-                return false;
-            }
-            ev = rest.get(digits..).unwrap_or("");
+            let n = digits.bytes().take_while(u8::is_ascii_digit).count();
+            (n + 1, n > 0)
+        } else {
+            pat = rest.get(3..).unwrap_or("");
+            let n = after.bytes().take_while(u8::is_ascii_hexdigit).count();
+            (n, (7..=40).contains(&n))
+        };
+        if !ok {
+            return false;
         }
+        ev = after.get(taken..).unwrap_or("");
     }
-    ev.is_empty()
 }
 
 fn strip_prefix_ci<'a>(s: &'a str, prefix: &str) -> Option<&'a str> {
@@ -319,7 +346,13 @@ fn ledger(ctx: &Ctx, out: &mut Vec<Issue>) {
         .statuses
         .iter()
         .filter_map(|s| evidence_pattern(ctx, &s.name))
-        .collect();
+        .flat_map(|p| alternatives(&p).map(str::to_owned).collect::<Vec<_>>())
+        .fold(Vec::new(), |mut v, a| {
+            if !v.contains(&a) {
+                v.push(a);
+            }
+            v
+        });
     for (file, row) in ctx.ledger {
         let id = row.id.clone();
         if ctx.status_index(&row.status).is_none() {
@@ -488,6 +521,33 @@ fn needs_later(ctx: &Ctx, out: &mut Vec<Issue>) {
                     e.from, e.to
                 ),
                 vec![e.from.clone(), e.to.clone()],
+            ));
+        }
+    }
+}
+
+/// A rule that no what follows and no design applies (off unless `[lint]` turns it on).
+fn unfollowed_rule(ctx: &Ctx, out: &mut Vec<Issue>) {
+    let followed: HashSet<&Id> = ctx
+        .edges
+        .iter()
+        .filter(|e| matches!(e.kind, EdgeKind::Follows | EdgeKind::Applies))
+        .map(|e| &e.to)
+        .collect();
+    for n in ctx.nodes.iter().filter(|n| n.kind == NodeKind::Rule) {
+        if !followed.contains(&n.id) {
+            out.push(issue(
+                Code::UnfollowedRule,
+                &n.file,
+                n.span.map_or(FILE_START, |s| Pos {
+                    line: s.line,
+                    col: s.col,
+                }),
+                format!(
+                    "No what follows {} and no design applies it. Add `Follows: {}` to the whats it constrains, or drop the rule.",
+                    n.id, n.id
+                ),
+                vec![n.id.clone()],
             ));
         }
     }

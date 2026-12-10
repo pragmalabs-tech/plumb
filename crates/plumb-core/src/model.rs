@@ -196,10 +196,11 @@ pub enum Code {
     UnknownStatus,
     RetiredLinked,
     NeedsLater,
+    UnfollowedRule,
 }
 
 impl Code {
-    pub const ALL: [Code; 14] = [
+    pub const ALL: [Code; 15] = [
         Code::Parse,
         Code::DuplicateId,
         Code::BrokenLink,
@@ -214,6 +215,7 @@ impl Code {
         Code::UnknownStatus,
         Code::RetiredLinked,
         Code::NeedsLater,
+        Code::UnfollowedRule,
     ];
 
     pub fn as_str(self) -> &'static str {
@@ -232,11 +234,17 @@ impl Code {
             Code::UnknownStatus => "unknown-status",
             Code::RetiredLinked => "retired-linked",
             Code::NeedsLater => "needs-later",
+            Code::UnfollowedRule => "unfollowed-rule",
         }
     }
 
     pub fn parse(s: &str) -> Option<Code> {
         Code::ALL.into_iter().find(|c| c.as_str() == s)
+    }
+
+    /// Codes that are off unless `intent.toml` `[lint]` turns them on (format-spec §11.20).
+    pub fn on_by_default(self) -> bool {
+        !matches!(self, Code::UnfollowedRule)
     }
 
     pub fn severity(self) -> Severity {

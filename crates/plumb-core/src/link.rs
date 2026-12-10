@@ -56,13 +56,33 @@ impl Ctx<'_> {
 
 /// The default statuses when `statuses.md` lists none.
 fn default_statuses() -> Vec<StatusDef> {
-    ["idea", "agreed", "built", "live", "retired"]
-        .into_iter()
-        .map(|n| StatusDef {
-            name: n.into(),
-            evidence: None,
-        })
-        .collect()
+    [
+        ("idea", None),
+        ("agreed", Some("review PR #N")),
+        ("built", Some("PR #N or commit SHA")),
+        ("live", Some("deploy #N")),
+        ("retired", None),
+    ]
+    .into_iter()
+    .map(|(n, e)| StatusDef {
+        name: n.into(),
+        evidence: e.map(Into::into),
+    })
+    .collect()
+}
+
+/// `intent.toml` `[lint]`: drop codes that are off, and set the severity of the rest.
+fn apply_levels(issues: &mut Vec<Issue>, config: &Config) {
+    use crate::model::Severity;
+    issues.retain_mut(|i| {
+        match config.lint.get(i.code.as_str()).map(String::as_str) {
+            Some("off") => return false,
+            Some("error") => i.severity = Severity::Error,
+            Some("warning") => i.severity = Severity::Warning,
+            _ => return i.code.on_by_default(),
+        }
+        true
+    });
 }
 
 pub fn build(
@@ -235,6 +255,7 @@ pub fn build(
         ledger: &ledger,
     };
     issues.extend(lint::run(&ctx));
+    apply_levels(&mut issues, config);
 
     for i in &mut issues {
         if let Some(f) = files.get(&i.file) {

@@ -11,24 +11,21 @@ pub struct Config {
     pub root: String,
     /// Tags with this prefix in designs are components.
     pub component_prefix: String,
-    /// Evidence pattern per status. `N` after `#` stands for digits (format-spec §11.8).
+    /// Evidence pattern per status, as written in `intent.toml`. Statuses not listed here
+    /// use `statuses.md` (format-spec §11.8).
     pub evidence: BTreeMap<String, String>,
+    /// Severity per lint code, as written in `[lint]`: `error`, `warning` or `off`
+    /// (format-spec §11.20).
+    pub lint: BTreeMap<String, String>,
 }
 
 impl Default for Config {
     fn default() -> Self {
-        let evidence = [
-            ("agreed", "review PR #N"),
-            ("built", "PR #N"),
-            ("live", "deploy #N"),
-        ]
-        .into_iter()
-        .map(|(k, v)| (k.to_owned(), v.to_owned()))
-        .collect();
         Config {
             root: "intent".into(),
             component_prefix: "sf-".into(),
-            evidence,
+            evidence: BTreeMap::new(),
+            lint: BTreeMap::new(),
         }
     }
 }
@@ -38,6 +35,7 @@ struct Raw {
     root: Option<String>,
     component_prefix: Option<String>,
     evidence: Option<BTreeMap<String, String>>,
+    lint: Option<BTreeMap<String, String>>,
 }
 
 impl Config {
@@ -54,6 +52,17 @@ impl Config {
         if let Some(e) = raw.evidence {
             c.evidence.extend(e);
         }
+        for (code, level) in raw.lint.unwrap_or_default() {
+            if crate::model::Code::parse(&code).is_none() {
+                return Err(format!("[lint] has an unknown code \"{code}\""));
+            }
+            if !matches!(level.as_str(), "error" | "warning" | "off") {
+                return Err(format!(
+                    "[lint] {code} is \"{level}\"; use error, warning or off"
+                ));
+            }
+            c.lint.insert(code, level);
+        }
         Ok(c)
     }
 }
@@ -69,7 +78,16 @@ mod tests {
         assert_eq!(c.root, "intent");
         assert_eq!(c.component_prefix, "x-");
         assert_eq!(c.evidence["live"], "release #N");
-        assert_eq!(c.evidence["built"], "PR #N");
+        assert!(!c.evidence.contains_key("built"));
+    }
+
+    #[test]
+    fn lint_levels() {
+        let c = Config::from_toml("[lint]\nunfollowed-rule = \"warning\"\nsays-how = \"off\"\n")
+            .unwrap();
+        assert_eq!(c.lint["unfollowed-rule"], "warning");
+        assert!(Config::from_toml("[lint]\nnope = \"off\"\n").is_err());
+        assert!(Config::from_toml("[lint]\nsays-how = \"loud\"\n").is_err());
     }
 
     #[test]

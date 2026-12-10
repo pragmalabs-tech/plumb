@@ -590,3 +590,112 @@ mod needs_later {
         );
     }
 }
+
+mod evidence_forms {
+    use super::*;
+    use crate::lint::evidence_matches;
+
+    #[test]
+    fn sha_and_alternatives() {
+        assert!(evidence_matches("commit SHA", "commit dff9d53"));
+        assert!(evidence_matches("commit SHA", "Commit DFF9D53A1B"));
+        assert!(!evidence_matches("commit SHA", "commit dff9"));
+        assert!(!evidence_matches("commit SHA", "commit xyz1234"));
+        assert!(evidence_matches("PR #N or commit SHA", "PR #12"));
+        assert!(evidence_matches("PR #N or commit SHA", "commit 720e845"));
+        assert!(!evidence_matches("PR #N or commit SHA", "deploy #3"));
+        assert!(evidence_matches("review PR #N", "review PR #301"));
+    }
+
+    #[test]
+    fn statuses_md_can_allow_commits() {
+        let st = STATUSES.replace(
+            "Evidence: PR #N (a merged PR)",
+            "Evidence: PR #N or commit SHA (a merged PR or a commit)",
+        );
+        let ok = "| F-1 | built | 2026-01-01 | commit dff9d53 |\n";
+        assert_eq!(
+            codes(&repo(
+                OK_WHAT,
+                ok,
+                &[("intent/_foundation/statuses.md", &st)]
+            )),
+            vec![]
+        );
+        // The test repo's own statuses.md wins over the built-in default, so it is refused there.
+        assert_eq!(codes(&repo(OK_WHAT, ok, &[])), vec![Code::NoEvidence]);
+    }
+
+    #[test]
+    fn built_in_default_allows_commits() {
+        let none = "# Statuses\n";
+        let ok = "| F-1 | built | 2026-01-01 | commit dff9d53 |\n";
+        assert_eq!(
+            codes(&repo(
+                OK_WHAT,
+                ok,
+                &[("intent/_foundation/statuses.md", none)]
+            )),
+            vec![]
+        );
+    }
+
+    #[test]
+    fn intent_toml_wins() {
+        let ok = "| F-1 | built | 2026-01-01 | commit dff9d53 |\n";
+        let toml = "[evidence]\nbuilt = \"PR #N or commit SHA\"\n";
+        assert_eq!(codes(&repo(OK_WHAT, ok, &[("intent.toml", toml)])), vec![]);
+    }
+}
+
+mod unfollowed_rule {
+    use super::*;
+
+    const ON: &str = "[lint]\nunfollowed-rule = \"warning\"\n";
+
+    #[test]
+    fn off_by_default() {
+        assert_eq!(codes(&repo(OK_WHAT, "", &[])), vec![]);
+    }
+
+    #[test]
+    fn reported_when_on() {
+        let got = issues(&repo(OK_WHAT, "", &[("intent.toml", ON)]));
+        assert_eq!(
+            got,
+            vec![(
+                Code::UnfollowedRule,
+                "intent/_foundation/rules.md".into(),
+                5,
+                1
+            )]
+        );
+    }
+
+    #[test]
+    fn a_follower_clears_it() {
+        let w = "- **F-1** A customer can pay.\n  - Done when: they get a receipt.\n  - Follows: RULE-VAT\n";
+        assert_eq!(codes(&repo(w, "", &[("intent.toml", ON)])), vec![]);
+    }
+
+    #[test]
+    fn levels_can_silence_or_raise_any_code() {
+        let off = "[lint]\nsays-how = \"off\"\n";
+        let how = "- **F-1** Cache it in Redis.\n  - Done when: it is fast.\n";
+        assert_eq!(codes(&repo(how, "", &[])), vec![Code::SaysHow]);
+        assert_eq!(codes(&repo(how, "", &[("intent.toml", off)])), vec![]);
+        let up = "[lint]\nsays-how = \"error\"\n";
+        let ws = Workspace::in_memory(
+            &[("intent.toml", up)]
+                .iter()
+                .copied()
+                .chain(
+                    repo(how, "", &[])
+                        .iter()
+                        .map(|(p, t)| (p.as_str(), t.as_str())),
+                )
+                .collect::<Vec<_>>(),
+        );
+        assert_eq!(ws.graph().error_count(), 1);
+    }
+}

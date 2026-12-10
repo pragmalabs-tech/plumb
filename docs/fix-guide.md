@@ -292,3 +292,23 @@ Read both whats. Say which is easier to move and why, or whether the need is rea
 Files: {{files}}
 {{rules}}
 ```
+
+## unfollowed-rule
+
+**Means:** no what says `Follows:` this rule and no design applies it, so nothing shows where it constrains the product. It is off unless `intent.toml` turns it on.
+
+**Fix:** Add `Follows: <rule>` to the whats the rule constrains, or drop the rule if nothing should follow it.
+
+Ways to fix:
+1. Find the whats the rule really limits and add it to their `Follows:` line.
+2. If a design shows the rule, tag the design with it.
+3. If the rule no longer matters, remove it in a reviewed change.
+
+Never: add `Follows:` to a what the rule doesn't constrain just to silence the issue.
+
+```text
+{{message}}
+Read {{id}} and the whats in {{files}}. List the whats it really constrains, with one line each on why, or say it constrains none and should go. Don't edit until I agree.
+Files: {{files}}
+{{rules}}
+```
