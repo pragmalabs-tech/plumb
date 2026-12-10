@@ -12,6 +12,7 @@ Every release of Plumb, newest first. Versions follow [semantic versioning](http
 ### Added
 
 - `plumb agent-rules` prints the format's rules for coding agents: the steps for building a spec and the rules every fix follows. `--write` keeps them in `intent/CLAUDE.md`, which Claude Code reads when it works there, and never replaces a file it didn't write.
+- Fix with Claude adds a Stop hook: while `plumb lint` still reports the issue, Claude is told so and keeps going once before it may stop. The hook is the new `plumb still <CODE> <FILE> <IDS>`.
 - `plumb migrate` moves a repo from the v0.1 layout to goals, features and specs, changing only files under `intent/`. A repo still in the old layout gets a single `old-layout` error that says to run it.
 - Right-click menus on tabs, project panel files, tree nodes and ID links in Read, with keyboard support (`plumb_ui::Menu`).
 - Folders in the project panel fold, and the panel moves with the arrow keys and Enter.

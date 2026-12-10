@@ -25,6 +25,9 @@ Usage:
   plumb next-id <PREFIX> [PATH]   the next free spec number
   plumb migrate [PATH]            move intent from whys and whats to goals,
                                   features and specs (only files in intent/)
+  plumb still   <CODE> <FILE> <IDS|-> [PATH]
+                                  for a Claude Code Stop hook: asks Claude to
+                                  keep going while that issue is still reported
   plumb agent-rules [PATH] [--write]
                                   the format's rules for coding agents; --write
                                   keeps them in intent/CLAUDE.md
@@ -32,16 +35,49 @@ Usage:
 PATH is the repo root (default: current folder).";
 
 enum Cmd {
-    Lint { path: PathBuf, json: bool },
-    Graph { path: PathBuf },
-    Show { id: String, path: PathBuf },
-    Status { id: String, path: PathBuf },
-    Plan { path: PathBuf },
-    Fix { target: String, path: PathBuf },
-    Rehash { rule: String, path: PathBuf },
-    NextId { prefix: String, path: PathBuf },
-    Migrate { path: PathBuf },
-    AgentRules { path: PathBuf, write: bool },
+    Lint {
+        path: PathBuf,
+        json: bool,
+    },
+    Graph {
+        path: PathBuf,
+    },
+    Show {
+        id: String,
+        path: PathBuf,
+    },
+    Status {
+        id: String,
+        path: PathBuf,
+    },
+    Plan {
+        path: PathBuf,
+    },
+    Fix {
+        target: String,
+        path: PathBuf,
+    },
+    Rehash {
+        rule: String,
+        path: PathBuf,
+    },
+    NextId {
+        prefix: String,
+        path: PathBuf,
+    },
+    Migrate {
+        path: PathBuf,
+    },
+    AgentRules {
+        path: PathBuf,
+        write: bool,
+    },
+    Still {
+        code: String,
+        file: String,
+        ids: String,
+        path: PathBuf,
+    },
     Help,
     Version,
 }
@@ -121,6 +157,12 @@ fn parse_args() -> Result<Cmd, String> {
             path: path(arg("").ok()),
         },
         Some("migrate") => Cmd::Migrate {
+            path: path(arg("").ok()),
+        },
+        Some("still") => Cmd::Still {
+            code: arg("CODE")?,
+            file: arg("FILE")?,
+            ids: arg("IDS (comma-separated, or -)")?,
             path: path(arg("").ok()),
         },
         Some("agent-rules") => Cmd::AgentRules {
@@ -240,6 +282,12 @@ fn run(cmd: Cmd) -> Result<ExitCode, String> {
             Ok(ExitCode::SUCCESS)
         }
         Cmd::AgentRules { path, write } => agent_rules(&path, write),
+        Cmd::Still {
+            code,
+            file,
+            ids,
+            path,
+        } => still(&code, &file, &ids, &path),
         Cmd::Migrate { path } => {
             let ws = open(&path)?;
             let m = ws.migration();
@@ -548,5 +596,47 @@ fn agent_rules(path: &Path, write: bool) -> Result<ExitCode, String> {
     }
     std::fs::write(&file, &text).map_err(|e| format!("{rel}: {e}"))?;
     println!("Wrote {rel}. Claude Code reads it whenever it works in {root}/.");
+    Ok(ExitCode::SUCCESS)
+}
+
+/// AGENT-3, run as a Claude Code Stop hook. While the issue is still reported, it prints a
+/// `block` decision so Claude keeps going, once: when the hook input says Claude is already
+/// continuing because of this hook, it lets Claude stop, so a fix Claude can't make never
+/// loops. It always exits 0, so a broken hook never blocks.
+fn still(code: &str, file: &str, ids: &str, path: &Path) -> Result<ExitCode, String> {
+    use std::io::{IsTerminal, Read};
+    let code = plumb_core::Code::parse(code).ok_or(format!("unknown code '{code}'"))?;
+    let ids: Vec<&str> = if ids == "-" {
+        vec![]
+    } else {
+        ids.split(',')
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .collect()
+    };
+    let mut input = String::new();
+    if !std::io::stdin().is_terminal() {
+        let _ = std::io::stdin().read_to_string(&mut input);
+    }
+    let again = serde_json::from_str::<serde_json::Value>(&input)
+        .ok()
+        .and_then(|v| v.get("stop_hook_active")?.as_bool())
+        .unwrap_or(false);
+    let ws = open(path)?;
+    let Some(issue) = fixes::still_reported(ws.graph(), code, file, &ids) else {
+        return Ok(ExitCode::SUCCESS);
+    };
+    if again {
+        return Ok(ExitCode::SUCCESS);
+    }
+    let reason = format!(
+        "plumb lint still reports the issue you were asked to fix: {}:{}: {} {} Keep going until `plumb lint` no longer reports it, or, if it can't be fixed within intent/, say why and what the person should decide.",
+        issue.file,
+        issue.pos.line,
+        issue.code.as_str(),
+        issue.message
+    );
+    let out = serde_json::json!({ "decision": "block", "reason": reason });
+    println!("{out}");
     Ok(ExitCode::SUCCESS)
 }

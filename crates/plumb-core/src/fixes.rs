@@ -216,3 +216,16 @@ mod agent_rules_tests {
         }
     }
 }
+
+/// The issue a Fix with Claude session was opened for, if it is still reported (AGENT-3):
+/// same code, file and IDs, not ignored. Lines can move as the file is edited, so they
+/// aren't compared.
+pub fn still_reported<'a>(g: &'a Graph, code: Code, file: &str, ids: &[&str]) -> Option<&'a Issue> {
+    g.issues.iter().find(|i| {
+        !i.ignored
+            && i.code == code
+            && *i.file == *file
+            && i.ids.len() == ids.len()
+            && i.ids.iter().zip(ids).all(|(a, b)| **a == **b)
+    })
+}

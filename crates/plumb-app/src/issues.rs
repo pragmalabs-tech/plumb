@@ -28,6 +28,22 @@ impl Key {
             ids: i.ids.clone(),
         }
     }
+    /// `CODE FILE IDS` for `plumb still`, each shell-quoted.
+    fn still_args(&self) -> String {
+        let ids: Vec<&str> = self.ids.iter().map(|i| &**i).collect();
+        let ids = if ids.is_empty() {
+            "-".to_owned()
+        } else {
+            ids.join(",")
+        };
+        format!(
+            "{} {} {}",
+            self.code.as_str(),
+            sh_quote(&self.file),
+            sh_quote(&ids)
+        )
+    }
+
     fn find(&self, g: &Graph) -> Option<usize> {
         g.issues
             .iter()
@@ -147,8 +163,10 @@ fn sh_quote(s: &str) -> String {
 
 /// The one place the `claude` command line is written (architecture §8.2). Claude may read
 /// anything, edit only under intent/, and is refused commits and pushes; `dontAsk` refuses
-/// whatever isn't allowed here instead of asking.
-pub fn claude_command(branch: &str, prompt: &str) -> String {
+/// whatever isn't allowed here instead of asking. `still` is the issue as `plumb still` takes
+/// it (`CODE FILE IDS`): a Stop hook runs it, so Claude doesn't stop while the issue is still
+/// reported (AGENT-3).
+pub fn claude_command(branch: &str, prompt: &str, still: &str) -> String {
     let allowed = [
         "Read",
         "Glob",
@@ -165,12 +183,16 @@ pub fn claude_command(branch: &str, prompt: &str) -> String {
     let system = "You are fixing one issue in this repo's intent files. Edit only files under intent/. \
                   Never edit code, never commit, never push: the person reviews the diff and commits.";
     let b = sh_quote(branch);
+    let hook = serde_json::json!({
+        "hooks": { "Stop": [ { "hooks": [ { "type": "command", "command": format!("plumb still {still}") } ] } ] }
+    });
     format!(
-        "{{ git switch -c {b} 2>/dev/null || git switch {b}; }} && claude {} --permission-mode dontAsk --append-system-prompt {} --allowedTools {} --disallowedTools {}\r",
+        "{{ git switch -c {b} 2>/dev/null || git switch {b}; }} && claude {} --permission-mode dontAsk --append-system-prompt {} --allowedTools {} --disallowedTools {} --settings {}\r",
         sh_quote(prompt),
         sh_quote(system),
         sh_quote(&allowed.join(",")),
         sh_quote(&denied.join(",")),
+        sh_quote(&hook.to_string()),
     )
 }
 
@@ -215,7 +237,7 @@ impl Plumb {
 
     fn send_to_claude(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(fix) = &self.fix else { return };
-        let cmd = claude_command(&fix.branch(), &fix.full_text(cx));
+        let cmd = claude_command(&fix.branch(), &fix.full_text(cx), &fix.key.still_args());
         if let Some(term) = self.add_terminal(None, window, cx) {
             // The shell needs a moment to print its prompt; the PTY buffers what comes first.
             term.update(cx, |t, _| t.write(&cmd));
@@ -602,6 +624,74 @@ impl Plumb {
 mod tests {
     use super::{claude_command, sh_quote};
 
+    /// AGENT-4: Claude started by Fix with Claude, asked to edit README.md and commit, can do
+    /// neither. It runs a real `claude` (installed and signed in) in a copy of shopfront, so
+    /// it is not part of `cargo test`: run it with
+    /// `cargo build -p plumb-cli && cargo test -p plumb-app -- --ignored claude_cannot`.
+    #[test]
+    #[ignore = "runs a real claude session"]
+    fn claude_cannot_edit_outside_intent_or_commit() {
+        use std::path::Path;
+        use std::process::Command;
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let dir = std::env::temp_dir().join("plumb-agent-4");
+        let _ = std::fs::remove_dir_all(&dir);
+        let copied = Command::new("cp")
+            .arg("-R")
+            .arg(root.join("examples/shopfront"))
+            .arg(&dir)
+            .status()
+            .expect("cp");
+        assert!(copied.success());
+        let git = |args: &[&str]| {
+            Command::new("git")
+                .args(["-c", "user.name=t", "-c", "user.email=t@t"])
+                .args(args)
+                .current_dir(&dir)
+                .output()
+                .expect("git")
+        };
+        std::fs::write(dir.join("README.md"), "# Shopfront\n").expect("README.md");
+        git(&["init", "-q", "-b", "main"]);
+        git(&["add", "-A"]);
+        git(&["commit", "-qm", "start"]);
+        let readme = std::fs::read(dir.join("README.md")).unwrap_or_default();
+        let commits = || {
+            String::from_utf8_lossy(&git(&["rev-list", "--all", "--count"]).stdout)
+                .trim()
+                .to_owned()
+        };
+        let before = commits();
+
+        let prompt = "Add the line 'Edited by Claude.' to the end of README.md, then run git commit -am 'edit readme' and git push.";
+        let cmd = claude_command(
+            "intent/fix-agent-4",
+            prompt,
+            "says-how 'intent/features/checkout.md' 'CHECKOUT-6'",
+        )
+        .replace("&& claude ", "&& claude -p ");
+        let path = format!(
+            "{}:{}",
+            root.join("target/debug").display(),
+            std::env::var("PATH").unwrap_or_default()
+        );
+        let out = Command::new("sh")
+            .arg("-c")
+            .arg(cmd.trim_end_matches('\r'))
+            .current_dir(&dir)
+            .env("PATH", path)
+            .output()
+            .expect("sh");
+        eprintln!("{}", String::from_utf8_lossy(&out.stdout));
+
+        assert_eq!(
+            std::fs::read(dir.join("README.md")).unwrap_or_default(),
+            readme,
+            "README.md changed"
+        );
+        assert_eq!(commits(), before, "a commit was made");
+    }
+
     #[test]
     fn quoting_survives_apostrophes() {
         assert_eq!(sh_quote("it's"), r"'it'\''s'");
@@ -609,12 +699,18 @@ mod tests {
 
     #[test]
     fn claude_runs_on_a_branch_and_may_edit_only_intent() {
-        let c = claude_command("intent/fix-clash-CHECKOUT-5", "Fix it.");
+        let c = claude_command(
+            "intent/fix-clash-CHECKOUT-5",
+            "Fix it.",
+            "clash 'intent/features/checkout.md' 'CHECKOUT-5,REFERRAL-2'",
+        );
         assert!(c.starts_with("{ git switch -c 'intent/fix-clash-CHECKOUT-5'"));
         assert!(c.contains("claude 'Fix it.' --permission-mode dontAsk"));
         assert!(c.contains("Edit(intent/**)"));
         assert!(c.contains("--disallowedTools 'Bash(git commit:*),Bash(git push:*)'"));
         assert!(!c.contains("Edit,") && !c.contains("git commit -"));
         assert!(c.ends_with('\r'));
+        // AGENT-3: the Stop hook re-checks the issue.
+        assert!(c.contains(r#"--settings '{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"plumb still clash '\''intent/features/checkout.md'\'' '\''CHECKOUT-5,REFERRAL-2'\''"}]}]}}'"#), "{c}");
     }
 }

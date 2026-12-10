@@ -228,10 +228,11 @@ A later view (Board, Designs) is one file in `views/` that implements `MainView`
 { git switch -c 'intent/fix-<code>-<id>' 2>/dev/null || git switch 'intent/fix-<code>-<id>'; } && \
 claude '<prompt>' --permission-mode dontAsk --append-system-prompt '<edit only intent/, never commit or push>' \
   --allowedTools 'Read,Glob,Grep,Edit(intent/**),Write(intent/**),Bash(git status:*),Bash(git diff:*),Bash(plumb lint:*),Bash(plumb fix:*),Bash(plumb show:*)' \
-  --disallowedTools 'Bash(git commit:*),Bash(git push:*)'
+  --disallowedTools 'Bash(git commit:*),Bash(git push:*)' \
+  --settings '{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"plumb still <code> <file> <ids>"}]}]}}'
 ```
 
-`dontAsk` refuses any tool call not allowed above instead of asking, so an edit outside `intent/` is refused (FIX-4). The prompt comes before the options because `--allowedTools` takes a list. The tab stays a shell, so the person commits there after reviewing the diff. FIX-5 needs no exit hook: Claude's edits reach the file watcher like any other, and the Fix tab says "This issue is gone" when its code, file and IDs no longer match an issue. Ignore… writes `<!-- intent: ignore <code> -->` above the issue's line with `plumb_core::patch::ignore_above`, which refuses lines in frontmatter. The app itself never commits, pushes or writes outside `intent/`.
+`dontAsk` refuses any tool call not allowed above instead of asking, so an edit outside `intent/` is refused (FIX-4). The prompt comes before the options because `--allowedTools` takes a list. The Stop hook runs `plumb still` with the issue's code, file and IDs: while lint still reports that issue, it tells Claude so and Claude keeps going, once; then Claude may stop and say why (AGENT-3). `cargo test -p plumb-app -- --ignored claude_cannot` runs a real session that is asked to edit README.md and commit, and checks it did neither (AGENT-4). The tab stays a shell, so the person commits there after reviewing the diff. FIX-5 needs no exit hook: Claude's edits reach the file watcher like any other, and the Fix tab says "This issue is gone" when its code, file and IDs no longer match an issue. Ignore… writes `<!-- intent: ignore <code> -->` above the issue's line with `plumb_core::patch::ignore_above`, which refuses lines in frontmatter. The app itself never commits, pushes or writes outside `intent/`.
 
 ## 9. Self-hosting: Plumb plans and checks itself
 

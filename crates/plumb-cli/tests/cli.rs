@@ -266,3 +266,46 @@ fn agent_rules_write_keeps_one_file_in_intent() {
     assert_eq!(code, 2, "{out}");
     assert_eq!(std::fs::read_to_string(&file).unwrap(), "My own notes.\n");
 }
+
+/// AGENT-3: as a Stop hook, `plumb still` blocks once while the issue is reported, lets Claude
+/// stop when it is already continuing because of the hook, and is silent once fixed.
+#[test]
+fn still_blocks_once_while_the_issue_is_reported() {
+    use std::io::Write as _;
+    use std::process::Stdio;
+    let run = |ids: &str, input: &str| {
+        let mut child = Command::new(env!("CARGO_BIN_EXE_plumb"))
+            .args(["still", "clash", "intent/features/checkout.md", ids])
+            .arg(repo("examples/shopfront"))
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap();
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(input.as_bytes())
+            .unwrap();
+        let out = child.wait_with_output().unwrap();
+        (
+            out.status.code().unwrap_or(-1),
+            String::from_utf8_lossy(&out.stdout).into_owned(),
+        )
+    };
+    let (code, out) = run("CHECKOUT-5,REFERRAL-2", r#"{"stop_hook_active":false}"#);
+    assert_eq!(code, 0);
+    let v: serde_json::Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(v["decision"], "block");
+    assert!(
+        v["reason"]
+            .as_str()
+            .unwrap()
+            .contains("CHECKOUT-5 clashes with REFERRAL-2")
+    );
+    assert_eq!(
+        run("CHECKOUT-5,REFERRAL-2", r#"{"stop_hook_active":true}"#),
+        (0, String::new())
+    );
+    assert_eq!(run("CHECKOUT-5,CHECKOUT-1", "{}"), (0, String::new()));
+}
