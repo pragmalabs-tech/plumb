@@ -32,9 +32,12 @@ docs/  design/
 
 ### Dependency direction
 
-```
-plumb-cli ──► plumb-core ◄── plumb-app ──► plumb-ui
-                                  └──────► plumb-term
+```mermaid
+flowchart LR
+  cli[plumb-cli] --> core[plumb-core]
+  app[plumb-app] --> core
+  app --> ui[plumb-ui]
+  app --> term[plumb-term]
 ```
 
 - `plumb-core` depends on no other Plumb crate and never on GPUI. CI enforces this: `cargo tree -p plumb-core -e normal | grep -q gpui` fails the build.

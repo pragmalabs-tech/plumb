@@ -15,7 +15,7 @@ What every Plumb spec must respect. Each rule comes from a section of the docs, 
   - Source hash: d4694c7
 - **RULE-ONE-RESULT** Every control has exactly one result, written in the scope doc before it is built.
   - Source: docs/v1-scope.md#every-control-and-what-it-does
-  - Source hash: 2700736
+  - Source hash: abfed08
 - **RULE-REAL-SHELL** The terminal is the person's own shell; the only thing Plumb rewrites is `@ID`.
   - Source: docs/v1-scope.md#terminal-right-dock
   - Source hash: 3bf636b
@@ -36,7 +36,7 @@ What every Plumb spec must respect. Each rule comes from a section of the docs, 
   - Source hash: 598637e
 - **RULE-UI-APART** The look and the terminal know nothing about intent, so other views and other apps can reuse them.
   - Source: docs/architecture.md#dependency-direction
-  - Source hash: 74990a8
+  - Source hash: f1ee0f9
 - **RULE-FEW-DEPS** Every dependency is listed with the reason it earns its place; anything else is written in a few lines or left out.
   - Source: docs/architecture.md#6-dependencies
   - Source hash: 173a9dd

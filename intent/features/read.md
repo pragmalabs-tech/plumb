@@ -40,3 +40,29 @@ People read intent far more often than they write it. Reading should feel like a
 - **READ-7** The Links tab lists what the current file points to and what points to it, grouped by kind.
   - Done when: checkout.md's Links tab shows REFERRAL-2 under clashes and coupon-field under designs.
   - Needs: READ-1
+- **READ-8** A code block shows its language and colours its code the way the person's editor would.
+  - Done when: the HTML example under "4. Designs" in docs/format-spec.md shows "html" in its top-right corner, with tags, attributes, strings and the comment in different colours; a block with no language, or one Plumb doesn't know, shows plain monospace with no label.
+  - Milestone: M13
+  - Follows: RULE-QUIET-LOOK, RULE-FEW-DEPS, RULE-BUDGETS
+  - Needs: READ-1
+- **READ-9** A code block has a Copy button, and its long lines scroll sideways instead of wrapping.
+  - Done when: Copy on the "2. Folder layout" block in docs/format-spec.md puts exactly its text on the clipboard and shows "Copied" for a second; a 200-character line stays on one line and the block scrolls sideways under the trackpad.
+  - Milestone: M13
+  - Follows: RULE-ONE-RESULT
+  - Needs: READ-1
+- **READ-10** A Mermaid flowchart is drawn as a diagram, boxes and arrows laid out in the direction it is written.
+  - Done when: "Dependency direction" in docs/architecture.md shows plumb-cli, plumb-core, plumb-app, plumb-ui and plumb-term as five boxes, left to right, with four arrows: from plumb-cli and plumb-app into plumb-core, and from plumb-app into plumb-ui and plumb-term.
+  - Milestone: M13
+  - Follows: RULE-QUIET-LOOK, RULE-FEW-DEPS, RULE-TOLERANT
+  - Needs: READ-1
+- **READ-11** A Mermaid diagram Plumb can't draw shows its source as a code block with one line saying why, never an error or a blank.
+  - Done when: a `sequenceDiagram` block shows as code under "Plumb draws Mermaid flowcharts only", and a flowchart with an unclosed `[` shows as code under the line and column of the problem.
+  - Milestone: M13
+  - Follows: RULE-TOLERANT
+  - Needs: READ-10
+
+## Notes
+
+READ-8 uses the tree-sitter highlighter that gpui-component already has for Source, with a short list of languages turned on (Rust, Bash, JSON, TOML, YAML, HTML, CSS, JavaScript, TypeScript, Python, Go and Markdown). The release app must stay under SHELL-7's 30 MB.
+
+READ-10 draws Mermaid without a web view or Node. `plumb-core` parses the flowchart subset (`flowchart` or `graph`, `TD`/`TB`/`LR`/`RL`/`BT`, nodes with `[ ]`, `( )`, `{ }` and `(( ))`, edges `-->`, `---`, `-.->`, `==>`, with or without `|label|`) into nodes and edges. The Read view lays them out in layers and paints them the way Tree paints its edges. Styling lines (`classDef`, `style`, `click`) are skipped.
