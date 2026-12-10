@@ -136,6 +136,11 @@ pub struct Plumb {
     /// The project panel's keyboard focus and the row it has selected (SHELL-12).
     pub panel_focus: FocusHandle,
     pub panel_sel: Option<String>,
+    /// The open right-click menu (MENU-1..4) and the focus it takes for its keys.
+    pub menu: Option<crate::menus::OpenMenu>,
+    pub menu_focus: FocusHandle,
+    /// The link under the mouse in Read, for its right-click menu (MENU-3).
+    pub link_under: Option<HoverKey>,
     pub tree_scroll: ScrollHandle,
     /// Set by Show in tree: the next tree frame scrolls the selected node into view (TREE-6).
     pub tree_reveal: bool,
@@ -170,6 +175,9 @@ impl Plumb {
             folded: Default::default(),
             panel_focus: cx.focus_handle(),
             panel_sel: None,
+            menu: None,
+            menu_focus: cx.focus_handle(),
+            link_under: None,
             tree_scroll: ScrollHandle::new(),
             tree_reveal: false,
             selected_issue: None,
@@ -660,5 +668,6 @@ impl Render for Plumb {
                 .with_priority(2)
             }))
             .children(self.render_hover_card(window, cx))
+            .children(self.render_menu(cx))
     }
 }

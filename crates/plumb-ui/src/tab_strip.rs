@@ -47,6 +47,7 @@ pub struct TabStrip {
     tabs: Vec<TabItem>,
     active: Option<usize>,
     on_select: Option<OnIndex>,
+    on_right_click: Option<crate::OnIndexRightClick>,
     on_close: Option<OnIndex>,
     trailing: Vec<AnyElement>,
 }
@@ -58,6 +59,7 @@ impl TabStrip {
             tabs,
             active,
             on_select: None,
+            on_right_click: None,
             on_close: None,
             trailing: vec![],
         }
@@ -65,6 +67,15 @@ impl TabStrip {
 
     pub fn on_select(mut self, f: impl Fn(usize, &mut Window, &mut App) + 'static) -> Self {
         self.on_select = Some(Rc::new(f));
+        self
+    }
+
+    /// A right-click on a tab, with where it happened (MENU-1).
+    pub fn on_right_click(
+        mut self,
+        f: impl Fn(usize, gpui_kit::Point<gpui_kit::Pixels>, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.on_right_click = Some(Rc::new(f));
         self
     }
 
@@ -102,6 +113,7 @@ impl RenderOnce for TabStrip {
                         let on = self.active == Some(i);
                         let select = self.on_select.clone();
                         let close = self.on_close.clone();
+                        let right = self.on_right_click.clone();
                         div()
                             .id(i)
                             .flex_none()
@@ -123,6 +135,12 @@ impl RenderOnce for TabStrip {
                                 d.child(div().text_color(t.text_muted).child("●"))
                             })
                             .when_some(select, |d, f| d.on_click(move |_, w, cx| f(i, w, cx)))
+                            .when_some(right, |d, f| {
+                                d.on_mouse_down(gpui_kit::MouseButton::Right, move |e, w, cx| {
+                                    cx.stop_propagation();
+                                    f(i, e.position, w, cx)
+                                })
+                            })
                             .when(tab.closable, |d| {
                                 let faint = t.text_faint;
                                 let hover = t.text;

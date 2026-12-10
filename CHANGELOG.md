@@ -12,6 +12,14 @@ Every release of Plumb, newest first. Versions follow [semantic versioning](http
 ### Added
 
 - `plumb migrate` moves a repo from the v0.1 layout to goals, features and specs, changing only files under `intent/`. A repo still in the old layout gets a single `old-layout` error that says to run it.
+- Right-click menus on tabs, project panel files, tree nodes and ID links in Read, with keyboard support (`plumb_ui::Menu`).
+- Folders in the project panel fold, and the panel moves with the arrow keys and Enter.
+- The terminal has a history scrollbar. The mouse wheel goes to a program that asked for the mouse, as arrows to a full-screen program, and otherwise scrolls the history; ⇧ + wheel always scrolls the history.
+
+### Fixed
+
+- Tree nodes stay on one line and end in "…" instead of being cut off, and Show in tree scrolls the node into view.
+- The dock can be dragged from 300 px up to half the window.
 
 ## [0.1.1] - 2026-12-10
 

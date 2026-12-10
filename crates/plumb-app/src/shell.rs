@@ -189,7 +189,17 @@ impl Plumb {
                 .on_click(cx.listener(move |this, _, w, cx| {
                     this.panel_sel = Some(open_path.clone());
                     this.open(&open_path, Goto::Top, w, cx);
-                }));
+                }))
+                .on_right_click({
+                    let me = cx.entity().downgrade();
+                    let path = path.clone();
+                    move |pos, w, cx| {
+                        let _ = me.update(cx, |this, cx| {
+                            this.panel_sel = Some(path.clone());
+                            this.show_menu(pos, crate::menus::for_file(&path), w, cx);
+                        });
+                    }
+                });
             if let Some(b) = badge {
                 row = row.badge(b);
             }
@@ -334,6 +344,17 @@ impl Plumb {
                     })
                     .on_close(move |i, _, cx| {
                         let _ = this2.update(cx, |this, cx| this.close_tab(i, cx));
+                    })
+                    .on_right_click({
+                        let me = cx.entity().downgrade();
+                        move |i, pos, w, cx| {
+                            let _ = me.update(cx, |this, cx| {
+                                let Some(path) = this.tabs.get(i).map(|t| t.path.clone()) else {
+                                    return;
+                                };
+                                this.show_menu(pos, crate::menus::for_tab(i, &path), w, cx);
+                            });
+                        }
                     }),
             )
             .child(

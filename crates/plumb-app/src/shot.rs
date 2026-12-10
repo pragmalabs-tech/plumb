@@ -118,6 +118,22 @@ pub fn run(view: Entity<Plumb>, window: &mut Window, cx: &mut App) {
                             }
                             cx.notify();
                         }
+                        // `menu tab 0`, `menu file PATH` or `menu node ID`, opened at 600,300.
+                        "menu" => {
+                            let (what, rest) = arg.split_once(' ').unwrap_or((arg.as_str(), ""));
+                            let items = match what {
+                                "tab" => rest.parse::<usize>().ok().and_then(|i| {
+                                    let path = this.tabs.get(i)?.path.clone();
+                                    Some(crate::menus::for_tab(i, &path))
+                                }),
+                                "file" => Some(crate::menus::for_file(rest)),
+                                "node" => Some(crate::menus::for_node(&rest.into(), "x.md:1")),
+                                _ => None,
+                            };
+                            if let Some(items) = items {
+                                this.show_menu(point(px(600.), px(300.)), items, window, cx);
+                            }
+                        }
                         "select" => {
                             this.selected_node = Some(arg.as_str().into());
                             this.tree_reveal = true;

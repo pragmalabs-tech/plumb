@@ -7,6 +7,7 @@ pub mod bars;
 pub mod button;
 pub mod chip;
 pub mod hover_card;
+pub mod menu;
 pub mod pill;
 pub mod rich_text;
 pub mod row;
@@ -20,6 +21,7 @@ pub use bars::{status_bar, title_bar};
 pub use button::{Button, ButtonKind};
 pub use chip::Chip;
 pub use hover_card::HoverCard;
+pub use menu::{Menu, MenuItem};
 pub use pill::Pill;
 pub use rich_text::{Look, RichText, Span, TextBase};
 pub use row::Row;
@@ -37,3 +39,8 @@ use gpui_kit::{App, ClickEvent, Window};
 pub type OnClick = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 /// A handler that gets the index of the item that was picked.
 pub type OnIndex = Rc<dyn Fn(usize, &mut Window, &mut App)>;
+/// A right-click: where it happened, in window coordinates, for placing a menu.
+pub type OnRightClick = Rc<dyn Fn(gpui_kit::Point<gpui_kit::Pixels>, &mut Window, &mut App)>;
+/// A right-click on the item at an index.
+pub type OnIndexRightClick =
+    Rc<dyn Fn(usize, gpui_kit::Point<gpui_kit::Pixels>, &mut Window, &mut App)>;

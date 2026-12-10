@@ -3,6 +3,7 @@
 
 mod app;
 mod issues;
+mod menus;
 mod panel;
 mod present;
 mod project;

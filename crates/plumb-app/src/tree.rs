@@ -336,6 +336,23 @@ impl Plumb {
                     let _ = w.update(cx, |this, cx| {
                         this.tree_click(&id2, ev.click_count(), win, cx)
                     });
+                })
+                .on_mouse_down(MouseButton::Right, {
+                    let w = this.clone();
+                    let id = id.clone();
+                    let place = format!("{}:{}", n.file, n.span.map_or(1, |s| s.line));
+                    move |ev, win, cx| {
+                        cx.stop_propagation();
+                        let _ = w.update(cx, |this, cx| {
+                            this.selected_node = Some(id.clone());
+                            this.show_menu(
+                                ev.position,
+                                crate::menus::for_node(&id, &place),
+                                win,
+                                cx,
+                            )
+                        });
+                    }
                 });
             let title = n.title.clone().unwrap_or_else(|| n.id.to_string());
             let el = match kind {

@@ -83,7 +83,10 @@ impl Plumb {
                         HoverKey::Link(p2.clone(), l)
                     }
                 });
-                let _ = hover.update(cx, |this, cx| this.hover_at(key, pos, cx));
+                let _ = hover.update(cx, |this, cx| {
+                    this.link_under = key.clone();
+                    this.hover_at(key, pos, cx)
+                });
             })
     }
 
@@ -143,6 +146,15 @@ impl Plumb {
                     .max_w(px(780.))
                     .rounded(px(3.))
                     .when(flash == Some(bi), |d| d.bg(t.bg_selected))
+                    .on_mouse_down(
+                        MouseButton::Right,
+                        cx.listener(|this, ev: &MouseDownEvent, w, cx| {
+                            if let Some(items) = this.link_menu(cx) {
+                                cx.stop_propagation();
+                                this.show_menu(ev.position, items, w, cx);
+                            }
+                        }),
+                    )
                     .on_mouse_down(MouseButton::Left, move |_, _, cx| {
                         let _ = me.update(cx, |this, _| {
                             if let Some(tab) = this.tabs.get_mut(ix) {
@@ -312,6 +324,24 @@ impl Plumb {
         };
         self.hover = Default::default();
         self.go_to(&l.to, window, cx);
+    }
+
+    /// The right-click menu for the ID link under the mouse, if there is one (MENU-3).
+    fn link_menu(
+        &mut self,
+        cx: &mut Context<Self>,
+    ) -> Option<Vec<(plumb_ui::MenuItem, crate::menus::Cmd)>> {
+        let Some(HoverKey::Link(path, l)) = self.link_under.clone() else {
+            return None;
+        };
+        let ix = self.tabs.iter().position(|t| t.path == path)?;
+        let doc = self.doc(ix, cx)?;
+        match &doc.links.get(l)?.to {
+            LinkTo::Node { id, file, line } => {
+                Some(crate::menus::for_node(id, &format!("{file}:{line}")))
+            }
+            _ => None,
+        }
     }
 
     pub fn go_to(&mut self, to: &LinkTo, window: &mut Window, cx: &mut Context<Self>) {

@@ -292,6 +292,22 @@ impl Render for Gallery {
                         ),
                     )
                     .child(
+                        section("Menu", cx).child(
+                            div().w(px(220.)).child(
+                                plumb_ui::Menu::new(
+                                    "menu",
+                                    vec![
+                                        plumb_ui::MenuItem::new("Open"),
+                                        plumb_ui::MenuItem::new("Show in tree"),
+                                        plumb_ui::MenuItem::new("Copy ID").separated(),
+                                        plumb_ui::MenuItem::new("Send to terminal"),
+                                    ],
+                                )
+                                .highlight(Some(1)),
+                            ),
+                        ),
+                    )
+                    .child(
                         section("Status bar", cx).child(
                             status_bar(cx)
                                 .child(div().text_color(t.warn).child("⚠ 9 issues"))

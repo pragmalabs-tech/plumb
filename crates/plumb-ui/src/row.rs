@@ -9,9 +9,9 @@ use gpui_kit::{
     RenderOnce, StatefulInteractiveElement, Styled, Window, div, px,
 };
 
-use crate::OnClick;
 use crate::theme::theme;
 use crate::tokens::size;
+use crate::{OnClick, OnRightClick};
 
 #[derive(IntoElement)]
 pub struct Row {
@@ -22,6 +22,7 @@ pub struct Row {
     children: Vec<AnyElement>,
     badge: Option<AnyElement>,
     on_click: Option<OnClick>,
+    on_right_click: Option<OnRightClick>,
 }
 
 impl Row {
@@ -34,6 +35,7 @@ impl Row {
             children: vec![],
             badge: None,
             on_click: None,
+            on_right_click: None,
         }
     }
 
@@ -61,6 +63,17 @@ impl Row {
     /// Called for every click; `ClickEvent::click_count` tells a double-click.
     pub fn on_click(mut self, f: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
         self.on_click = Some(Rc::new(f));
+        self
+    }
+}
+
+impl Row {
+    /// A right-click on the row, with where it happened (MENU-2).
+    pub fn on_right_click(
+        mut self,
+        f: impl Fn(gpui_kit::Point<gpui_kit::Pixels>, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.on_right_click = Some(Rc::new(f));
         self
     }
 }
@@ -109,6 +122,12 @@ impl RenderOnce for Row {
             .children(self.badge)
             .when_some(self.on_click, |d, f| {
                 d.on_click(move |e, w, cx| f(e, w, cx))
+            })
+            .when_some(self.on_right_click, |d, f| {
+                d.on_mouse_down(gpui_kit::MouseButton::Right, move |e, w, cx| {
+                    cx.stop_propagation();
+                    f(e.position, w, cx)
+                })
             })
     }
 }

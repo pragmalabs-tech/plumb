@@ -124,6 +124,27 @@ The prompts come from `docs/fix-guide.md`, one section per issue code. The engin
 | Mouse wheel | Scrolls the history. In a program that asked for the mouse, the program gets the wheel instead; in a full-screen program that didn't (`less`), it gets ↑/↓. ⇧ + wheel always scrolls the history |
 | Scrollbar | A thin thumb on the right edge when there is history above. Dragging it scrolls through the history; typing returns to the prompt |
 
+### Right-click menus
+
+One look everywhere (`plumb_ui::Menu`): placed at the click and kept inside the window. ↑/↓ move the highlight and wrap, Enter picks it, Esc or a click outside closes the menu.
+
+| Target | Item | Result |
+|---|---|---|
+| Tab | Close | Closes that tab |
+| Tab | Close others | Closes every tab but that one |
+| Tab | Close to the right | Closes the tabs after that one |
+| Tab | Copy path | Puts the repo-relative path on the clipboard |
+| Tab | Reveal in project panel | Unfolds the folders holding the file, selects it in the panel and focuses the panel |
+| Project panel file | Open | Same as a click |
+| Project panel file | Open in Source | Opens the file and shows Source |
+| Project panel file | Copy path | Puts the repo-relative path on the clipboard |
+| Project panel file | Send to terminal | Types the path at the prompt. Never presses Enter |
+| Project panel file | Reveal in Finder | Shows the file selected in Finder |
+| Tree node or ID link in Read | Open | Opens the file at that ID in Read |
+| Tree node or ID link in Read | Show in tree | Selects the node in Tree and scrolls it into view |
+| Tree node or ID link in Read | Copy ID | Puts the ID on the clipboard |
+| Tree node or ID link in Read | Send to terminal | Types `path:line` at the prompt. Never presses Enter |
+
 ## Keyboard
 
 | Key | Action |
