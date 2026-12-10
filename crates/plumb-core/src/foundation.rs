@@ -203,11 +203,39 @@ pub fn rules(text: &str, md: &Md, ix: &LineIndex, file: &mut FileModel) {
     }
 }
 
+/// The how words `says-how` uses when no glossary has a `## How words` section
+/// (format-spec §11.21). Specific names come first, so they win under list order.
+pub const DEFAULT_HOW_WORDS: &[&str] = &[
+    "Redis",
+    "Postgres",
+    "MySQL",
+    "MongoDB",
+    "Kafka",
+    "SQL",
+    "database",
+    "cache",
+    "queue",
+    "endpoint",
+    "schema",
+    "JSON",
+    "cron",
+    "microservice",
+];
+
 /// `glossary.md`: comma-separated words in list items under `## How words`.
+/// A `## How words` heading, even with no items, means the repo has its own list.
 pub fn how_words(text: &str, md: &Md, file: &mut FileModel) {
+    let has_section = md
+        .headings
+        .iter()
+        .any(|h| h.level == 2 && h.text.eq_ignore_ascii_case("how words"));
+    if !has_section {
+        return;
+    }
+    let words = file.facts.how_words.get_or_insert_with(Vec::new);
     for item in md.items_in("how words") {
         let (line, _) = md::item_line(text, item);
-        file.facts.how_words.extend(
+        words.extend(
             line.split(',')
                 .map(str::trim)
                 .filter(|w| !w.is_empty())

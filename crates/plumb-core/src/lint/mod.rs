@@ -129,12 +129,18 @@ fn needs_design(ctx: &Ctx, out: &mut Vec<Issue>) {
 }
 
 fn says_how(ctx: &Ctx, out: &mut Vec<Issue>) {
-    let words: Vec<&str> = ctx
+    // A repo's own lists replace the built-in starter list (format-spec §11.21).
+    let own: Vec<&Vec<String>> = ctx
         .files
         .values()
         .filter(|f| f.kind == FileKind::Glossary)
-        .flat_map(|f| f.facts.how_words.iter().map(String::as_str))
+        .filter_map(|f| f.facts.how_words.as_ref())
         .collect();
+    let words: Vec<&str> = if own.is_empty() {
+        foundation::DEFAULT_HOW_WORDS.to_vec()
+    } else {
+        own.into_iter().flatten().map(String::as_str).collect()
+    };
     if words.is_empty() {
         return;
     }

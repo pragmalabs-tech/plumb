@@ -4,6 +4,10 @@ Every release of Plumb, newest first. Versions follow [semantic versioning](http
 
 ## Unreleased
 
+### Changed
+
+- `says-how` works in a repo whose glossary has no `## How words`, using a built-in starter list (Redis, database, cache, queue, endpoint and others). A repo's own `## How words` replaces it, and an empty one turns it off (format-spec §11.21).
+
 ## [0.1.1] - 2026-12-10
 
 The first published release: it contains everything listed under 0.1.0 below, which was tagged but never published.

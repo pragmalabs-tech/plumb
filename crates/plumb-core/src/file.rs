@@ -128,7 +128,8 @@ pub struct Facts {
     pub statuses: Vec<StatusDef>,
     pub has_ledger: bool,
     pub ledger: Vec<LedgerRow>,
-    pub how_words: Vec<String>,
+    /// `None` when the file has no `## How words` section.
+    pub how_words: Option<Vec<String>>,
     pub rule_sources: Vec<RuleSource>,
     pub whats: Vec<WhatFacts>,
     /// A design with at least one `data-what`.

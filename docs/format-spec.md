@@ -172,7 +172,7 @@ The source section is the text from the heading line up to the next heading at t
 ### 5.4 `glossary.md`
 
 - `## Terms`: a list of bold terms with a definition each. Hover on a term shows it (later).
-- `## How words`: a comma-separated list. A what's text or `Done when` containing one of these words is reported as `says-how`. Matching is whole-word and case-insensitive. Text under `## Notes` is ignored.
+- `## How words`: a comma-separated list. A what's text or `Done when` containing one of these words is reported as `says-how`. Matching is whole-word and case-insensitive. Text under `## Notes` is ignored. With no `## How words` section, a built-in starter list is used (§11.21).
 
 ### 5.5 `journeys.md`
 
@@ -309,3 +309,4 @@ These close gaps found by checking the spec against `examples/shopfront`. Each o
 18. **`journey:`** in a feature's frontmatter gives a `mentions` edge to the journey, and is a `broken-link` when no journey has that name.
 19. **Milestones** (added after Plumb's first pass over its own intent, FORMAT-1). A what ships in its own `Milestone:`, else its feature's `milestone:`, else none. Names sort naturally: runs of digits compare as numbers and the rest compares ignoring case, so `M1` < `M1.5` < `M2` < `M10` and `v1.2` < `v1.10`. `needs-later` compares two whats only when both have a milestone. `plumb plan` lists whats by milestone, with no milestone last.
 20. **Lint levels and evidence without PRs** (FORMAT-2, FORMAT-3). `intent.toml` `[lint]` maps a code to `error`, `warning` or `off`; an unknown code or level makes the file invalid, and defaults are used. `unfollowed-rule` is off unless turned on, because a new repo often writes rules before the whats that follow them. A `mentions` edge doesn't count as following. `commit SHA` lets work done without pull requests, such as solo or local work, prove `built`; the hash is the commit whose `What:` trailer names the what.
+21. **Default how words** (WORDING-1). When no glossary has a `## How words` heading, or there is no glossary, `says-how` uses a built-in starter list, in this order: Redis, Postgres, MySQL, MongoDB, Kafka, SQL, database, cache, queue, endpoint, schema, JSON, cron, microservice. A `## How words` heading replaces it entirely, even with no list items, so a repo can keep its own words or none. `[lint] says-how = "off"` turns the check off.

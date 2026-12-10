@@ -281,6 +281,60 @@ mod says_how {
         assert_eq!(got, vec![Code::SaysHow]);
     }
 
+    // WORDING-1: a glossary with no `## How words` falls back to the starter list.
+    #[test]
+    fn starter_list_without_how_words() {
+        let bare = (
+            "intent/_foundation/glossary.md",
+            "# Glossary\n\n## Terms\n\n- **Coupon** A code.\n",
+        );
+        let got = issues(&repo(
+            "- **F-1** Cache coupon checks in Redis.\n  - Done when: a customer sees the discount.\n",
+            "",
+            &[bare],
+        ));
+        assert_eq!(
+            got,
+            vec![(Code::SaysHow, "intent/what/f.md".into(), 13, 34)]
+        );
+    }
+
+    #[test]
+    fn starter_list_without_glossary() {
+        let mut files = repo(
+            "- **F-1** Store orders in a database.\n  - Done when: it works.\n",
+            "",
+            &[],
+        );
+        files.retain(|(p, _)| p != "intent/_foundation/glossary.md");
+        assert_eq!(codes(&files), vec![Code::SaysHow]);
+    }
+
+    #[test]
+    fn own_list_replaces_starter_list() {
+        // "database" is a starter word, but this repo's list only has Redis, cache, table.
+        let got = codes(&repo(
+            "- **F-1** Store orders in a database.\n  - Done when: it works.\n",
+            "",
+            &[],
+        ));
+        assert_eq!(got, vec![]);
+    }
+
+    #[test]
+    fn empty_how_words_section_reports_nothing() {
+        let empty = (
+            "intent/_foundation/glossary.md",
+            "# Glossary\n\n## How words\n\nNone here.\n",
+        );
+        let got = codes(&repo(
+            "- **F-1** Cache coupon checks in Redis.\n  - Done when: it works.\n",
+            "",
+            &[empty],
+        ));
+        assert_eq!(got, vec![]);
+    }
+
     #[test]
     fn whole_words_and_notes_are_fine() {
         let whats = "- **F-1** Results are redistributable.\n  - Done when: it works.\n\n## Notes\n\nWe use Redis.\n";
