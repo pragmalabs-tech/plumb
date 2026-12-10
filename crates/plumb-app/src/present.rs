@@ -149,6 +149,8 @@ pub struct DesignCard {
     pub features: Vec<String>,
     /// Its file's issues that aren't ignored: index into `Graph::issues`, and the message.
     pub issues: Vec<(usize, String)>,
+    /// How far it has got: the least advanced status among the specs it shows (DESIGNS-3).
+    pub status: Option<String>,
     pub short_id: Option<String>,
     pub states: Vec<String>,
     /// The specs it shows, from its states or from their `Design:` lines, then the rules
@@ -158,7 +160,8 @@ pub struct DesignCard {
 }
 
 /// Every design in the repo, in graph order (by file).
-pub fn design_cards(g: &Graph) -> Vec<DesignCard> {
+/// `statuses` is the repo's status order (`Workspace::status_order`).
+pub fn design_cards(g: &Graph, statuses: &[String]) -> Vec<DesignCard> {
     use plumb_core::EdgeKind;
     g.nodes
         .iter()
@@ -169,6 +172,7 @@ pub fn design_cards(g: &Graph) -> Vec<DesignCard> {
                     name: n.id.to_string(),
                     features: vec![],
                     issues: vec![],
+                    status: None,
                     short_id: None,
                     states: vec![],
                     specs: vec![],
@@ -208,10 +212,18 @@ pub fn design_cards(g: &Graph) -> Vec<DesignCard> {
                 .filter(|(_, i)| !i.ignored && *i.file == *n.file)
                 .map(|(ix, i)| (ix, i.message.clone()))
                 .collect();
+            let rank = |s: &str| statuses.iter().position(|o| o == s).unwrap_or(usize::MAX);
+            let status = specs
+                .iter()
+                .filter_map(|id| what(g.node(id)?))
+                .filter(|w| !w.retired)
+                .map(|w| w.status.to_string())
+                .min_by_key(|s| rank(s));
             DesignCard {
                 name: n.id.to_string(),
                 features,
                 issues,
+                status,
                 short_id: d.short_id.clone(),
                 states: d.states.iter().map(|s| s.name.clone()).collect(),
                 specs,
@@ -322,7 +334,7 @@ mod tests {
         let root =
             std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/shopfront");
         let ws = plumb_core::Workspace::open(&root).expect("fixture opens");
-        let cards = design_cards(ws.graph());
+        let cards = design_cards(ws.graph(), &ws.status_order());
         let names: Vec<&str> = cards.iter().map(|c| c.name.as_str()).collect();
         assert_eq!(
             names,
@@ -341,6 +353,9 @@ mod tests {
         assert_eq!(coupon.specs, ["CHECKOUT-5", "CHECKOUT-6"]);
         assert_eq!(coupon.rules, ["RULE-A11Y", "RULE-COPY"]);
         assert!(cards[2].specs.is_empty());
+        // DESIGNS-3: CHECKOUT-5 is built but CHECKOUT-6 an idea, so coupon-field is an idea.
+        let status: Vec<Option<&str>> = cards.iter().map(|c| c.status.as_deref()).collect();
+        assert_eq!(status, [Some("live"), Some("idea"), None, Some("agreed")]);
     }
 
     #[test]
@@ -349,7 +364,7 @@ mod tests {
             std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/shopfront");
         let ws = plumb_core::Workspace::open(&root).expect("fixture opens");
         let g = ws.graph();
-        let cards = design_cards(g);
+        let cards = design_cards(g, &ws.status_order());
         let groups: Vec<(String, Vec<&str>)> = design_groups(g, &cards)
             .into_iter()
             .map(|(_, title, ix)| (title, ix.iter().map(|&i| cards[i].name.as_str()).collect()))

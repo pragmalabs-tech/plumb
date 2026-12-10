@@ -221,6 +221,15 @@ impl Workspace {
     }
 
     /// The Read view of a Markdown file: blocks with styled spans and resolved links.
+    /// The status names in order, from `statuses.md` or the defaults (idea → agreed → built
+    /// → live → retired).
+    pub fn status_order(&self) -> Vec<String> {
+        crate::link::status_defs(&self.files)
+            .into_iter()
+            .map(|s| s.name)
+            .collect()
+    }
+
     pub fn render(&self, path: &str) -> Option<crate::render::Doc> {
         let text = self.text(path).or_else(|| self.doc_text(path))?;
         Some(self.render_text(path, text))

@@ -3,7 +3,7 @@
 
 use gpui_kit::*;
 use plumb_core::NodeKind;
-use plumb_ui::{caption, id_label, mono, theme};
+use plumb_ui::{Pill, caption, id_label, mono, theme};
 
 use crate::app::{Plumb, View};
 use crate::present;
@@ -17,7 +17,7 @@ impl Plumb {
             return div().into_any_element();
         };
         let g = p.ws.graph();
-        let cards = present::design_cards(g);
+        let cards = present::design_cards(g, &p.ws.status_order());
         let components = g
             .nodes
             .iter()
@@ -187,7 +187,18 @@ fn design_card(
         .border_1()
         .border_color(t.border)
         .bg(t.bg_panel)
-        .child(mono(format!("{}.html", c.name), cx).text_color(t.text))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .child(mono(format!("{}.html", c.name), cx).text_color(t.text))
+                .child(div().flex_1())
+                .children(
+                    c.status
+                        .as_ref()
+                        .map(|s| Pill::new(s.clone(), present::tone(s))),
+                ),
+        )
         .child(
             div()
                 .text_size(px(12.))

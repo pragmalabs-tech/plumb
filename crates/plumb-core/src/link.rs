@@ -71,6 +71,20 @@ fn default_statuses() -> Vec<StatusDef> {
     .collect()
 }
 
+/// The repo's statuses in order: `statuses.md`'s list, or the defaults when it has none.
+pub fn status_defs(files: &BTreeMap<RelPath, FileModel>) -> Vec<StatusDef> {
+    let statuses: Vec<StatusDef> = files
+        .values()
+        .filter(|f| f.kind == FileKind::Statuses)
+        .flat_map(|f| f.facts.statuses.iter().cloned())
+        .collect();
+    if statuses.is_empty() {
+        default_statuses()
+    } else {
+        statuses
+    }
+}
+
 /// `intent.toml` `[lint]`: drop codes that are off, and set the severity of the rest.
 fn apply_levels(issues: &mut Vec<Issue>, config: &Config) {
     use crate::model::Severity;
@@ -101,14 +115,7 @@ pub fn build(
     }
 
     // Foundation facts.
-    let mut statuses: Vec<StatusDef> = files
-        .values()
-        .filter(|f| f.kind == FileKind::Statuses)
-        .flat_map(|f| f.facts.statuses.iter().cloned())
-        .collect();
-    if statuses.is_empty() {
-        statuses = default_statuses();
-    }
+    let statuses = status_defs(files);
     let ledger: Vec<(RelPath, LedgerRow)> = files
         .values()
         .filter(|f| f.kind == FileKind::Ledger)
