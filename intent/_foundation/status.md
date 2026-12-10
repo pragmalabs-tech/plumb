@@ -101,6 +101,7 @@ Plumb's own ledger. Until the GitHub Action exists, whoever lands the work adds 
 | TREE-6 | built | 2026-12-10 | commit 8ef3052 |
 | SHELL-9 | built | 2026-12-10 | commit 5f1aca6 |
 | SHELL-12 | built | 2026-12-10 | commit 5f1aca6 |
+| SHELL-13 | built | 2026-12-10 | commit bc57fd9 |
 | SHELL-10 | built | 2026-12-10 | commit 693a8bb |
 | TERM-9 | built | 2026-12-10 | commit 11cb9ca |
 | MENU-1 | built | 2026-12-10 | commit 56be4a3 |
