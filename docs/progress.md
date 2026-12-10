@@ -23,6 +23,8 @@
 
 - **M9–M12 (on branch `goal-feature-spec`).** Format v0.2: goals, features and specs, with `plumb migrate`. Right-click menus, folding and keyboard in the project panel, a dock up to half the window, the layout kept per repo, a terminal scrollbar and xterm wheel rules. Docs in the panel (read-only), rule Sources opening at their section, Plumb's v1 screens in `intent/designs/`. Decision records with `Decided by:` and `open-decision`. `plumb agent-rules [--write]` and a Stop hook (`plumb still`) for Fix with Claude.
 
+- **M13 (on branch `designs-view`).** Double-click on the title bar zooms (SHELL-13). The Designs view shows a card per design (DESIGNS-1; DESIGNS-2..8 next). Read highlights code blocks by language with a Copy bar and sideways scroll (READ-8, READ-9), and draws Mermaid flowcharts natively (READ-10, READ-11).
+
 ## Next
 
 - Release v0.2.0: the format change breaks v0.1 repos, so the notes must point at `plumb migrate`.
@@ -50,3 +52,5 @@
 - 2026-12-10: `claude` in a trusted folder is a full-screen app (alternate screen, SGR mouse), so its history is its own: the wheel must reach it as mouse reports, which TERM-8 sends. Checked by rendering a recorded session with 60 wheel-ups.
 - 2026-12-10: The app's layout state lives in `~/Library/Application Support/Plumb/state.json`, never in the repo (v1-scope "Decided defaults").
 - 2026-12-10: App views are `impl Plumb` blocks in `read.rs`, `source.rs`, `tree.rs`, `issues.rs` sharing one state, instead of separate `MainView` entities. Less plumbing for four views; split if a view grows its own state.
+- 2026-12-10: Mermaid is drawn natively from a parsed flowchart subset, not a web view or Node: no new dependency, and the app stays small (RULE-FEW-DEPS). Other diagram types show as code.
+- 2026-12-10: Monospace text has ligatures off, so code shows exactly what is written.
