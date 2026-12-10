@@ -46,3 +46,5 @@ Plumb's own ledger. Until the GitHub Action exists, whoever lands the work adds 
 | PARSE-7 | built | 2026-12-10 | commit dff9d53 |
 | SELF-1 | built | 2026-12-10 | commit dff9d53 |
 | SELF-2 | built | 2026-12-10 | commit dff9d53 |
+| SELF-3 | built | 2026-12-10 | commit 1a5dd51 |
+| SELF-5 | built | 2026-12-10 | commit 1a5dd51 |
