@@ -90,3 +90,4 @@ Plumb's own ledger. Until the GitHub Action exists, whoever lands the work adds 
 | GUIDE-7 | built | 2026-12-10 | commit 8ca85a5 |
 | RELEASE-3 | built | 2026-12-10 | commit 8cbdfd3 |
 | RELEASE-5 | built | 2026-12-10 | commit 6f2b22a |
+| WORDING-1 | built | 2026-12-10 | commit d5dc2f4 |
