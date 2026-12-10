@@ -17,6 +17,8 @@ pub struct Config {
     /// Severity per lint code, as written in `[lint]`: `error`, `warning` or `off`
     /// (format-spec §11.20).
     pub lint: BTreeMap<String, String>,
+    /// Folders of docs to list and read, repo-relative (DOCS-1, format-spec §8).
+    pub docs: Vec<String>,
 }
 
 impl Default for Config {
@@ -26,6 +28,7 @@ impl Default for Config {
             component_prefix: "sf-".into(),
             evidence: BTreeMap::new(),
             lint: BTreeMap::new(),
+            docs: vec!["docs".into()],
         }
     }
 }
@@ -36,6 +39,7 @@ struct Raw {
     component_prefix: Option<String>,
     evidence: Option<BTreeMap<String, String>>,
     lint: Option<BTreeMap<String, String>>,
+    docs: Option<Vec<String>>,
 }
 
 impl Config {
@@ -51,6 +55,13 @@ impl Config {
         }
         if let Some(e) = raw.evidence {
             c.evidence.extend(e);
+        }
+        if let Some(d) = raw.docs {
+            c.docs = d
+                .iter()
+                .map(|f| f.trim_matches('/').to_owned())
+                .filter(|f| !f.is_empty())
+                .collect();
         }
         for (code, level) in raw.lint.unwrap_or_default() {
             if crate::model::Code::parse(&code).is_none() {
@@ -88,6 +99,15 @@ mod tests {
         assert_eq!(c.lint["unfollowed-rule"], "warning");
         assert!(Config::from_toml("[lint]\nnope = \"off\"\n").is_err());
         assert!(Config::from_toml("[lint]\nsays-how = \"loud\"\n").is_err());
+    }
+
+    #[test]
+    fn docs_folders() {
+        assert_eq!(Config::default().docs, ["docs"]);
+        let c = Config::from_toml("docs = [\"handbook/\", \"notes\"]\n").unwrap();
+        assert_eq!(c.docs, ["handbook", "notes"]);
+        assert!(Config::from_toml("docs = []\n").unwrap().docs.is_empty());
+        assert!(Config::from_toml("docs = \"handbook\"\n").is_err());
     }
 
     #[test]

@@ -55,6 +55,7 @@ Each control has a defined result. If you can't say what a button does in one li
 | ↑ ↓ (panel focused) | Moves the selection one row |
 | → / ← (panel focused) | On a folder: unfolds / folds it, or steps into it / to the folder above when it already is. On a file, ← goes to its folder |
 | Enter (panel focused) | Opens the selected file, or folds or unfolds the selected folder |
+| Docs section | Below the intent, the Markdown files in the docs folders (`docs/`, or the folders `docs` names in `intent.toml`), with the same clicks and keys. A doc opens in Read with its hashtags as links; its Source can't be changed, and ⌘S writes nothing |
 
 ### Read view (default for `.md`)
 

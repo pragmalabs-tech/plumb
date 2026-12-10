@@ -68,6 +68,38 @@ pub fn entries(files: &[String], root: &str, folded: &BTreeSet<String>) -> Vec<E
     out
 }
 
+/// The intent rows, then the docs rows (DOCS-1), and where the docs start. Docs folders sit
+/// at depth 0 like the intent root, and their keys are repo paths such as `docs` or
+/// `docs/adr`, which is also what [`ancestors`] gives for a doc.
+pub fn with_docs(
+    files: &[String],
+    root: &str,
+    doc_files: &[String],
+    folded: &BTreeSet<String>,
+) -> (Vec<Entry>, usize) {
+    let mut out = entries(files, root, folded);
+    let start = out.len();
+    out.extend(entries(doc_files, "", folded).into_iter().map(|e| match e {
+        Entry::Dir {
+            key,
+            name,
+            depth,
+            folded,
+        } => Entry::Dir {
+            key,
+            name,
+            depth: depth - 1,
+            folded,
+        },
+        Entry::File { path, name, depth } => Entry::File {
+            path,
+            name,
+            depth: depth - 1,
+        },
+    }));
+    (out, start)
+}
+
 /// The folder keys that hold `path`, outermost first: `intent/a/b/x.md` → `a`, `a/b`.
 pub fn ancestors(path: &str, root: &str) -> Vec<String> {
     let rel = path.strip_prefix(&format!("{root}/")).unwrap_or(path);
@@ -148,6 +180,34 @@ pub fn key(entries: &[Entry], sel: Option<&str>, key: &str) -> Action {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn docs_follow_the_intent_rows_and_fold() {
+        use super::{Entry, with_docs};
+        let files = vec!["intent/a.md".to_owned()];
+        let docs = vec!["docs/adr/1.md".to_owned(), "docs/spec.md".to_owned()];
+        let (all, start) = with_docs(&files, "intent", &docs, &Default::default());
+        assert_eq!(start, 1);
+        let ids: Vec<&str> = all.iter().map(Entry::id).collect();
+        assert_eq!(
+            ids,
+            [
+                "intent/a.md",
+                "docs",
+                "docs/adr",
+                "docs/adr/1.md",
+                "docs/spec.md"
+            ]
+        );
+        assert!(matches!(all.get(1), Some(Entry::Dir { depth: 0, name, .. }) if name == "docs"));
+        let folded = ["docs/adr".to_owned()].into_iter().collect();
+        let (all, _) = with_docs(&files, "intent", &docs, &folded);
+        assert_eq!(all.len(), 4);
+        assert_eq!(
+            super::ancestors("docs/adr/1.md", "intent"),
+            ["docs", "docs/adr"]
+        );
+    }
+
     use super::*;
 
     fn files() -> Vec<String> {

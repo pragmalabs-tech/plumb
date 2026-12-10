@@ -216,6 +216,25 @@ pub fn parse_file(path: &str, text: &str, config: &Config) -> FileModel {
     file
 }
 
+/// The links in a Markdown file that is not an intent file, such as a doc (DOCS-2): hashtags
+/// and relative links, so Read can show them. It defines nothing and is never linted.
+pub fn doc_links(path: &str, text: &str) -> FileModel {
+    let mut file = FileModel {
+        path: path.into(),
+        kind: FileKind::Other,
+        hash: text_hash(text),
+        nodes: Vec::new(),
+        refs: Vec::new(),
+        facts: Facts::default(),
+        issues: Vec::new(),
+        ignores: Vec::new(),
+    };
+    let ix = LineIndex::new(text);
+    let md = Md::parse(text);
+    prose_links(text, &md, &ix, &mut file);
+    file
+}
+
 /// `<!-- intent: ignore <code> -->` lines: they silence the line below (format-spec §11.12).
 fn ignores(text: &str) -> Vec<(u32, Code)> {
     let mut out = Vec::new();

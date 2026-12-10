@@ -1,6 +1,6 @@
 //! Dev only (feature `shot`): play `PLUMB_STEPS` and save frames to `PLUMB_SHOT` (a folder).
 //! Steps are separated by `|`: `open PATH`, `goto ID`, `view read|tree|issues`, `source`,
-//! `hover LABEL`, `select ID`, `fold KEY`, `dock WIDTH`, `menu WHAT ARG`, `focus panel`, `key NAME`, `issue N`, `type TEXT`, `wait MS`, `shot NAME`, `quit`.
+//! `hover LABEL`, `select ID`, `fold KEY`, `dock WIDTH`, `save`, `menu WHAT ARG`, `focus panel`, `key NAME`, `issue N`, `type TEXT`, `wait MS`, `shot NAME`, `quit`.
 
 use std::path::PathBuf;
 use std::time::Duration;
@@ -97,6 +97,7 @@ pub fn run(view: Entity<Plumb>, window: &mut Window, cx: &mut App) {
                             cx,
                         ),
                         "source" => this.toggle_source(window, cx),
+                        "save" => this.save(window, cx),
                         "hover" => {
                             let ix = this.active;
                             if let Some(doc) = this.doc(ix, cx)

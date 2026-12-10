@@ -14,6 +14,7 @@ Every release of Plumb, newest first. Versions follow [semantic versioning](http
 - `plumb migrate` moves a repo from the v0.1 layout to goals, features and specs, changing only files under `intent/`. A repo still in the old layout gets a single `old-layout` error that says to run it.
 - Right-click menus on tabs, project panel files, tree nodes and ID links in Read, with keyboard support (`plumb_ui::Menu`).
 - Folders in the project panel fold, and the panel moves with the arrow keys and Enter.
+- A Docs section in the project panel lists the repo's docs (`docs = [...]` in `intent.toml`, `docs/` by default). Docs open read-only, with their hashtags as links.
 - Plumb reopens a repo as it was left: open tabs, dock width and folded folders. The state is kept outside the repo.
 - The terminal has a history scrollbar. The mouse wheel goes to a program that asked for the mouse, as arrows to a full-screen program, and otherwise scrolls the history; ⇧ + wheel always scrolls the history.
 

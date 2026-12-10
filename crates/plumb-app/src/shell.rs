@@ -105,10 +105,22 @@ impl Plumb {
             .map(|t| t.path.clone())
             .filter(|_| self.view == View::Read);
         let mut rows: Vec<AnyElement> = vec![];
-        let entries = crate::panel::entries(&p.files, &root, &self.folded);
+        let (entries, docs_start) =
+            crate::panel::with_docs(&p.files, &root, &p.doc_files, &self.folded);
         let focused = self.panel_focus.is_focused(window);
         let keyed = |id: &str| focused && self.panel_sel.as_deref() == Some(id);
         for (n, e) in entries.iter().cloned().enumerate() {
+            if n == docs_start {
+                // DOCS-1: the docs folders, below the intent, read-only.
+                rows.push(
+                    div()
+                        .mt(px(12.))
+                        .mb(px(2.))
+                        .px(px(10.))
+                        .child(caption("Docs", cx))
+                        .into_any_element(),
+                );
+            }
             let (path, name, depth) = match e {
                 crate::panel::Entry::Dir {
                     key,

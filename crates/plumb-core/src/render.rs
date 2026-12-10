@@ -630,6 +630,20 @@ mod tests {
     }
 
     #[test]
+    fn a_doc_gets_its_hashtags_as_links() {
+        let root =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/shopfront");
+        let ws = Workspace::open(&root).expect("open shopfront");
+        let d = ws.render_text(
+            "docs/notes.md",
+            "# Notes\n\nSee #CHECKOUT-5 and #checkout.\n",
+        );
+        let (_, _, l) = link_text(&d, "CHECKOUT-5").expect("CHECKOUT-5 link");
+        assert!(matches!(&l.to, LinkTo::Node { id, .. } if &**id == "CHECKOUT-5"));
+        assert!(link_text(&d, "checkout").is_some());
+    }
+
+    #[test]
     fn says_how_is_a_problem_on_the_word() {
         let d = shopfront("intent/features/checkout.md");
         let b = d

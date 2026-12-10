@@ -213,8 +213,12 @@ impl SourceTab {
     }
 
     pub fn save(&mut self, _: &mut Window, cx: &mut Context<Self>) -> Result<(), String> {
-        let text = self.editor.read(cx).value().to_string();
         let path = self.path.clone();
+        // DOCS-2: ⌘S on a file outside the intent folder writes nothing.
+        if !self.project.read(cx).is_intent(&path) {
+            return Ok(());
+        }
+        let text = self.editor.read(cx).value().to_string();
         self.project
             .update(cx, |p, cx| p.save(&path, text.clone(), cx))?;
         self.saved = text;
@@ -280,16 +284,20 @@ impl Plumb {
             })
             .unwrap_or_default();
         let count = issues.len();
+        // DOCS-2: only intent files can be changed here; docs and the rest are shown as is.
+        let readonly = self.project(cx).is_some_and(|p| !p.is_intent(&path));
         div()
             .flex()
             .flex_col()
             .flex_1()
             .min_h_0()
             .child(
-                div()
-                    .flex_1()
-                    .min_h_0()
-                    .child(Editor::new(&editor).bordered(false).h_full()),
+                div().flex_1().min_h_0().child(
+                    Editor::new(&editor)
+                        .bordered(false)
+                        .readonly(readonly)
+                        .h_full(),
+                ),
             )
             .child(
                 div()

@@ -252,6 +252,7 @@ To silence one issue, put `<!-- intent: ignore <code> -->` on the line above it 
 ```toml
 root = "intent"
 component_prefix = "sf-"
+docs = ["docs"]
 [evidence]
 agreed = "review PR #N"
 built = "PR #N or commit SHA"
@@ -260,7 +261,7 @@ live = "deploy #N"
 unfollowed-rule = "warning"
 ```
 
-Every value has a default, so a repo with no `intent.toml` behaves like the example. `[evidence]` overrides `statuses.md`; `[lint]` sets a code to `error`, `warning` or `off`.
+Every value has a default, so a repo with no `intent.toml` behaves like the example. `[evidence]` overrides `statuses.md`; `[lint]` sets a code to `error`, `warning` or `off`. `docs` lists the folders of docs that tools may show next to the intent (Plumb lists their Markdown files and opens them read-only); it does not change what the parser reads, and `docs = []` lists none.
 
 ## 9. Writing rules, for people and agents
 

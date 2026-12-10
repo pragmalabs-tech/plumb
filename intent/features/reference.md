@@ -20,7 +20,7 @@ Rules cite sections of docs, and specs cite designs, but today the project panel
   - Done when: Plumb's repo shows docs/format-spec.md, docs/architecture.md and docs/v1-scope.md under Docs, and a repo with `docs = ["handbook/"]` shows that folder instead.
   - Needs: SHELL-1
 - **DOCS-2** A doc opens rendered, with IDs and hashtags as links and hover cards, and Plumb never changes it.
-  - Done when: opening docs/v1-scope.md shows #fix as a link, Source shows the text without letting it be changed, and ⌘S writes nothing.
+  - Done when: a doc that mentions #SHELL-1 shows it as a link with a hover card, Source shows the text without letting it be changed, and ⌘S writes nothing.
   - Follows: RULE-LOCAL-WRITES, RULE-READ-FIRST, RULE-ONE-ENGINE
   - Needs: DOCS-1, READ-2
 - **DOCS-3** A rule's Source opens the doc at the section it names.

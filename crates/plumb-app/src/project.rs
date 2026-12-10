@@ -35,6 +35,8 @@ pub struct Project {
     pub generation: u64,
     /// Every file in the intent folder, repo-relative and sorted.
     pub files: Vec<String>,
+    /// The Markdown files in the docs folders (DOCS-1), repo-relative and sorted.
+    pub doc_files: Vec<String>,
     _watcher: Option<notify::RecommendedWatcher>,
     _task: Task<()>,
 }
@@ -112,6 +114,7 @@ impl Project {
 
         let mut p = Project {
             files: vec![],
+            doc_files: vec![],
             branch: read_branch(&root),
             root,
             ws,
@@ -122,6 +125,7 @@ impl Project {
             _task: task,
         };
         p.files = p.intent_files();
+        p.doc_files = p.list_doc_files();
         p
     }
 
@@ -141,7 +145,17 @@ impl Project {
         )
     }
 
-    fn is_intent(&self, rel: &str) -> bool {
+    /// A Markdown file in one of the docs folders, which Plumb shows but never writes.
+    pub fn is_doc(&self, rel: &str) -> bool {
+        rel.ends_with(".md")
+            && self.ws.config().docs.iter().any(|d| {
+                rel.strip_prefix(d.as_str())
+                    .is_some_and(|r| r.starts_with('/'))
+            })
+            && !self.is_intent(rel)
+    }
+
+    pub fn is_intent(&self, rel: &str) -> bool {
         let root = &self.ws.config().root;
         rel.strip_prefix(root.as_str())
             .is_some_and(|r| r.starts_with('/'))
@@ -167,6 +181,9 @@ impl Project {
                     self.ws = ws;
                     changed = true;
                 }
+            } else if self.is_doc(&rel) && self.ws.doc_text(&rel).is_none() {
+                // A doc nothing cites: only the list and any open tab change.
+                changed = true;
             } else if self.is_intent(&rel) && !self.abs(&rel).is_dir()
                 || self.ws.doc_text(&rel).is_some()
             {
@@ -185,6 +202,7 @@ impl Project {
 
     fn changed(&mut self, cx: &mut Context<Self>) {
         self.files = self.intent_files();
+        self.doc_files = self.list_doc_files();
         self.parsed_at = Instant::now();
         self.generation += 1;
         cx.emit(ProjectEvent::Changed);
@@ -210,9 +228,28 @@ impl Project {
 
     /// Every file in the intent folder, sorted, as repo-relative paths.
     pub fn intent_files(&self) -> Vec<String> {
-        let root = self.abs(&self.ws.config().root);
+        self.walk(&self.ws.config().root)
+    }
+
+    /// The Markdown files in the docs folders, sorted. A docs folder inside the intent
+    /// folder is skipped: its files are already intent files.
+    pub fn list_doc_files(&self) -> Vec<String> {
+        let mut out: Vec<String> = self
+            .ws
+            .config()
+            .docs
+            .iter()
+            .flat_map(|d| self.walk(d))
+            .filter(|f| self.is_doc(f))
+            .collect();
+        out.sort();
+        out.dedup();
+        out
+    }
+
+    fn walk(&self, rel_dir: &str) -> Vec<String> {
         let mut out = vec![];
-        let mut stack = vec![root];
+        let mut stack = vec![self.abs(rel_dir)];
         while let Some(dir) = stack.pop() {
             let Ok(rd) = std::fs::read_dir(&dir) else {
                 continue;

@@ -340,12 +340,7 @@ impl Plumb {
         }
         let doc = Rc::new(project.ws.render(&tab.path).or_else(|| {
             let text = std::fs::read_to_string(project.abs(&tab.path)).ok()?;
-            Some(plumb_core::render::render(
-                &text,
-                &tab.path,
-                None,
-                project.ws.graph(),
-            ))
+            Some(project.ws.render_text(&tab.path, &text))
         })?);
         tab.doc = Some((project.generation, doc.clone()));
         Some(doc)

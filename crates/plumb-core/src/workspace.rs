@@ -223,12 +223,19 @@ impl Workspace {
     /// The Read view of a Markdown file: blocks with styled spans and resolved links.
     pub fn render(&self, path: &str) -> Option<crate::render::Doc> {
         let text = self.text(path).or_else(|| self.doc_text(path))?;
-        Some(crate::render::render(
-            text,
-            path,
-            self.file(path),
-            self.graph(),
-        ))
+        Some(self.render_text(path, text))
+    }
+
+    /// Renders any Markdown text at `path`. A file that is not an intent file still gets
+    /// its hashtags and relative links (DOCS-2).
+    pub fn render_text(&self, path: &str, text: &str) -> crate::render::Doc {
+        match self.file(path) {
+            Some(f) => crate::render::render(text, path, Some(f), self.graph()),
+            None => {
+                let f = crate::file::doc_links(path, text);
+                crate::render::render(text, path, Some(&f), self.graph())
+            }
+        }
     }
 
     pub fn graph(&self) -> &Graph {
