@@ -78,6 +78,15 @@ See `docs/architecture.md` §6 for every dependency and the reason for it. In sh
 - When the format spec is unclear, choose the simplest reading, add it to format-spec §11, and add a test.
 - Keep `docs/progress.md` short: what works, what's next, and decisions made.
 
+## Branches and commits
+
+- Never commit on `main`. Start each milestone or piece of work on a branch named for it (`designs-view`, `ideas`), from an up-to-date `main`.
+- One commit per spec (or per phase), with its `Spec:` trailer; the ledger row follows in its own commit, because it cites the SHA.
+- Commit subjects are plain sentences in the imperative, under about 60 characters, without type prefixes; the body says why.
+- Push the branch and open a PR into `main` (no `gh` here: give the compare link, `https://github.com/pragmalabs-tech/plumb/compare/main...<branch>`).
+- Merge with a fast-forward or a merge commit, never a squash or rebase: ledger rows cite commit SHAs, and those SHAs must end up on `main`.
+- Push, merge or tag only when asked.
+
 ## Releasing
 
 - Semver, one version for the workspace (`[workspace.package] version`). Tags are `vX.Y.Z`.
