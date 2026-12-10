@@ -14,6 +14,7 @@
     )
 )]
 
+pub mod brief;
 pub mod config;
 pub mod file;
 pub mod fixes;

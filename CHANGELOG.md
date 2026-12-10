@@ -19,6 +19,7 @@ Every release of Plumb, newest first. Versions follow [semantic versioning](http
 - Code blocks have a Copy button, and long lines scroll sideways instead of wrapping (READ-9).
 - Mermaid flowcharts in Markdown are drawn as diagrams: boxes, diamonds and circles, labelled and dotted or thick edges, in any direction, with loops routed around the side. Other Mermaid diagrams, and flowcharts with a mistake, show as code under one line saying why, with the line and column of the mistake (READ-10, READ-11).
 - Monospace text shows exactly what is written: no ligatures turning `-->` into an arrow.
+- `plumb brief GOAL` prints one page about a goal: its metric, now and target, its features with their specs by status, and its open issues (IDEAS-1).
 
 ### Fixed
 

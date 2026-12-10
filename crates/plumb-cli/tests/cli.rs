@@ -309,3 +309,23 @@ fn still_blocks_once_while_the_issue_is_reported() {
     );
     assert_eq!(run("CHECKOUT-5,CHECKOUT-1", "{}"), (0, String::new()));
 }
+
+#[test]
+fn brief_is_stable_and_only_for_goals() {
+    let sf = shopfront();
+    let (code, a) = plumb(&["brief", "GROW-ORDERS", &sf]);
+    assert_eq!(code, 0, "{a}");
+    assert!(
+        a.contains("paid orders per week · +9% → +15% by 2027-03-31"),
+        "{a}"
+    );
+    assert!(
+        a.contains("Checkout (CHECKOUT)") && a.contains("Referral credit (REFERRAL)"),
+        "{a}"
+    );
+    assert!(a.contains("CHECKOUT-5 clashes with REFERRAL-2"), "{a}");
+    assert_eq!(plumb(&["brief", "GROW-ORDERS", &sf]).1, a);
+    let (code, out) = plumb(&["brief", "CHECKOUT-5", &sf]);
+    assert_eq!(code, 2, "{out}");
+    assert!(out.contains("no goal CHECKOUT-5"), "{out}");
+}

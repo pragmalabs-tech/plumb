@@ -19,6 +19,7 @@ Usage:
   plumb show    <ID> [PATH]       a node, its fields and its links both ways
   plumb status  <ID> [PATH]       status, since when, and evidence
   plumb plan    [PATH]            specs by milestone, with their status
+  plumb brief   <GOAL> [PATH]     a goal: its metric, features, specs and issues
   plumb fix     <FILE:LINE|ID> [PATH]
                                   a ready prompt for Claude for that issue
   plumb rehash  <RULE> [PATH]     record the current hash of a rule's source
@@ -51,6 +52,10 @@ enum Cmd {
         path: PathBuf,
     },
     Plan {
+        path: PathBuf,
+    },
+    Brief {
+        goal: String,
         path: PathBuf,
     },
     Fix {
@@ -142,6 +147,10 @@ fn parse_args() -> Result<Cmd, String> {
             path: path(arg("").ok()),
         },
         Some("plan") => Cmd::Plan {
+            path: path(arg("").ok()),
+        },
+        Some("brief") => Cmd::Brief {
+            goal: arg("GOAL")?,
             path: path(arg("").ok()),
         },
         Some("fix") => Cmd::Fix {
@@ -242,6 +251,12 @@ fn run(cmd: Cmd) -> Result<ExitCode, String> {
         Cmd::Plan { path } => {
             let ws = open(&path)?;
             w(print_plan(&mut out, ws.graph()))?;
+            Ok(ExitCode::SUCCESS)
+        }
+        Cmd::Brief { goal, path } => {
+            let ws = open(&path)?;
+            let text = plumb_core::brief::brief(&ws, &goal).ok_or(format!("no goal {goal}"))?;
+            w(write!(out, "{text}"))?;
             Ok(ExitCode::SUCCESS)
         }
         Cmd::Fix { target, path } => {
