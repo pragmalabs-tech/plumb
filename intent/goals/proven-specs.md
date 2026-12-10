@@ -1,6 +1,6 @@
 ---
 id: PROVEN-SPECS
-metric: share of Plumb's built specs that name a check which passed: an automatic check green in CI on main, or a hand check redone since the last release
+metric: share of Plumb's built specs that name a check which passed (an automatic check green in CI on main, or a hand check redone since the last release)
 target: 100% by 2027-03-31, with at most 10% hand checks
 now: 0% (0 of 132 built specs name a check)
 owner: hien
