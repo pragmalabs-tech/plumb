@@ -459,7 +459,7 @@ mod tests {
         let mut ids = HashMap::new();
         ids.insert(
             "CHECKOUT-5".to_owned(),
-            ("intent/what/checkout.md".to_owned(), 25),
+            ("intent/features/checkout.md".to_owned(), 25),
         );
         let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/shopfront");
         Rc::new(RefCell::new(Index { ids, root }))
@@ -470,7 +470,7 @@ mod tests {
         let e = Expand(index());
         assert_eq!(
             e.on_word("@CHECKOUT-5", ' ').as_deref(),
-            Some("@intent/what/checkout.md:25")
+            Some("@intent/features/checkout.md:25")
         );
         assert_eq!(e.on_word("CHECKOUT-5", ' '), None);
         assert_eq!(e.on_word("@NOPE-1", '\r'), None);
@@ -479,13 +479,12 @@ mod tests {
     #[test]
     fn links_in_output() {
         let l = Links(index());
-        let line =
-            "a1f3c2e Swap coupon (What: CHECKOUT-5) see intent/what/checkout.md:27 and nope.md:3";
+        let line = "a1f3c2e Swap coupon (Spec: CHECKOUT-5) see intent/features/checkout.md:27 and nope.md:3";
         let found = l.find(line);
         let targets: Vec<_> = found.iter().map(|f| f.target.as_str()).collect();
         assert_eq!(
             targets,
-            ["id:CHECKOUT-5", "file:27:intent/what/checkout.md"]
+            ["id:CHECKOUT-5", "file:27:intent/features/checkout.md"]
         );
         assert_eq!(&line[found[0].range.clone()], "CHECKOUT-5");
     }

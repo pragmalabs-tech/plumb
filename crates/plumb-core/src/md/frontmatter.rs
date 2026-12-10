@@ -153,7 +153,7 @@ mod tests {
 
     #[test]
     fn positions_match_the_file() {
-        let text = "---\nid: CHECKOUT\nwhy: [GROW-ORDERS, B]\njourney: checkout\n---\n# T\n";
+        let text = "---\nid: CHECKOUT\ngoals: [GROW-ORDERS, B]\njourney: checkout\n---\n# T\n";
         let (front, body) = split(text);
         let front = front.unwrap();
         assert_eq!(&text[body..], "# T\n");
@@ -161,17 +161,17 @@ mod tests {
             front.scalar("id"),
             Some(("CHECKOUT", Pos { line: 2, col: 5 }))
         );
-        let why = front.list("why").unwrap();
-        assert_eq!(why[0], ("GROW-ORDERS".into(), Pos { line: 3, col: 7 }));
-        assert_eq!(why[1], ("B".into(), Pos { line: 3, col: 20 }));
+        let goals = front.list("goals").unwrap();
+        assert_eq!(goals[0], ("GROW-ORDERS".into(), Pos { line: 3, col: 9 }));
+        assert_eq!(goals[1], ("B".into(), Pos { line: 3, col: 22 }));
     }
 
     #[test]
     fn block_lists_and_numbers() {
-        let text = "---\nwhy:\n  - A\n  - B\nnow: 12\n---\n";
+        let text = "---\ngoals:\n  - A\n  - B\nnow: 12\n---\n";
         let front = split(text).0.unwrap();
-        let why = front.list("why").unwrap();
-        assert_eq!(why[1], ("B".into(), Pos { line: 4, col: 5 }));
+        let goals = front.list("goals").unwrap();
+        assert_eq!(goals[1], ("B".into(), Pos { line: 4, col: 5 }));
         assert_eq!(front.scalar("now").map(|s| s.0), Some("12"));
     }
 

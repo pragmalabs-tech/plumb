@@ -6,7 +6,12 @@ Every release of Plumb, newest first. Versions follow [semantic versioning](http
 
 ### Changed
 
+- **Breaking: format v0.2 uses goals, features and specs.** A goal is the business idea, a spec is the product spec. `intent/why/` is now `intent/goals/`, `intent/what/` is `intent/features/`, and inside them `why:` is `goals:`, `## What` is `## Specs`, a feature's `## Why` is `## Purpose`, `data-what` is `data-spec`, the ledger's `What` column is `Spec`, the commit trailer is `Spec:`, and `orphan-why` is `orphan-goal`. The app and the CLI use the new words. `plumb graph --json` is model version 2 (kinds `goal` and `spec`). Run `plumb migrate` once per repo (format-spec §11.22).
 - `says-how` works in a repo whose glossary has no `## How words`, using a built-in starter list (Redis, database, cache, queue, endpoint and others). A repo's own `## How words` replaces it, and an empty one turns it off (format-spec §11.21).
+
+### Added
+
+- `plumb migrate` moves a repo from the v0.1 layout to goals, features and specs, changing only files under `intent/`. A repo still in the old layout gets a single `old-layout` error that says to run it.
 
 ## [0.1.1] - 2026-12-10
 

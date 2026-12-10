@@ -1,6 +1,6 @@
 ---
 id: SHELL
-why: [FEELS-NATIVE, FAST-LOOP]
+goals: [FEELS-NATIVE, FAST-LOOP]
 journey: open
 milestone: M2
 owner: hien
@@ -10,11 +10,11 @@ owner: hien
 
 Opening a folder shows its intent at once, in a quiet window that looks and feels like the person's editor.
 
-## Why
+## Purpose
 
 First impressions decide whether Plumb stays open. The window has to be fast, calm, and laid out the same way every time.
 
-## What
+## Specs
 
 - **SHELL-1** Opening a folder shows the project panel, tabs, view switcher, right dock and status bar.
   - Done when: ⌘O on examples/shopfront shows the layout from the read screen, at the sizes in the design reference.
@@ -28,14 +28,14 @@ First impressions decide whether Plumb stays open. The window has to be fast, ca
   - Follows: RULE-BUDGETS
   - Needs: PARSE-5
 - **SHELL-4** The status bar shows issue counts, what the repo contains, and how long ago it was read.
-  - Done when: examples/shopfront shows "9 issues · intent: 4 whys · 4 features · 11 whats · 5 rules".
+  - Done when: examples/shopfront shows "9 issues · intent: 4 goals · 4 features · 11 specs · 5 rules".
   - Needs: SHELL-1
 - **SHELL-5** Views that are not built yet show as disabled, with a "later" tooltip.
   - Done when: Board, Designs and Agent can't be clicked and show the tooltip on hover.
   - Follows: RULE-ONE-RESULT
   - Needs: SHELL-1
-- **SHELL-6** ⌘P finds a file by name or a what by ID.
-  - Done when: typing CHECKOUT-5 and pressing Enter opens checkout.md at that what.
+- **SHELL-6** ⌘P finds a file by name or a spec by ID.
+  - Done when: typing CHECKOUT-5 and pressing Enter opens checkout.md at that spec.
   - Needs: SHELL-1
 - **SHELL-7** Plumb opens fast and stays light.
   - Done when: cold start to first frame is under 300 ms, and the release app is under 30 MB.
@@ -46,7 +46,7 @@ First impressions decide whether Plumb stays open. The window has to be fast, ca
   - Follows: RULE-SAME-LOOK, RULE-QUIET-LOOK, RULE-UI-APART
   - Needs: SHELL-1
 - **SHELL-9** Folders in the project panel fold and unfold on click, and the folder of the file being opened unfolds itself.
-  - Done when: clicking `what/` hides its files and shows ▸, clicking it again shows them with ▾, and opening a file in a folded folder from ⌘P unfolds that folder.
+  - Done when: clicking `features/` hides its files and shows ▸, clicking it again shows them with ▾, and opening a file in a folded folder from ⌘P unfolds that folder.
   - Milestone: M10
   - Needs: SHELL-1
 - **SHELL-10** The dock can be dragged from 300 px wide up to half the window.

@@ -25,7 +25,7 @@ crates/
   plumb-ui/                design system on GPUI: theme tokens, primitives, rich text, hover card. No intent types
   plumb-term/              terminal widget: PTY + grid on alacritty_terminal, drawn with GPUI. No intent types
   plumb-app/               the desktop app: project state, views, dock panels, actions
-intent/                    Plumb's own intent (whys, features, whats, rules), linted in CI
+intent/                    Plumb's own intent (goals, features, specs, rules), linted in CI
 examples/shopfront/        fixture repo. Its issues are deliberate: never "fix" them
 docs/  design/
 ```
@@ -48,10 +48,10 @@ plumb-cli ──► plumb-core ◄── plumb-app ──► plumb-ui
 | Module | Job |
 |---|---|
 | `text` | `LineIndex` (byte offset → 1-based line and char column), `Pos`, `Span` |
-| `ids` | Hand-written matchers for what IDs, UPPER-KEBAB IDs, journeys, hashtags. No regex crate |
+| `ids` | Hand-written matchers for spec IDs, UPPER-KEBAB IDs, journeys, hashtags. No regex crate |
 | `config` | `intent.toml` with defaults (§8 of the spec) |
-| `md` | Frontmatter split, YAML with positions, block walk over `pulldown-cmark`'s offset iterator, sections, whats and fields, inline links |
-| `html` | A small tolerant scanner (tags, attributes, comments, text, with exact positions): header comment, `data-state`/`data-what`/`data-rule`, `sf-*` tags, hashtags in text |
+| `md` | Frontmatter split, YAML with positions, block walk over `pulldown-cmark`'s offset iterator, sections, specs and fields, inline links |
+| `html` | A small tolerant scanner (tags, attributes, comments, text, with exact positions): header comment, `data-state`/`data-spec`/`data-rule`, `sf-*` tags, hashtags in text |
 | `foundation` | statuses, ledger, rules (with source hashes), glossary how words, journeys |
 | `file` | `FileModel`: everything one file contributes. `parse_file(path, text, &Config) -> FileModel` is pure |
 | `model` | `Node`, `Edge`, `Issue`, `Graph`, all `serde`, with field order fixed for byte-identical JSON |
@@ -70,7 +70,7 @@ pub struct Span { pub start: u32, pub end: u32,                  // byte offsets
 
 pub type Id = Arc<str>;                                          // cheap clone, shared across graph
 
-pub enum NodeKind { Why, Feature, What, Rule, Design, Component, Journey, Doc }
+pub enum NodeKind { Goal, Feature, Spec, Rule, Design, Component, Journey, Doc }
 pub struct Node {
     pub kind: NodeKind, pub id: Id, pub file: RelPath, pub span: Option<Span>,
     pub title: Option<String>, pub summary: Option<String>,
@@ -138,7 +138,7 @@ Each one is here because writing it ourselves would be bigger or riskier.
 | Crate | Where | Why |
 |---|---|---|
 | `pulldown-cmark` (no default features) | core | CommonMark + GFM tables with byte offsets |
-| `saphyr` | core | YAML 1.2 with node positions (`MarkedYaml`), needed for edge positions in frontmatter (`why: [GROW-ORDERS]` → col 7). `serde_yaml` is archived |
+| `saphyr` | core | YAML 1.2 with node positions (`MarkedYaml`), needed for edge positions in frontmatter (`goals: [GROW-ORDERS]` → col 9). `serde_yaml` is archived |
 | `sha2` | core | `Source hash` |
 | `serde`, `serde_json` | core, cli | the model and `--json` |
 | `toml` | core | `intent.toml` |
@@ -149,7 +149,7 @@ Each one is here because writing it ourselves would be bigger or riskier.
 | `alacritty_terminal` | term | PTY and grid. Zed's terminal is GPL: read it for the approach, copy nothing |
 | `notify` | app | file watching. The 50 ms debounce is ten lines in `project.rs`, so no debouncer crate |
 | `async-channel` | app | watcher thread → UI task. Already in GPUI's tree |
-| `lsp-types` (=0.97, as gpui-base) | app | the editor's inlay-hint type, for status after a what line in Source. Already in GPUI's tree |
+| `lsp-types` (=0.97, as gpui-base) | app | the editor's inlay-hint type, for status after a spec line in Source. Already in GPUI's tree |
 
 **GPUI pinning (decided in the M1.5 spike, 2026-12-10).** Depend on **`gpui-kit = "=0.13.0"`** and nothing else from the GPUI family. gpui-kit pins the matching GPUI snapshot (`gpui-pre =0.3.16`, published weekly by Longbridge) and re-exports GPUI (`gpui_kit::*`), `platform`, `base` and `component`. It also turns on `runtime_shaders`, so no Xcode Metal compiler is needed.
 - GPUI on crates.io (`gpui 0.3.0`) is not what gpui-component builds against. Don't mix the two.
@@ -201,7 +201,7 @@ plumb-app/src/
   main.rs  app.rs          actions, keymap (spec "Keyboard" table), window
   project.rs               Entity<Project>: Workspace, watcher, background re-parse, Arc<Graph> snapshot, events
   nav.rs                   Target { file, span }: open, scroll, flash once, history
-  context.rs               the current context (what under the cursor, selected node, selected issue)
+  context.rs               the current context (spec under the cursor, selected node, selected issue)
   present.rs               intent → plumb-ui mapping (status → tone, issue → underline, node → row)
   shell/                   title_bar, project_panel, tabs, dock, status_bar
   views/                   read.rs, source.rs, tree.rs, issues.rs: each implements MainView
@@ -237,12 +237,12 @@ claude '<prompt>' --permission-mode dontAsk --append-system-prompt '<edit only i
 
 This repo is the first one built with Plumb, from spec to release.
 
-1. **The plan is intent.** Every user-visible behaviour in this plan is a what in `intent/what/*.md`, with a `Done when`. Features serve the whys in `intent/why/`. Milestone order is expressed with `Needs:` links, so the Tree view (M5) shows Plumb's own build order.
+1. **The plan is intent.** Every user-visible behaviour in this plan is a spec in `intent/features/*.md`, with a `Done when`. Features serve the goals in `intent/goals/`. Milestone order is expressed with `Needs:` links, so the Tree view (M5) shows Plumb's own build order.
 2. **Rules come from the docs.** Each rule in `intent/_foundation/rules.md` has a `Source:` pointing at a section of `docs/format-spec.md`, `docs/v1-scope.md`, `design/README.md` or this file, with a `Source hash`. When someone changes the spec, `plumb lint .` reports `source-changed` on the rules that came from it. The fix is to recheck the rule and update the hash, with Claude doing it from the Issues view (M6).
 3. **Lint gates CI.** From M1: `cargo run -p plumb-cli -- lint . --json` must have zero errors. Warnings are allowed while a what is still an idea.
-4. **Commits carry `What: ID` trailers.** Every commit that makes a what true ends with `What: PARSE-3` (one or more). Until the GitHub Action exists, the person who merges adds the ledger row (`built`, `PR #N`) by hand in the same PR.
+4. **Commits carry `Spec: ID` trailers.** Every commit that makes a spec true ends with `Spec: PARSE-3` (one or more). Until the GitHub Action exists, the person who merges adds the ledger row (`built`, `PR #N`) by hand in the same PR.
 5. **Fixes are suggested the same way everywhere.** `docs/fix-guide.md` says how to fix each issue code, safely, for any repo. The engine reads it, so the CLI (`plumb fix`), the app and the prompt Claude gets all agree. Improving a fix means editing that one file.
-6. **Dogfood each milestone.** From M2 on, Plumb's own repo is the first folder opened in Plumb. Friction found there becomes a new what (next free number) or a new issue, not a note in chat.
+6. **Dogfood each milestone.** From M2 on, Plumb's own repo is the first folder opened in Plumb. Friction found there becomes a new spec (next free number) or a new issue, not a note in chat.
 
 ## 10. Milestone plan
 
@@ -254,15 +254,15 @@ Status: **done** (2026-12-10). 102 tests; one update in a 500-file repo takes 5.
 
 1. `text`: `LineIndex` and spans, with tests for CRLF, tabs and multi-byte characters.
 2. `model` and JSON shape, matching spec §6, with fixed key order.
-3. `md`: frontmatter split and YAML with positions → why and feature nodes and `parse` issues.
-4. `md`: the block walk → title, summary, sections, whats, fields, retired whats, render blocks.
+3. `md`: frontmatter split and YAML with positions → goal and feature nodes and `parse` issues.
+4. `md`: the block walk → title, summary, sections, specs, fields, retired specs, render blocks.
 5. `md` inline: hashtags (spec §3.4 and §11), Markdown links, skipping code.
 6. `foundation`: statuses, ledger, rules with source-section hashing, glossary, journeys.
 7. `html`: designs and component pages.
 8. `link`: refs → edges, reverse adjacency, `broken-link`.
 9. `lint`: the other 12 codes, ignore comments, one unit test module per code.
 10. CLI: `lint [path] [--json]`, `graph [path] --json`, `show <ID>`, `status <ID>`, with exit codes.
-    Then `fixes`: read `docs/fix-guide.md`; `lint` prints the one-line fix under each issue; `plumb fix <file:line>`, `plumb rehash <RULE>`, `plumb next-id <PREFIX>` (intent/what/fix-guide.md).
+    Then `fixes`: read `docs/fix-guide.md`; `lint` prints the one-line fix under each issue; `plumb fix <file:line>`, `plumb rehash <RULE>`, `plumb next-id <PREFIX>` (intent/features/fix-guide.md).
 11. Tests: the shopfront acceptance test (comparison rules in spec §11), the `graph --json` snapshot, the never-panic sweep, the budget test.
 12. Run `plumb lint .` on this repo and fix Plumb's own intent until it has no errors.
 
@@ -272,7 +272,7 @@ Status: **done** (2026-12-10). The GPUI spike is `spikes/gpui-window/` (run it w
 
 1. Analyse Plumb's own graph for what lint can't see yet: unused rules, `Needs:` cycles, build order across milestones, vague `Done when`.
 2. Fix the docs where the analysis found problems (READ-4's check, GUIDE-7 and SELF-4's milestones).
-3. Write each format gap as a what in `intent/what/format.md`. Build the ones that are clear (FORMAT-1: milestones, `needs-later`, `plumb plan`), and leave the policy ones as ideas for the team (FORMAT-2: evidence without PRs, FORMAT-3: unfollowed rules).
+3. Write each format gap as a spec in `intent/features/format.md`. Build the ones that are clear (FORMAT-1: milestones, `needs-later`, `plumb plan`), and leave the policy ones as ideas for the team (FORMAT-2: evidence without PRs, FORMAT-3: unfollowed rules).
 4. GPUI spike: pin the source and versions, and open a window with the theme colours (architecture O1).
 
 ### M2–M6 (outline; each gets a task list when it starts)
@@ -280,9 +280,9 @@ Status: **done** (2026-12-10). The GPUI spike is `spikes/gpui-window/` (run it w
 | M | Key work | Main risk and how it is handled |
 |---|---|---|
 | M2 | Pin GPUI, theme and gallery, shell layout, project panel, watcher, status bar, ⌘O, ⌘P | GPUI churn: pin exact versions, keep GPUI in three crates |
-| M3 | `rich_text` over `Block`s, hover card, nav and flash, Source editor with inlays, underlines and Problems, ⌘/ at the same what, ⌘S | Dotted underline may need custom painting: fall back to a 1 px dashed quad under each run |
+| M3 | `rich_text` over `Block`s, hover card, nav and flash, Source editor with inlays, underlines and Problems, ⌘/ at the same spec, ⌘S | Dotted underline may need custom painting: fall back to a 1 px dashed quad under each run |
 | M4 | plumb-term (PTY, grid, input, selection), dock tabs, context chip, Insert, `@ID`, output links | Largest piece. Build it as a standalone example first (`cargo run -p plumb-term --example term`) |
-| M5 | Tree layout (why → feature → what columns), edges painted from the graph, clash borders, Selected panel | Layout: simple layered columns, no force layout |
+| M5 | Tree layout (goal → feature → spec columns), edges painted from the graph, clash borders, Selected panel | Layout: simple layered columns, no force layout |
 | M6 | Issues view grouped by code, Fix panel (prompts from core `fixes`), Send to Claude, Copy, Ignore… | `claude` flags change: check `--help` at M6, keep the command in one function |
 
 ## 11. Open decisions

@@ -1,6 +1,6 @@
 ---
 id: REFERRAL
-why: [GROW-ORDERS]
+goals: [GROW-ORDERS]
 journey: referral
 owner: hien
 ---
@@ -9,7 +9,7 @@ owner: hien
 
 Customers who were promised credit can actually spend it.
 
-## What
+## Specs
 
 - **REFERRAL-1** A customer can use their credit at checkout.
   - Done when: the credit shows as a line in the totals and lowers the charge.

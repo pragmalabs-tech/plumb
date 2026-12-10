@@ -17,7 +17,7 @@ pub fn run(ctx: &Ctx) -> Vec<Issue> {
     needs_design(ctx, &mut out);
     says_how(ctx, &mut out);
     orphan_design(ctx, &mut out);
-    orphan_why(ctx, &mut out);
+    orphan_goal(ctx, &mut out);
     source_changed(ctx, &mut out);
     ledger(ctx, &mut out);
     retired_linked(ctx, &mut out);
@@ -37,7 +37,7 @@ fn whats<'a>(ctx: &'a Ctx) -> impl Iterator<Item = (&'a RelPath, &'a WhatFacts)>
 
 fn status_of<'a>(ctx: &'a Ctx, id: &str) -> Option<&'a str> {
     match &ctx.node(id)?.data {
-        NodeData::What(w) => Some(&w.status),
+        NodeData::Spec(w) => Some(&w.status),
         _ => None,
     }
 }
@@ -45,7 +45,7 @@ fn status_of<'a>(ctx: &'a Ctx, id: &str) -> Option<&'a str> {
 /// Not under `## Retired` and not at a status named `retired` (format-spec §11.7).
 fn is_active(ctx: &Ctx, id: &str) -> bool {
     match ctx.node(id).map(|n| &n.data) {
-        Some(NodeData::What(w)) => !w.retired && &*w.status != "retired",
+        Some(NodeData::Spec(w)) => !w.retired && &*w.status != "retired",
         _ => false,
     }
 }
@@ -56,7 +56,7 @@ fn is_active_what(ctx: &Ctx, w: &WhatFacts) -> bool {
 }
 
 fn is_retired_what(ctx: &Ctx, id: &str) -> bool {
-    matches!(ctx.node(id).map(|n| &n.data), Some(NodeData::What(w)) if w.retired || &*w.status == "retired")
+    matches!(ctx.node(id).map(|n| &n.data), Some(NodeData::Spec(w)) if w.retired || &*w.status == "retired")
 }
 
 fn clash(ctx: &Ctx, out: &mut Vec<Issue>) {
@@ -166,7 +166,7 @@ fn says_how(ctx: &Ctx, out: &mut Vec<Issue>) {
                 file,
                 Pos { line: start.line, col },
                 format!(
-                    "{} says how, not what (\"{found}\"). Rewrite it as an outcome a user would notice, or move the detail to ## Notes.",
+                    "{} says how, not what a user gets (\"{found}\"). Rewrite it as an outcome a user would notice, or move the detail to ## Notes.",
                     w.id
                 ),
                 vec![w.id.clone()],
@@ -183,33 +183,33 @@ fn orphan_design(ctx: &Ctx, out: &mut Vec<Issue>) {
         .map(|e| &e.to)
         .collect();
     for n in ctx.nodes.iter().filter(|n| n.kind == NodeKind::Design) {
-        let shows_whats = ctx.files.get(&n.file).is_some_and(|f| f.facts.links_whats);
-        if !linked.contains(&n.id) && !shows_whats {
+        let shows_specs = ctx.files.get(&n.file).is_some_and(|f| f.facts.links_specs);
+        if !linked.contains(&n.id) && !shows_specs {
             out.push(issue(
                 Code::OrphanDesign,
                 &n.file,
                 FILE_START,
-                "No what links to this design (no Design: line and no data-what).".into(),
+                "No spec links to this design (no Design: line and no data-spec).".into(),
                 vec![],
             ));
         }
     }
 }
 
-fn orphan_why(ctx: &Ctx, out: &mut Vec<Issue>) {
+fn orphan_goal(ctx: &Ctx, out: &mut Vec<Issue>) {
     let served: HashSet<&Id> = ctx
         .edges
         .iter()
         .filter(|e| e.kind == EdgeKind::Serves)
         .map(|e| &e.to)
         .collect();
-    for n in ctx.nodes.iter().filter(|n| n.kind == NodeKind::Why) {
+    for n in ctx.nodes.iter().filter(|n| n.kind == NodeKind::Goal) {
         if !served.contains(&n.id) {
             out.push(issue(
-                Code::OrphanWhy,
+                Code::OrphanGoal,
                 &n.file,
                 FILE_START,
-                format!("No feature lists {} in its why:.", n.id),
+                format!("No feature lists {} in its goals:.", n.id),
                 vec![n.id.clone()],
             ));
         }
@@ -375,12 +375,12 @@ fn ledger(ctx: &Ctx, out: &mut Vec<Issue>) {
                 vec![id.clone()],
             ));
         }
-        if !matches!(ctx.node(&id).map(|n| n.kind), Some(NodeKind::What)) {
+        if !matches!(ctx.node(&id).map(|n| n.kind), Some(NodeKind::Spec)) {
             out.push(issue(
                 Code::UnknownStatus,
                 file,
                 row.pos,
-                format!("The ledger has a row for {id}, but no what has that ID. Fix the ID, or point the row at the renumbered what."),
+                format!("The ledger has a row for {id}, but no spec has that ID. Fix the ID, or point the row at the renumbered spec."),
                 vec![id.clone()],
             ));
             continue;
@@ -452,7 +452,7 @@ fn retired_linked(ctx: &Ctx, out: &mut Vec<Issue>) {
                 e.file.as_ref().unwrap_or(&e.from),
                 e.at.unwrap_or(FILE_START),
                 format!(
-                    "{} {verb} {}, which is retired. Point it at the what that replaced {}, or rethink {}.",
+                    "{} {verb} {}, which is retired. Point it at the spec that replaced {}, or rethink {}.",
                     e.from, e.to, e.to, e.from
                 ),
                 vec![e.from.clone(), e.to.clone()],
@@ -463,7 +463,7 @@ fn retired_linked(ctx: &Ctx, out: &mut Vec<Issue>) {
 
 fn milestone_of<'a>(ctx: &'a Ctx, id: &str) -> Option<&'a str> {
     match &ctx.node(id)?.data {
-        NodeData::What(w) => w.milestone.as_deref(),
+        NodeData::Spec(w) => w.milestone.as_deref(),
         _ => None,
     }
 }
@@ -550,7 +550,7 @@ fn unfollowed_rule(ctx: &Ctx, out: &mut Vec<Issue>) {
                     col: s.col,
                 }),
                 format!(
-                    "No what follows {} and no design applies it. Add `Follows: {}` to the whats it constrains, or drop the rule.",
+                    "No spec follows {} and no design applies it. Add `Follows: {}` to the specs it constrains, or drop the rule.",
                     n.id, n.id
                 ),
                 vec![n.id.clone()],

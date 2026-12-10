@@ -1,6 +1,6 @@
 # Plumb
 
-Plumb is a native app (Rust + GPUI, styled like Zed) for a product's **why** and **what**.
+Plumb is a native app (Rust + GPUI, styled like Zed) for a product's **goals**, **features** and **specs**.
 
 ## Map
 
@@ -12,7 +12,7 @@ Plumb is a native app (Rust + GPUI, styled like Zed) for a product's **why** and
 | `docs/v1-scope.md` | Milestones M1–M6, every control and its result, what is out of scope |
 | `docs/architecture.md` | How it is built: crates, types, budgets, dependencies, reusable UI |
 | `docs/progress.md` | What works, what's next |
-| `intent/` | Plumb's own whys, features and whats, in the format Plumb reads |
+| `intent/` | Plumb's own goals, features and specs, in the format Plumb reads |
 | `design/` | Screens (PNG and HTML), colours and sizes |
 | `examples/shopfront/` | Fixture repo with 9 deliberate issues |
 | `crates/` | `plumb-core`, `plumb-cli`, `plumb-ui`, `plumb-term`, `plumb-app` |

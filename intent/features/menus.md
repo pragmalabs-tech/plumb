@@ -1,6 +1,6 @@
 ---
 id: MENU
-why: [FEELS-NATIVE]
+goals: [FEELS-NATIVE]
 journey: read
 milestone: M10
 owner: hien
@@ -10,11 +10,11 @@ owner: hien
 
 Right-clicking a tab, a file, a tree node or a link shows the actions for that thing, as every native app does.
 
-## Why
+## Purpose
 
 People right-click before they look for a button. Today nothing happens, so actions like copying a path or closing other tabs have no home.
 
-## What
+## Specs
 
 - **MENU-1** Right-clicking a tab shows Close, Close others, Close to the right, Copy path and Reveal in project panel.
   - Done when: with three tabs open, Close others on the middle one leaves only that tab, and Copy path puts its repo-relative path on the clipboard.

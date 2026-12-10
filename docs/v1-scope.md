@@ -1,6 +1,6 @@
 # Plumb v1 prototype: scope and flows
 
-Plumb wraps a git repo (GitHub stays the host) and Claude Code (it runs in the built-in terminal). It does one job: it makes the **why** and **what** of a product easy to read, link, check and fix. It doesn't host code, run agents on its own, or replace PRs.
+Plumb wraps a git repo (GitHub stays the host) and Claude Code (it runs in the built-in terminal). It does one job: it makes the **goals**, **features** and **specs** of a product easy to read, link, check and fix. It doesn't host code, run agents on its own, or replace PRs.
 
 The first prototype proves this loop: **open a repo → read intent with live links → see problems → fix them with Claude in the terminal → see the problems go away.**
 
@@ -11,11 +11,11 @@ Each milestone ends with something that runs and has tests. Don't start one unti
 | # | Milestone | Done when |
 |---|---|---|
 | M1 | `plumb-core` crate and `plumb` CLI | `plumb lint examples/shopfront` prints exactly the 9 issues in `expected-issues.json`, `plumb graph --json` is deterministic, and the tests pass |
-| M1.5 | Dogfood the engine | Plumb's own intent lints clean, the gaps found in the format are written up in `intent/what/format.md`, milestones are in the format (`plumb plan` shows them), and GPUI is pinned by a spike that opens a window |
+| M1.5 | Dogfood the engine | Plumb's own intent lints clean, the gaps found in the format are written up in `intent/features/format.md`, milestones are in the format (`plumb plan` shows them), and GPUI is pinned by a spike that opens a window |
 | M2 | App shell | Opening a folder shows the window: project panel, tabs, view switcher, right dock, status bar. Edits made outside the app re-parse within 200 ms |
-| M3 | Read view and Source | Markdown renders with link styling and a hover card; ⌘/ flips to Source at the same what; saving re-parses |
+| M3 | Read view and Source | Markdown renders with link styling and a hover card; ⌘/ flips to Source at the same spec; saving re-parses |
 | M4 | Terminal in the right dock | A zsh runs in the repo root, with a context chip, Insert, `@ID` expansion, and IDs in output turned into links |
-| M5 | Tree view | why → feature → what, with status pills and clash borders; selecting a node shows it in the dock |
+| M5 | Tree view | goal → feature → spec, with status pills and clash borders; selecting a node shows it in the dock |
 | M6 | Issues view and Fix with Claude | Issues are grouped by code; Fix with Claude opens a terminal tab on a new branch and runs `claude` with an editable prompt |
 
 ## Out of scope for v1
@@ -32,7 +32,7 @@ Design links in v1 open the HTML file in the system browser. That's enough to pr
 │ panel   │ breadcrumb · Rendered | Source                │ [Panel tab][Terminal]   │
 │ 240px   │ main view                                     │ 300–440px, resizable    │
 ├─────────┴───────────────────────────────────────────────┴─────────────────────────┤
-│ status bar: ⚠ N issues · intent: whys · features · whats · rules · parsed N ms ago │
+│ status bar: ⚠ N issues · intent: goals · features · specs · rules · parsed N ms ago │
 └───────────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -58,9 +58,9 @@ Each control has a defined result. If you can't say what a button does in one li
 |---|---|
 | Link (dotted underline) | Every ID, hashtag, field value and file link the parser found. Click opens the target in a tab, scrolled to its span, and the target flashes once |
 | Hover a link for 300 ms | A card with the ID, status pill, `file:line`, the text, and its clashes. Buttons: **Open ↵**, **Show in tree** (Tree view, node selected), **Send to terminal** (types `path:line` at the prompt, never presses Enter) |
-| Status pill next to a what | Read-only, from the ledger. Hover shows the evidence |
+| Status pill next to a spec | Read-only, from the ledger. Hover shows the evidence |
 | Broken link | Wavy orange underline. Hover shows the issue message, and the card's button is **Fix with Claude** |
-| Rendered \| Source, ⌘/ | Switches to Source with the cursor on the same what. ⌘/ again comes back at the same place |
+| Rendered \| Source, ⌘/ | Switches to Source with the cursor on the same spec. ⌘/ again comes back at the same place |
 | Links tab in the dock | Outgoing and incoming links for the current file, grouped by kind. Click opens |
 
 ### Source view
@@ -68,11 +68,11 @@ Each control has a defined result. If you can't say what a button does in one li
 | Control | Result |
 |---|---|
 | Editor | Plain text editor with Markdown highlighting. gpui-component's editor is fine |
-| Inlay after a what line | Status and evidence (`● built · PR #318`), read-only |
+| Inlay after a spec line | Status and evidence (`● built · PR #318`), read-only |
 | Wavy underline | A lint issue at that span. Hover shows the message |
 | Save, ⌘S | Writes the file and re-parses. Issues update everywhere |
 | Problems panel (bottom) | Issues for this file. Click puts the cursor on the issue |
-| Intent tab in the dock | What the parser read for the what under the cursor, including the JSON |
+| Intent tab in the dock | What the parser read for the spec under the cursor, including the JSON |
 
 ### Tree view
 
@@ -101,10 +101,10 @@ Prompt template, for a clash:
 CHECKOUT-5 (one coupon per order) clashes with REFERRAL-2 (credit stacks with one coupon). Both are agreed.
 Read the files below. Reply with three ways to resolve it and the one you recommend.
 Don't edit anything until I pick one. Then edit only files in intent/, and never code.
-Files: @intent/what/checkout.md @intent/what/referral-credit.md @intent/_foundation/rules.md
+Files: @intent/features/checkout.md @intent/features/referral-credit.md @intent/_foundation/rules.md
 ```
 
-The prompts come from `docs/fix-guide.md`, one section per issue code. The engine reads it, so `plumb fix` prints the same prompt the Fix tab shows (see `intent/what/fix-guide.md`).
+The prompts come from `docs/fix-guide.md`, one section per issue code. The engine reads it, so `plumb fix` prints the same prompt the Fix tab shows (see `intent/features/fix-guide.md`).
 
 ### Terminal (right dock)
 
@@ -112,7 +112,7 @@ The prompts come from `docs/fix-guide.md`, one section per issue code. The engin
 |---|---|
 | ⌃` | Shows the dock with the Terminal tab focused, from anywhere. Pressed again, it returns focus to where it was |
 | Shell | The user's `$SHELL` in the repo root, with no wrapper and no changed prompt |
-| Context chip | Shows the current context: the what under the cursor in Read or Source, the selected node in Tree, or the selected issue |
+| Context chip | Shows the current context: the spec under the cursor in Read or Source, the selected node in Tree, or the selected issue |
 | **Insert ⌘⇧I** | Types the context as `path:line` at the cursor. Never presses Enter |
 | `@ID` while typing | When `@` + a known ID is followed by space or Enter, the app replaces it with `@path:line` before forwarding the key. The app owns the keystrokes it sends to the PTY, so this works in any program, `claude` included |
 | IDs and `path:line` in output | Detected in the visible grid. ⌘-hover underlines them, ⌘-click opens them. Same behaviour as Zed's terminal links |
@@ -123,7 +123,7 @@ The prompts come from `docs/fix-guide.md`, one section per issue code. The engin
 | Key | Action |
 |---|---|
 | ⌘O | Open repo folder |
-| ⌘P | Quick open by file name or ID (`CHECKOUT-5` jumps to the what) |
+| ⌘P | Quick open by file name or ID (`CHECKOUT-5` jumps to the spec) |
 | ⌘/ | Rendered ↔ Source |
 | ⌘1 / ⌘2 / ⌘3 | Read / Tree / Issues |
 | ⌃` | Terminal |
@@ -135,8 +135,8 @@ The prompts come from `docs/fix-guide.md`, one section per issue code. The engin
 
 These were open questions. They're decided now so the work isn't blocked; change them only with a reason.
 
-- **IDs** are free prefix plus number, unique across the repo, and never reused. A clash between branches is caught by `duplicate-id`; renumber the what that has no ledger row.
-- **Whats** live only inside feature files, under `## What`. There are no standalone what files.
+- **IDs** are free prefix plus number, unique across the repo, and never reused. A clash between branches is caught by `duplicate-id`; renumber the spec that has no ledger row.
+- **Specs** live only inside feature files, under `## Specs`. There are no standalone spec files.
 - **Status** is read only from the ledger. In v1 the app reads it and lints it, but never writes it.
 - **Evidence** forms are `review PR #N`, `PR #N` and `deploy #N`. They're checked against the status for shape only; GitHub isn't called in v1.
 - **The app writes** only files under `intent/` that the person edits in Source. Fix with Claude edits on a branch. The app never commits or pushes.

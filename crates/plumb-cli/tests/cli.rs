@@ -1,4 +1,4 @@
-//! Runs the real `plumb` binary (intent/what/cli.md, fix-guide.md).
+//! Runs the real `plumb` binary (intent/features/cli.md, fix-guide.md).
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -28,9 +28,9 @@ fn shopfront() -> String {
 fn lint_lists_issues_with_fixes_and_fails_on_errors() {
     let (code, out) = plumb(&["lint", &shopfront()]);
     assert_eq!(code, 1);
-    assert!(out.contains("intent/what/checkout.md:27:14  error  clash"));
+    assert!(out.contains("intent/features/checkout.md:27:14  error  clash"));
     assert!(out.contains(
-        "    fix: Change one of the two whats, or retire one, so that both can be true."
+        "    fix: Change one of the two specs, or retire one, so that both can be true."
     ));
     assert!(out.ends_with("9 issues: 2 errors, 7 warnings\n"), "{out}");
 }
@@ -53,15 +53,15 @@ fn lint_json() {
 fn exit_codes() {
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("warnings-only");
     let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(dir.join("intent/why")).unwrap();
+    std::fs::create_dir_all(dir.join("intent/goals")).unwrap();
     std::fs::write(
-        dir.join("intent/why/a.md"),
+        dir.join("intent/goals/a.md"),
         "---\nid: A\nmetric: m\ntarget: t\n---\n# A\n",
     )
     .unwrap();
     let (code, out) = plumb(&["lint", &dir.display().to_string()]);
     assert_eq!(code, 0, "{out}");
-    assert!(out.contains("orphan-why"));
+    assert!(out.contains("orphan-goal"));
     assert_eq!(plumb(&["lint", "/definitely/not/here"]).0, 2);
     assert_eq!(plumb(&["frobnicate"]).0, 2);
 }
@@ -86,10 +86,10 @@ fn show_lists_links_both_ways() {
 /// GUIDE-3.
 #[test]
 fn fix_prints_a_prompt_with_files() {
-    let (code, out) = plumb(&["fix", "intent/what/checkout.md:27", &shopfront()]);
+    let (code, out) = plumb(&["fix", "intent/features/checkout.md:27", &shopfront()]);
     assert_eq!(code, 0);
     assert!(out.starts_with("CHECKOUT-5 clashes with REFERRAL-2"));
-    assert!(out.contains("@intent/what/checkout.md @intent/what/referral-credit.md"));
+    assert!(out.contains("@intent/features/checkout.md @intent/features/referral-credit.md"));
     assert!(out.contains("Rules: edit only files in intent/"));
 }
 
@@ -141,5 +141,87 @@ fn plan_orders_milestones() {
     let num = |h: &str| h.trim_start_matches('M').parse::<f64>().unwrap_or(f64::MAX);
     assert!(heads.windows(2).all(|w| num(w[0]) < num(w[1])), "{heads:?}");
     let (_, sf) = plumb(&["plan", &shopfront()]);
-    assert!(sf.starts_with("(no milestone)  11 whats · 4 live · 1 built · 4 agreed · 2 idea"));
+    assert!(sf.starts_with("(no milestone)  11 specs · 4 live · 1 built · 4 agreed · 2 idea"));
+}
+
+/// Copies a folder, so a test can change it.
+fn copy_dir(from: &Path, to: &Path) {
+    std::fs::create_dir_all(to).unwrap();
+    for e in std::fs::read_dir(from).unwrap() {
+        let e = e.unwrap();
+        let dest = to.join(e.file_name());
+        if e.file_type().unwrap().is_dir() {
+            copy_dir(&e.path(), &dest);
+        } else {
+            std::fs::copy(e.path(), &dest).unwrap();
+        }
+    }
+}
+
+/// Every file under `dir`, as (relative path, bytes), sorted.
+fn snapshot(dir: &Path) -> Vec<(String, Vec<u8>)> {
+    fn walk(base: &Path, dir: &Path, out: &mut Vec<(String, Vec<u8>)>) {
+        for e in std::fs::read_dir(dir).unwrap() {
+            let p = e.unwrap().path();
+            if p.is_dir() {
+                walk(base, &p, out);
+            } else {
+                let rel = p.strip_prefix(base).unwrap().display().to_string();
+                out.push((rel, std::fs::read(&p).unwrap()));
+            }
+        }
+    }
+    let mut out = vec![];
+    walk(dir, dir, &mut out);
+    out.sort();
+    out
+}
+
+/// Turns the shopfront fixture back into the v0.1 layout, the way it was before NAMING-1.
+fn to_v01(dir: &Path) {
+    let intent = dir.join("intent");
+    std::fs::rename(intent.join("goals"), intent.join("why")).unwrap();
+    std::fs::rename(intent.join("features"), intent.join("what")).unwrap();
+    for (rel, bytes) in snapshot(&intent) {
+        let p = intent.join(&rel);
+        let t = String::from_utf8(bytes).unwrap();
+        let old = t
+            .replace("\ngoals: [", "\nwhy: [")
+            .replace("\n## Specs\n", "\n## What\n")
+            .replace("\n## Purpose\n", "\n## Why\n")
+            .replace("| Spec | Status |", "| What | Status |")
+            .replace("data-spec=", "data-what=");
+        std::fs::write(p, old).unwrap();
+    }
+}
+
+/// NAMING-3, NAMING-4: an old-layout repo gets one issue, and `plumb migrate` turns it into
+/// the current fixture exactly, touching nothing outside intent/; a second run changes nothing.
+#[test]
+fn migrate_turns_the_old_layout_into_the_new_one() {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("migrate-shopfront");
+    let _ = std::fs::remove_dir_all(&dir);
+    copy_dir(&repo("examples/shopfront"), &dir);
+    to_v01(&dir);
+    let d = dir.display().to_string();
+
+    let (code, out) = plumb(&["lint", &d]);
+    assert_eq!(code, 1, "{out}");
+    assert!(out.contains("error  old-layout"), "{out}");
+    assert!(out.contains("fix: Run `plumb migrate`"), "{out}");
+    assert!(out.ends_with("1 issue: 1 error, 0 warnings\n"), "{out}");
+
+    let docs_before = snapshot(&dir.join("docs"));
+    let (code, out) = plumb(&["migrate", &d]);
+    assert_eq!(code, 0, "{out}");
+    assert_eq!(
+        snapshot(&dir.join("intent")),
+        snapshot(&repo("examples/shopfront/intent"))
+    );
+    assert_eq!(snapshot(&dir.join("docs")), docs_before);
+
+    let (code, out) = plumb(&["migrate", &d]);
+    assert_eq!(code, 0);
+    assert!(out.contains("Already in the goals, features and specs layout."));
+    assert_eq!(plumb(&["lint", &d]).0, 1); // the fixture's own 2 errors
 }

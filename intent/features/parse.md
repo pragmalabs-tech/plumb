@@ -1,6 +1,6 @@
 ---
 id: PARSE
-why: [SELF-HOSTED, FAST-LOOP]
+goals: [SELF-HOSTED, FAST-LOOP]
 journey: lint
 milestone: M1
 owner: hien
@@ -10,13 +10,13 @@ owner: hien
 
 Everything Plumb shows comes from one reading of the repo's intent files: every node, link and issue, each with an exact position.
 
-## Why
+## Purpose
 
 The CLI, CI and the app must agree. If they each read the files their own way, a problem fixed in one would still show in another. One model, read once, is what makes every view trustworthy.
 
-## What
+## Specs
 
-- **PARSE-1** Opening a repo in the intent format gives every why, feature, what, rule, design, component, journey and linked doc as one model.
+- **PARSE-1** Opening a repo in the intent format gives every goal, feature, spec, rule, design, component, journey and linked doc as one model.
   - Done when: the model of examples/shopfront printed as JSON matches the reviewed snapshot.
   - Follows: RULE-DETERMINISTIC, RULE-ONE-ENGINE
 - **PARSE-2** A broken file never hides the others; its problem shows as an issue at a position.
@@ -35,12 +35,12 @@ The CLI, CI and the app must agree. If they each read the files their own way, a
   - Done when: REFERRAL-2 in examples/shopfront lists CHECKOUT-5 among its incoming clashes.
   - Needs: PARSE-1
 - **PARSE-7** Replacing the text at a position and reading the file again gives the expected node.
-  - Done when: round-trip tests pass for a what's text, a field value and a frontmatter value.
+  - Done when: round-trip tests pass for a spec's text, a field value and a frontmatter value.
   - Needs: PARSE-4
 
 ## Not doing
 
-- Reading statuses written next to a what. Status comes only from the ledger, see #RULE-LOCAL-WRITES and the format spec.
+- Reading statuses written next to a spec. Status comes only from the ledger, see #RULE-LOCAL-WRITES and the format spec.
 
 ## Notes
 

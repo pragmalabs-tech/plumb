@@ -71,12 +71,12 @@ mod tests {
     use crate::file::parse_file;
     use crate::model::NodeData;
 
-    const F: &str = "---\nid: F\nwhy: [W]\n---\n\n# F\n\n## What\n\n- **F-1** Old text.\n  - Done when: x.\n- **F-2** Keep €.\n  - Done when: y.\n";
+    const F: &str = "---\nid: F\ngoals: [W]\n---\n\n# F\n\n## Specs\n\n- **F-1** Old text.\n  - Done when: x.\n- **F-2** Keep €.\n  - Done when: y.\n";
 
     #[test]
     fn replacing_a_what_round_trips() {
         let c = Config::default();
-        let f = parse_file("intent/what/f.md", F, &c);
+        let f = parse_file("intent/features/f.md", F, &c);
         let span = f
             .nodes
             .iter()
@@ -85,8 +85,8 @@ mod tests {
             .span
             .unwrap();
         let new = replace(F, span.range(), "- **F-1** New text.\n  - Done when: z.\n").unwrap();
-        let g = parse_file("intent/what/f.md", &new, &c);
-        let NodeData::What(w) = &g.nodes.iter().find(|n| &*n.id == "F-1").unwrap().data else {
+        let g = parse_file("intent/features/f.md", &new, &c);
+        let NodeData::Spec(w) = &g.nodes.iter().find(|n| &*n.id == "F-1").unwrap().data else {
             panic!()
         };
         assert_eq!(w.text, "New text.");
@@ -112,7 +112,7 @@ mod tests {
             )
         );
         let c = crate::config::Config::default();
-        let f = crate::file::parse_file("intent/what/f.md", out.as_deref().unwrap_or(""), &c);
+        let f = crate::file::parse_file("intent/features/f.md", out.as_deref().unwrap_or(""), &c);
         assert!(
             f.ignores
                 .iter()
@@ -124,7 +124,7 @@ mod tests {
 
     #[test]
     fn ignore_refuses_frontmatter_and_missing_lines() {
-        let text = "---\nid: F\nwhy: [X]\n---\nbody\n";
+        let text = "---\nid: F\ngoals: [X]\n---\nbody\n";
         assert_eq!(ignore_above(text, 1, "x"), Err(IgnoreError::Frontmatter));
         assert_eq!(ignore_above(text, 3, "x"), Err(IgnoreError::Frontmatter));
         assert_eq!(ignore_above(text, 4, "x"), Err(IgnoreError::Frontmatter));

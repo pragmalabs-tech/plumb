@@ -5,7 +5,7 @@ description: Cut a Plumb release by semver tag (bump the version, date CHANGELOG
 
 # Releasing Plumb
 
-The full process is in `docs/releasing.md`; read it first if anything below is unclear. The whats are RELEASE-1 to RELEASE-5 in `intent/what/release.md`.
+The full process is in `docs/releasing.md`; read it first if anything below is unclear. The specs are RELEASE-1 to RELEASE-5 in `intent/features/release.md`.
 
 ## Steps
 

@@ -91,7 +91,7 @@ pub fn statuses(text: &str, md: &Md, file: &mut FileModel) {
 
 /// `status.md`: the first table with the columns `What | Status | Since | Evidence`.
 pub fn ledger(md: &Md, ix: &LineIndex, file: &mut FileModel) {
-    let want = ["what", "status", "since", "evidence"];
+    let want = ["spec", "status", "since", "evidence"];
     let Some(table) = md.tables.iter().find(|t| {
         t.rows.first().is_some_and(|(_, cells)| {
             cells.len() >= 4

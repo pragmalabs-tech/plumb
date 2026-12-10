@@ -182,6 +182,18 @@ impl Workspace {
             &self.config,
             self.config_issues.clone(),
         );
+        if let Some(i) = old_layout(&self.config.root, self.files.keys()) {
+            // Nothing in an old-layout repo is read, so every other issue would be noise.
+            self.graph.issues = vec![i];
+        }
+    }
+
+    /// What `plumb migrate` would change to move this repo to goals, features and specs.
+    pub fn migration(&self) -> crate::migrate::Migration {
+        crate::migrate::plan(
+            &self.config.root,
+            self.texts.iter().map(|(p, t)| (&**p, t.as_str())),
+        )
     }
 
     pub fn root(&self) -> Option<&Path> {
@@ -309,6 +321,29 @@ pub struct Rehash {
 }
 
 /// Reads every doc outside the intent folder that a link or a rule source points at, once.
+/// The v0.1 layout (`why/`, `what/`) is not read (format-spec §11.22). Its first Markdown file
+/// gets one `old-layout` issue, which replaces all others.
+fn old_layout<'a>(root: &str, paths: impl Iterator<Item = &'a RelPath>) -> Option<Issue> {
+    let file = paths.into_iter().find(|p| {
+        let Some(rel) = p.strip_prefix(root).and_then(|r| r.strip_prefix('/')) else {
+            return false;
+        };
+        matches!(rel.split('/').collect::<Vec<_>>().as_slice(),
+            ["why" | "what", f] if f.ends_with(".md"))
+    })?;
+    Some(Issue {
+        code: Code::OldLayout,
+        severity: Code::OldLayout.severity(),
+        file: file.clone(),
+        pos: Pos { line: 1, col: 1 },
+        message: format!(
+            "This repo uses the old layout ({root}/why/ and {root}/what/), which is no longer read. Run `plumb migrate` to move it to {root}/goals/ and {root}/features/."
+        ),
+        ids: vec![],
+        ignored: false,
+    })
+}
+
 fn load_docs(root: &Path, files: &BTreeMap<RelPath, FileModel>, docs: &mut DocStore) {
     let wanted = files.values().flat_map(|f| {
         f.refs.iter().filter_map(|r| match &r.target {
@@ -363,7 +398,7 @@ mod tests {
     #[test]
     fn opens_shopfront() {
         let ws = Workspace::open(&shopfront()).unwrap();
-        assert!(ws.file("intent/what/checkout.md").is_some());
+        assert!(ws.file("intent/features/checkout.md").is_some());
         assert!(ws.doc_text("docs/billing.md").is_some());
         assert!(ws.graph().node("CHECKOUT-5").is_some());
     }
@@ -417,16 +452,16 @@ mod tests {
     #[test]
     fn update_reparses_one_file() {
         let mut ws = Workspace::in_memory(&[(
-            "intent/why/a.md",
+            "intent/goals/a.md",
             "---\nid: A\nmetric: m\ntarget: t\n---\n# A\n",
         )]);
-        assert_eq!(ws.graph().issues.len(), 1); // orphan-why
+        assert_eq!(ws.graph().issues.len(), 1); // orphan-goal
         ws.update(
-            "intent/what/f.md",
-            Some("---\nid: F\nwhy: [A]\n---\n# F\n".into()),
+            "intent/features/f.md",
+            Some("---\nid: F\ngoals: [A]\n---\n# F\n".into()),
         );
         assert!(ws.graph().issues.is_empty(), "{:?}", ws.graph().issues);
-        ws.update("intent/what/f.md", None);
+        ws.update("intent/features/f.md", None);
         assert_eq!(ws.graph().issues.len(), 1);
     }
 }

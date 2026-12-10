@@ -64,7 +64,7 @@ pub fn layout(g: &Graph, width: f32) -> Layout {
     let mut whys: Vec<&Id> = g
         .nodes
         .iter()
-        .filter(|n| n.kind == NodeKind::Why)
+        .filter(|n| n.kind == NodeKind::Goal)
         .map(|n| &n.id)
         .collect();
     // The why with the most features first; whys nothing serves yet go last.
@@ -91,7 +91,7 @@ pub fn layout(g: &Graph, width: f32) -> Layout {
     let whats_of = |f: &Id| -> Vec<&Id> {
         g.nodes
             .iter()
-            .filter(|n| matches!(&n.data, NodeData::What(w) if w.feature == *f && !w.retired))
+            .filter(|n| matches!(&n.data, NodeData::Spec(w) if w.feature == *f && !w.retired))
             .map(|n| &n.id)
             .collect()
     };
@@ -134,7 +134,7 @@ pub fn layout(g: &Graph, width: f32) -> Layout {
                     w: what_w,
                     h: ROW_H,
                 };
-                out.boxes.push(((*w).clone(), NodeKind::What, r));
+                out.boxes.push(((*w).clone(), NodeKind::Spec, r));
                 rect_of.push(((*w).clone(), r));
                 y += ROW_H + ROW_GAP;
             }
@@ -165,7 +165,7 @@ pub fn layout(g: &Graph, width: f32) -> Layout {
                 w: WHY_W,
                 h: WHY_H,
             };
-            out.boxes.push((why.clone(), NodeKind::Why, r));
+            out.boxes.push((why.clone(), NodeKind::Goal, r));
             rect_of.push((why.clone(), r));
         }
         y += WHY_GAP - FEATURE_GAP;
@@ -243,15 +243,15 @@ impl Plumb {
             .px(px(16.))
             .border_b_1()
             .border_color(t.border)
-            .child(caption("WHY → FEATURE → WHAT", cx))
+            .child(caption("GOAL → FEATURE → SPEC", cx))
             .child(div().flex_1())
             .child(
                 div()
                     .text_size(px(12.))
                     .text_color(t.text_muted)
                     .child(format!(
-                        "{} whys · {} features · {} whats",
-                        count(NodeKind::Why),
+                        "{} goals · {} features · {} specs",
+                        count(NodeKind::Goal),
                         count(NodeKind::Feature),
                         g.nodes
                             .iter()
@@ -317,9 +317,9 @@ impl Plumb {
                 });
             let title = n.title.clone().unwrap_or_else(|| n.id.to_string());
             let el = match kind {
-                NodeKind::Why => {
+                NodeKind::Goal => {
                     let line = match &n.data {
-                        NodeData::Why(d) => why_line(&d.fields),
+                        NodeData::Goal(d) => why_line(&d.fields),
                         _ => None,
                     };
                     base.px(px(12.))
@@ -413,7 +413,7 @@ impl Plumb {
                             .pb(px(PAD))
                             .text_size(px(12.))
                             .text_color(t.text_muted)
-                            .child("Lines come from why: in each feature's frontmatter and from the file each what is in. Orange border: a clash."),
+                            .child("Lines come from goals: in each feature's frontmatter and from the file each spec is in. Orange border: a clash."),
                     ),
             )
             .into_any_element()
@@ -441,11 +441,11 @@ impl Plumb {
                 .filter(|w| w.feature == *f && !w.retired)
                 .collect::<Vec<_>>()
         };
-        let live = |ws: &[&plumb_core::model::WhatData]| {
+        let live = |ws: &[&plumb_core::model::SpecData]| {
             ws.iter().filter(|w| w.status.as_ref() == "live").count()
         };
         match &n.data {
-            NodeData::Why(d) => {
+            NodeData::Goal(d) => {
                 for (k, v) in &d.fields {
                     if k != "owner" {
                         let mut k = k.clone();
@@ -464,17 +464,17 @@ impl Plumb {
                 let whats: Vec<_> = feats.iter().flat_map(|f| whats_of(f)).collect();
                 rows.push(("Features".into(), feats.len().to_string()));
                 rows.push((
-                    "Whats".into(),
+                    "Specs".into(),
                     format!("{} · {} live", whats.len(), live(&whats)),
                 ));
             }
             NodeData::Feature(d) => {
                 rows.push((
                     "Serves".into(),
-                    if d.why.is_empty() {
+                    if d.goals.is_empty() {
                         "—".into()
                     } else {
-                        d.why
+                        d.goals
                             .iter()
                             .map(|w| w.to_string())
                             .collect::<Vec<_>>()
@@ -489,11 +489,11 @@ impl Plumb {
                 }
                 let whats = whats_of(&n.id);
                 rows.push((
-                    "Whats".into(),
+                    "Specs".into(),
                     format!("{} · {} live", whats.len(), live(&whats)),
                 ));
             }
-            NodeData::What(w) => {
+            NodeData::Spec(w) => {
                 rows.push(("Feature".into(), w.feature.to_string()));
                 rows.push((
                     "Done when".into(),
@@ -508,7 +508,7 @@ impl Plumb {
             _ => {}
         }
         let title = match &n.data {
-            NodeData::What(w) => w.text.clone(),
+            NodeData::Spec(w) => w.text.clone(),
             _ => n.title.clone().unwrap_or_else(|| n.id.to_string()),
         };
         let path = n.file.strip_prefix("intent/").unwrap_or(&n.file).to_owned();
@@ -572,11 +572,11 @@ mod tests {
         let ws = plumb_core::Workspace::open(&root).expect("open shopfront");
         let lay = layout(ws.graph(), 900.);
         let n = |k: NodeKind| lay.boxes.iter().filter(|(_, kind, _)| *kind == k).count();
-        assert_eq!(n(NodeKind::Why), 4);
+        assert_eq!(n(NodeKind::Goal), 4);
         assert_eq!(n(NodeKind::Feature), 4);
-        assert!(n(NodeKind::What) >= 10);
+        assert!(n(NodeKind::Spec) >= 10);
         // Every feature has one line per why it serves, and one per what.
-        assert!(lay.edges.len() >= n(NodeKind::What) + 4);
+        assert!(lay.edges.len() >= n(NodeKind::Spec) + 4);
         // No two boxes in a column overlap.
         for (i, (_, ka, a)) in lay.boxes.iter().enumerate() {
             for (_, kb, b) in lay.boxes.iter().skip(i + 1) {

@@ -1,6 +1,6 @@
 ---
 id: CHECKOUT
-why: [GROW-ORDERS]
+goals: [GROW-ORDERS]
 journey: checkout
 owner: hien
 ---
@@ -9,12 +9,12 @@ owner: hien
 
 Customers can pay for what's in their cart, quickly and without surprises.
 
-## Why
+## Purpose
 
 Checkout is the last step before an order is paid. Every customer
 who gives up here is a lost order.
 
-## What
+## Specs
 
 - **CHECKOUT-1** A customer can pay for their cart with a saved card.
   - Done when: they reach confirmation and get a receipt email.

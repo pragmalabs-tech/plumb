@@ -1,8 +1,8 @@
 # Status ledger
 
-Plumb's own ledger. Until the GitHub Action exists, whoever lands the work adds the rows for the whats it makes true: `PR #N` once the repo has pull requests, `commit SHA` for work landed as commits. The evidence is the commit or PR whose `What:` trailer names the what. A what with no row is an idea.
+Plumb's own ledger. Until the GitHub Action exists, whoever lands the work adds the rows for the specs it makes true: `PR #N` once the repo has pull requests, `commit SHA` for work landed as commits. The evidence is the commit or PR whose `Spec:` trailer (`What:` before v0.2) names the spec. A spec with no row is an idea.
 
-| What | Status | Since | Evidence |
+| Spec | Status | Since | Evidence |
 |---|---|---|---|
 | CLI-1 | built | 2026-12-10 | commit dff9d53 |
 | CLI-2 | built | 2026-12-10 | commit dff9d53 |

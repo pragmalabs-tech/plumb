@@ -1,6 +1,6 @@
 ---
 id: FIX
-why: [FAST-LOOP]
+goals: [FAST-LOOP]
 journey: fix
 milestone: M6
 owner: hien
@@ -10,11 +10,11 @@ owner: hien
 
 Every issue can be turned into a ready prompt for Claude, run on its own branch, and seen to go away.
 
-## Why
+## Purpose
 
 This is the end of the loop: problem → fix → re-check. Each step the person has to do by hand is a step where the fix gets dropped.
 
-## What
+## Specs
 
 - **FIX-1** The Issues view groups issues by code, with a count per group, and groups can be folded.
   - Done when: examples/shopfront shows nine groups of one, and clicking a header folds it.

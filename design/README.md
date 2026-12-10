@@ -15,9 +15,9 @@ Each screen is 1440×900. The PNG shows the look (2×). The HTML has the exact s
 |---|---|---|
 | `01-read` | **M3, M4** | Rendered Markdown with parsed links, status pills, the hover card, and the Terminal tab in the right dock |
 | `02-source` | **M3** | Source editor with status inlays, lint underlines, the Problems panel, and the Intent tab in the dock |
-| `03-tree` | **M5** | why → feature → what graph, and the Selected tab in the dock |
+| `03-tree` | **M5** | goal → feature → spec graph, and the Selected tab in the dock |
 | `04-issues` | **M6** | Issues grouped by code, and the Fix with Claude tab (context chips, prompt, what happens, buttons) |
-| `05-board-later` | later | Whats in columns by status |
+| `05-board-later` | later | Specs in columns by status |
 | `06-ledger-later` | later | Rendered ledger and the GitHub Action log |
 | `07-designs-later` | later | Gallery of designs with their links |
 | `08-design-file-later` | later | A design rendered by state, with its parsed links |

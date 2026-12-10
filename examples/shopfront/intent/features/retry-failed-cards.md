@@ -1,6 +1,6 @@
 ---
 id: RETRY
-why: [FEWER-FAILED]
+goals: [FEWER-FAILED]
 journey: checkout
 owner: hien
 ---
@@ -9,7 +9,7 @@ owner: hien
 
 A temporary decline doesn't lose the order.
 
-## What
+## Specs
 
 - **RETRY-1** A declined card is retried once, a minute later, before we tell the customer.
   - Done when: a soft decline followed by a success ends in a paid order with one charge.

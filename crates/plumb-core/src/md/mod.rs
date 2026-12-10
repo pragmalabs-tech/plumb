@@ -264,7 +264,7 @@ pub fn split_list(value: &str, at: usize, sep: char) -> Vec<(String, usize)> {
 mod tests {
     use super::*;
 
-    const DOC: &str = "---\nid: X\n---\n\n# Title\n\nFirst para\nline two.\n\n## What\n\n- **A-1** Text here.\n  - Done when: it works.\n  - Clashes: B-1, C-2\n- plain item\n\n## Notes\n\nSee `#NOT-A-TAG` and #REAL-TAG.\n\n```\n#IN-CODE\n```\n\n| What | Status |\n|---|---|\n| A-1 | live |\n";
+    const DOC: &str = "---\nid: X\n---\n\n# Title\n\nFirst para\nline two.\n\n## Specs\n\n- **A-1** Text here.\n  - Done when: it works.\n  - Clashes: B-1, C-2\n- plain item\n\n## Notes\n\nSee `#NOT-A-TAG` and #REAL-TAG.\n\n```\n#IN-CODE\n```\n\n| Spec | Status |\n|---|---|\n| A-1 | live |\n";
 
     #[test]
     fn structure() {
@@ -272,7 +272,7 @@ mod tests {
         assert!(md.front.is_some());
         assert_eq!(md.title().map(|h| h.text.as_str()), Some("Title"));
         assert_eq!(md.summary.as_deref(), Some("First para line two."));
-        let whats: Vec<_> = md.items_in("what").collect();
+        let whats: Vec<_> = md.items_in("specs").collect();
         assert_eq!(whats.len(), 2);
         let kids: Vec<_> = md.children(whats[0]).collect();
         assert_eq!(kids.len(), 2);
@@ -288,7 +288,7 @@ mod tests {
     #[test]
     fn bold_labels() {
         let md = Md::parse(DOC);
-        let first = md.items_in("what").next().unwrap();
+        let first = md.items_in("specs").next().unwrap();
         let (line, at) = item_line(DOC, first);
         let (label, lat, rest, rat) = bold_label(&line, at).unwrap();
         assert_eq!(label, "A-1");

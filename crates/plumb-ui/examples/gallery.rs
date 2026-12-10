@@ -232,7 +232,7 @@ impl Render for Gallery {
                                 .flex()
                                 .gap(px(6.))
                                 .child(
-                                    Chip::new("c1", "intent/what/checkout.md")
+                                    Chip::new("c1", "intent/features/checkout.md")
                                         .on_remove(|_, _, _| {}),
                                 )
                                 .child(Chip::new("c2", "CHECKOUT-5 · checkout.md:25")),
@@ -295,7 +295,7 @@ impl Render for Gallery {
                         section("Status bar", cx).child(
                             status_bar(cx)
                                 .child(div().text_color(t.warn).child("⚠ 9 issues"))
-                                .child("intent: 4 whys · 4 features · 11 whats · 5 rules")
+                                .child("intent: 4 goals · 4 features · 11 specs · 5 rules")
                                 .child(div().flex_1())
                                 .child("parsed 2 s ago"),
                         ),

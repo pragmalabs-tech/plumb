@@ -1,6 +1,6 @@
 ---
 id: DECIDE
-why: [FAST-LOOP, SELF-HOSTED]
+goals: [FAST-LOOP, SELF-HOSTED]
 journey: edit
 milestone: M11
 owner: hien
@@ -10,11 +10,11 @@ owner: hien
 
 A decision is written once, with the question, the options, the choice, who made it and when, and the specs it shaped link back to it.
 
-## Why
+## Purpose
 
 Decisions end up scattered: in docs/progress.md, in format-spec §11, in commit messages, in chat. Months later nobody can answer "why is it like this, and who decided?" without digging through history.
 
-## What
+## Specs
 
 - **DECIDE-1** A decision is a file in the intent folder with an ID, the question, the options, the choice, who decided and the date.
   - Done when: a decision file for the goal, feature and spec names shows its question, three options, the choice, "hien" and 2026-12-10 in Read, and one without a choice is shown as open.

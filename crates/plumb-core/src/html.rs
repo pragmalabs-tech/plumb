@@ -203,7 +203,7 @@ pub fn title(src: &str, toks: &[Tok]) -> Option<String> {
 mod tests {
     use super::*;
 
-    const DESIGN: &str = "<!doctype html>\n<!-- intent: design · id: D-COUPON -->\n<head><title>Coupon field</title><script>if (a < b) { x('#NOPE') }</script></head>\n<p>See #checkout</p>\n<section data-state=\"valid\" data-what='CHECKOUT-5 CHECKOUT-6' hidden>\n  <sf-input value=SPRING10 tone=\"success\"></sf-input>\n</section>\n";
+    const DESIGN: &str = "<!doctype html>\n<!-- intent: design · id: D-COUPON -->\n<head><title>Coupon field</title><script>if (a < b) { x('#NOPE') }</script></head>\n<p>See #checkout</p>\n<section data-state=\"valid\" data-spec='CHECKOUT-5 CHECKOUT-6' hidden>\n  <sf-input value=SPRING10 tone=\"success\"></sf-input>\n</section>\n";
 
     #[test]
     fn header_and_title() {
@@ -224,7 +224,7 @@ mod tests {
                 _ => None,
             })
             .unwrap();
-        assert_eq!(section[1].name, "data-what");
+        assert_eq!(section[1].name, "data-spec");
         assert_eq!(&DESIGN[section[1].value_at..][..10], "CHECKOUT-5");
         assert_eq!(section[2].name, "hidden");
     }

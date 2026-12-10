@@ -1,6 +1,6 @@
 # Releasing Plumb
 
-CI checks every change; a version tag ships it. The whats are RELEASE-1 to RELEASE-5 in `intent/what/release.md`.
+CI checks every change; a version tag ships it. The specs are RELEASE-1 to RELEASE-5 in `intent/features/release.md`.
 
 ## Versions
 
@@ -79,4 +79,4 @@ While the repository is private, these URLs need a GitHub login: download from t
 
 The app is signed ad hoc, which is enough to run but not to pass Gatekeeper when downloaded in a browser. Installing with the script avoids the quarantine flag. Otherwise: System Settings → Privacy & Security → Open Anyway, or `xattr -dr com.apple.quarantine /Applications/Plumb.app`.
 
-Later: Developer ID signing and notarization in `release.yml`, with the certificate and an App Store Connect key in repository secrets. Add it as a what before building it.
+Later: Developer ID signing and notarization in `release.yml`, with the certificate and an App Store Connect key in repository secrets. Add it as a spec before building it.

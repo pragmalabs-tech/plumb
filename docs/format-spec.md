@@ -1,4 +1,4 @@
-# Intent format, v0.1
+# Intent format, v0.2
 
 This is the contract between the files people and agents write, and the parser that reads them. The parser, the CLI, CI and the app all use one engine and must agree with this document. When code and this document disagree, fix one of them in the same change.
 
@@ -6,7 +6,7 @@ The worked example is `examples/shopfront/`. Its expected lint output is `exampl
 
 ## 1. Ideas in one paragraph
 
-A repo keeps its **intent** next to its code, in plain files under `intent/`. A **why** is a result the business wants, with a number. A **feature** file groups **whats** and says which whys it serves. A **what** is one thing that should be true for a user, with a **Done when** check. **Rules** apply across features. **Designs** are plain HTML files that show the states of a what. **Status** (idea → agreed → built → live) is never typed next to a what; it lives in one ledger, and every change needs evidence. Links can be written from one side only; the parser computes the reverse.
+A repo keeps its **intent** next to its code, in plain files under `intent/`. A **goal** is a result the business wants, with a number: the business idea. A **feature** file groups **specs** and says which goals it serves. A **spec** is one thing that should be true for a user, with a **Done when** check: the product spec. **Rules** apply across features. **Designs** are plain HTML files that show the states of a spec. **Status** (idea → agreed → built → live) is never typed next to a spec; it lives in one ledger, and every change needs evidence. Links can be written from one side only; the parser computes the reverse.
 
 ## 2. Folder layout
 
@@ -18,8 +18,8 @@ intent/
     rules.md        business rules, RULE-*
     glossary.md     terms, plus "How words" used by the says-how check
     journeys.md     customer journeys, used as lowercase hashtags
-  why/*.md          one why per file
-  what/*.md         one feature per file, containing its whats
+  goals/*.md        one goal per file
+  features/*.md     one feature per file, containing its specs
   designs/*.html    one design per file
   designs/system/   tokens.css, components.js, one HTML page per component
 ```
@@ -34,9 +34,9 @@ CommonMark plus GFM tables. The parser keeps byte offsets and line/column for ev
 
 ### 3.1 Frontmatter
 
-YAML between `---` lines at the very top. Required in `why/` and `what/` files.
+YAML between `---` lines at the very top. Required in `goals/` and `features/` files.
 
-Why file:
+Goal file:
 
 | Key | Required | Meaning |
 |---|---|---|
@@ -51,9 +51,9 @@ Feature file:
 | Key | Required | Meaning |
 |---|---|---|
 | `id` | yes | feature ID, `UPPER-KEBAB` |
-| `why` | yes | list of why IDs this feature serves |
+| `goals` | yes | list of goal IDs this feature serves |
 | `journey` | no | a journey name from `journeys.md` |
-| `milestone` | no | the milestone or release its whats ship in, such as `M2` or `v1.0` |
+| `milestone` | no | the milestone or release its specs ship in, such as `M2` or `v1.0` |
 | `owner` | no | person |
 
 Unknown keys are kept in the model and ignored by lint.
@@ -66,19 +66,19 @@ Unknown keys are kept in the model and ignored by lint.
 
 | Section | In | Meaning |
 |---|---|---|
-| `## Why` | feature | prose, why this feature exists |
-| `## What` | feature | the list of whats |
+| `## Purpose` | feature | prose, why this feature exists |
+| `## Specs` | feature | the list of specs |
 | `## Not doing` | feature | explicit non-goals, prose or list |
 | `## Notes` | any | free text; how-words and bare IDs are allowed here |
-| `## Retired` | feature | whats that are no longer true on purpose |
-| `## Problem` | why | prose |
+| `## Retired` | feature | specs that are no longer true on purpose |
+| `## Problem` | goal | prose |
 | `## Rules`, `## Statuses`, `## Terms`, `## How words` | foundation | see section 5 |
 
 Other `##` sections are kept as prose and not linted.
 
-### 3.3 A what
+### 3.3 A spec
 
-Inside `## What` (or `## Retired`), each top-level list item that starts with a bold ID is a what:
+Inside `## Specs` (or `## Retired`), each top-level list item that starts with a bold ID is a spec:
 
 ```markdown
 - **CHECKOUT-5** Only one coupon applies per order; a second replaces the first.
@@ -94,22 +94,22 @@ Inside `## What` (or `## Retired`), each top-level list item that starts with a 
 
 | Key | Value | Meaning |
 |---|---|---|
-| `Done when` | text | how to check the what is true. Required for every what. |
-| `Clashes` | IDs, comma-separated | this what conflicts with those |
-| `Needs` | IDs | this what can't be true unless those are |
-| `Follows` | rule IDs | rules this what must respect |
+| `Done when` | text | how to check the spec is true. Required for every spec. |
+| `Clashes` | IDs, comma-separated | this spec conflicts with those |
+| `Needs` | IDs | this spec can't be true unless those are |
+| `Follows` | rule IDs | rules this spec must respect |
 | `Design` | design names, comma-separated | files in `designs/`, without `.html` |
 | `Seen by` | `customer`, `staff`, or `none` | who sees the result; `customer` needs a design |
-| `Milestone` | text | the milestone this what ships in, when it differs from its feature's |
+| `Milestone` | text | the milestone this spec ships in, when it differs from its feature's |
 | `Retired` | text | date and reason, in `## Retired` only |
 
-Keys are matched case-insensitively. Unknown keys are kept and shown, not linted. Other sub-items are prose notes on the what.
+Keys are matched case-insensitively. Unknown keys are kept and shown, not linted. Other sub-items are prose notes on the spec.
 
 ### 3.4 Links
 
 There are three ways to link, and all of them produce the same edge in the graph:
 
-1. **Fields**: bare IDs or design names in `Clashes`, `Needs`, `Follows`, `Design`, and in frontmatter `why`.
+1. **Fields**: bare IDs or design names in `Clashes`, `Needs`, `Follows`, `Design`, and in frontmatter `goals`.
 2. **Hashtags** anywhere in prose: `#CHECKOUT-5`, `#RULE-VAT`, `#GROW-ORDERS`, `#design/coupon-field`, and lowercase `#checkout` for a journey. A hashtag inside a code span or code block is not a link.
 3. **Markdown links** to files, such as `[Billing](../../docs/billing.md)`. Relative to the file, and checked for existence.
 
@@ -127,7 +127,7 @@ Designs are plain HTML that opens in a browser from disk with no build step.
 <link rel="stylesheet" href="system/tokens.css">
 <script type="module" src="system/components.js"></script>
 
-<section data-state="valid" data-what="CHECKOUT-5" data-rule="RULE-VAT">
+<section data-state="valid" data-spec="CHECKOUT-5" data-rule="RULE-VAT">
   <sf-input value="SPRING10" tone="success"></sf-input>
   <sf-message tone="success">SPRING10 applied</sf-message>
 </section>
@@ -136,7 +136,7 @@ Designs are plain HTML that opens in a browser from disk with no build step.
 - **Name**: the file name without `.html`. That's what `Design:` and `#design/…` point to.
 - **Comment header**: `<!-- intent: design · id: D-… -->` is optional and only gives the design a short ID.
 - **States**: each element with `data-state` is one state, in document order.
-- **Linked whats**: `data-what` takes one or more IDs, space-separated. It links that state to those whats.
+- **Linked specs**: `data-spec` takes one or more IDs, space-separated. It links that state to those specs.
 - **Rules**: `data-rule` works the same way for rules.
 - **Hashtags**: hashtags in text nodes are links, as in Markdown.
 - **Components**: any tag that starts with `sf-` (the prefix is configurable later) is a component. It resolves to `designs/system/<tag without prefix>.html`, and a design that uses one links to it.
@@ -152,13 +152,13 @@ A `## Statuses` list of bold names with an `Evidence:` sub-item. Default set: `i
 
 ### 5.2 `status.md`: the ledger
 
-The first GFM table with the columns `What | Status | Since | Evidence`.
+The first GFM table with the columns `Spec | Status | Since | Evidence`.
 
-- One row per what that is past `idea`. A what with no row is `idea`.
+- One row per spec that is past `idea`. A spec with no row is `idea`.
 - `Since` is an ISO date.
 - Evidence forms in v1: `review PR #N`, `PR #N`, `commit SHA`, `deploy #N`. Several are allowed, separated by commas.
-- Status comes only from here. The parser never reads a status written next to a what.
-- Later, a GitHub Action writes rows: a PR review approval makes a what `agreed`, a merged PR whose commits have a `What: ID` trailer makes it `built`, and a deployment that includes that PR makes it `live`.
+- Status comes only from here. The parser never reads a status written next to a spec.
+- Later, a GitHub Action writes rows: a PR review approval makes a spec `agreed`, a merged PR whose commits have a `Spec: ID` trailer makes it `built`, and a deployment that includes that PR makes it `live`.
 
 ### 5.3 `rules.md`
 
@@ -172,7 +172,7 @@ The source section is the text from the heading line up to the next heading at t
 ### 5.4 `glossary.md`
 
 - `## Terms`: a list of bold terms with a definition each. Hover on a term shows it (later).
-- `## How words`: a comma-separated list. A what's text or `Done when` containing one of these words is reported as `says-how`. Matching is whole-word and case-insensitive. Text under `## Notes` is ignored. With no `## How words` section, a built-in starter list is used (§11.21).
+- `## How words`: a comma-separated list. A spec's text or `Done when` containing one of these words is reported as `says-how`. Matching is whole-word and case-insensitive. Text under `## Notes` is ignored. With no `## How words` section, a built-in starter list is used (§11.21).
 
 ### 5.5 `journeys.md`
 
@@ -180,33 +180,33 @@ A list of bold lowercase names. `journey:` in frontmatter and lowercase hashtags
 
 ## 6. The model the parser produces (`intent.json`)
 
-`plumb graph --json` prints this. The app keeps the same structure in memory. It has a `version` field, and fields are only added, never renamed.
+`plumb graph --json` prints this. The app keeps the same structure in memory. It has a `version` field. Within a version, fields are only added, never renamed. Version 2 (format v0.2) renamed the kinds `why` and `what` to `goal` and `spec`, the feature field `why` to `goals`, and a design state's `whats` to `specs`.
 
 ```json
 {
-  "version": 1,
+  "version": 2,
   "root": "intent",
   "nodes": [
-    { "kind": "why", "id": "GROW-ORDERS", "title": "Grow paid orders", "file": "intent/why/grow-paid-orders.md",
+    { "kind": "goal", "id": "GROW-ORDERS", "title": "Grow paid orders", "file": "intent/goals/grow-paid-orders.md",
       "span": {"line": 1, "col": 1, "end_line": 15, "end_col": 1},
       "fields": {"metric": "paid orders per week", "target": "+15% by 2027-03-31", "now": "+9%"} },
     { "kind": "feature", "id": "CHECKOUT", "title": "Checkout", "summary": "Customers can pay…",
-      "file": "intent/what/checkout.md", "why": ["GROW-ORDERS"], "journey": "checkout" },
-    { "kind": "what", "id": "CHECKOUT-5", "feature": "CHECKOUT", "text": "Only one coupon applies per order; a second replaces the first.",
+      "file": "intent/features/checkout.md", "goals": ["GROW-ORDERS"], "journey": "checkout" },
+    { "kind": "spec", "id": "CHECKOUT-5", "feature": "CHECKOUT", "text": "Only one coupon applies per order; a second replaces the first.",
       "done_when": "a second code swaps in and the total updates.", "retired": false,
       "status": "built", "status_since": "2026-12-08", "evidence": ["PR #318"],
-      "file": "intent/what/checkout.md", "span": {"line": 25, "col": 1, "end_line": 29, "end_col": 1},
+      "file": "intent/features/checkout.md", "span": {"line": 25, "col": 1, "end_line": 29, "end_col": 1},
       "fields": {"Seen by": null} },
     { "kind": "rule", "id": "RULE-VAT", "text": "Prices shown to customers include VAT." },
     { "kind": "design", "id": "coupon-field", "short_id": "D-COUPON", "file": "intent/designs/coupon-field.html",
-      "states": [{"name": "valid", "whats": ["CHECKOUT-5"], "rules": [], "line": 19}], "components": ["sf-input", "sf-message"] },
+      "states": [{"name": "valid", "specs": ["CHECKOUT-5"], "rules": [], "line": 19}], "components": ["sf-input", "sf-message"] },
     { "kind": "component", "id": "sf-input", "file": "intent/designs/system/input.html", "variants": ["default", "success", "error", "disabled", "loading"] },
     { "kind": "journey", "id": "checkout" },
     { "kind": "doc", "id": "docs/billing.md", "file": "docs/billing.md" }
   ],
   "edges": [
-    { "from": "CHECKOUT", "to": "GROW-ORDERS", "kind": "serves", "file": "intent/what/checkout.md", "line": 3, "col": 7 },
-    { "from": "CHECKOUT-5", "to": "REFERRAL-2", "kind": "clashes", "file": "intent/what/checkout.md", "line": 27, "col": 14 },
+    { "from": "CHECKOUT", "to": "GROW-ORDERS", "kind": "serves", "file": "intent/features/checkout.md", "line": 3, "col": 9 },
+    { "from": "CHECKOUT-5", "to": "REFERRAL-2", "kind": "clashes", "file": "intent/features/checkout.md", "line": 27, "col": 14 },
     { "from": "CHECKOUT-5", "to": "coupon-field", "kind": "design", "line": 29 },
     { "from": "coupon-field", "to": "CHECKOUT-5", "kind": "shows", "line": 19 },
     { "from": "coupon-field", "to": "sf-input", "kind": "uses" },
@@ -216,7 +216,7 @@ A list of bold lowercase names. `journey:` in frontmatter and lowercase hashtags
 }
 ```
 
-Edge kinds: `serves` (feature → why), `contains` (feature → what), `clashes`, `needs`, `follows`, `design` (what → design), `shows` (design state → what), `applies` (design state → rule), `uses` (design → component), `mentions` (any hashtag), `links` (Markdown link to a file), `source` (rule → doc).
+Edge kinds: `serves` (feature → goal), `contains` (feature → spec), `clashes`, `needs`, `follows`, `design` (spec → design), `shows` (design state → spec), `applies` (design state → rule), `uses` (design → component), `mentions` (any hashtag), `links` (Markdown link to a file), `source` (rule → doc).
 
 Lines and columns are 1-based, and columns count characters, not bytes. Every node and edge that came from text has a position.
 
@@ -227,20 +227,21 @@ Each issue has a stable `code`, a severity, a position, a one-sentence message t
 | Code | Severity | Fires when |
 |---|---|---|
 | `parse` | error | Frontmatter is not valid YAML, a required key is missing, or a bold ID is malformed |
-| `duplicate-id` | error | The same ID is defined twice, including retired whats |
-| `broken-link` | error | A field, hashtag, `data-what`/`data-rule`, design name or Markdown link points at nothing |
-| `clash` | error | A `Clashes` pair where both whats are `agreed` or later |
-| `missing-done-when` | warning | A what (not retired) has no `Done when` |
-| `needs-design` | warning | `Seen by: customer` with no `Design` and no design whose `data-what` names it |
-| `says-how` | warning | A what's text or `Done when` contains a how word |
-| `orphan-design` | warning | A design that no what links to and that links to no what |
-| `orphan-why` | warning | A why that no feature lists in `why:` |
+| `duplicate-id` | error | The same ID is defined twice, including retired specs |
+| `broken-link` | error | A field, hashtag, `data-spec`/`data-rule`, design name or Markdown link points at nothing |
+| `clash` | error | A `Clashes` pair where both specs are `agreed` or later |
+| `missing-done-when` | warning | A spec (not retired) has no `Done when` |
+| `needs-design` | warning | `Seen by: customer` with no `Design` and no design whose `data-spec` names it |
+| `says-how` | warning | A spec's text or `Done when` contains a how word |
+| `orphan-design` | warning | A design that no spec links to and that links to no spec |
+| `orphan-goal` | warning | A goal that no feature lists in `goals:` |
 | `source-changed` | warning | A rule's `Source hash` no longer matches its source section |
 | `no-evidence` | warning | A ledger row with empty or unrecognised evidence, or evidence that doesn't fit the status (for example `live` with only `PR #N`) |
 | `unknown-status` | error | A ledger status not listed in `statuses.md`, or a ledger row for an ID that doesn't exist |
-| `retired-linked` | warning | An active what that `Needs` or `Follows` a retired one |
-| `needs-later` | warning | A what `Needs` a what whose milestone comes after its own |
-| `unfollowed-rule` | warning, **off by default** | A rule that no what `Follows` and no design applies |
+| `retired-linked` | warning | An active spec that `Needs` or `Follows` a retired one |
+| `needs-later` | warning | A spec `Needs` a spec whose milestone comes after its own |
+| `unfollowed-rule` | warning, **off by default** | A rule that no spec `Follows` and no design applies |
+| `old-layout` | error | The intent folder is in the v0.1 layout (`why/`, `what/`). It replaces every other issue (§11.22) |
 
 To silence one issue, put `<!-- intent: ignore <code> -->` on the line above it (in Markdown or HTML). Ignored issues are still listed in JSON, with `"ignored": true`.
 
@@ -263,11 +264,11 @@ Every value has a default, so a repo with no `intent.toml` behaves like the exam
 
 ## 9. Writing rules, for people and agents
 
-- To change what a what means, edit it in place; git keeps the history. To stop it being true on purpose, move it to `## Retired` with `Retired:`. Never delete a what that has been agreed or later.
-- New what: the next free number in that prefix. To find the next free number, the parser looks at every ID that has ever existed in the current files, retired whats included.
-- Two branches that create the same ID trigger `duplicate-id` on merge. Renumber the what that has no ledger row.
+- To change what a spec means, edit it in place; git keeps the history. To stop it being true on purpose, move it to `## Retired` with `Retired:`. Never delete a spec that has been agreed or later.
+- New spec: the next free number in that prefix. To find the next free number, the parser looks at every ID that has ever existed in the current files, retired specs included.
+- Two branches that create the same ID trigger `duplicate-id` on merge. Renumber the spec that has no ledger row.
 - Never edit files outside `intent/` (code aside). Link to them instead.
-- A what says what a user gets, not how it's built. Detail about how goes in `## Notes` or in code.
+- A spec says what a user gets, not how it's built. Detail about how goes in `## Notes` or in code.
 
 ## 10. What the parser must guarantee
 
@@ -280,13 +281,13 @@ Every value has a default, so a repo with no `intent.toml` behaves like the exam
 
 These close gaps found by checking the spec against `examples/shopfront`. Each one gets a test in `plumb-core`.
 
-1. **One `says-how` per field, matched by list order.** For each what, the text and `Done when` are checked separately. The word reported is the first one in the `## How words` list that appears in the field (whole-word, case-insensitive). The position is its first occurrence. That is why CHECKOUT-6 ("Cache … Redis") reports `Redis` at col 41: Redis comes before `cache` in the list.
+1. **One `says-how` per field, matched by list order.** For each spec, the text and `Done when` are checked separately. The word reported is the first one in the `## How words` list that appears in the field (whole-word, case-insensitive). The position is its first occurrence. That is why CHECKOUT-6 ("Cache … Redis") reports `Redis` at col 41: Redis comes before `cache` in the list.
 2. **How words** are read only from list items under `## How words`, split on commas and trimmed. Prose in that section is ignored.
 3. **Where an issue points.**
    - Link-like issues (`broken-link`, `clash`, and edges in general) point at the value: `Clashes: REFERRAL-2` → the `R`.
-   - What-level issues (`missing-done-when`, `needs-design`, `duplicate-id`) point at the list marker of the what.
+   - Spec-level issues (`missing-done-when`, `needs-design`, `duplicate-id`) point at the list marker of the spec.
    - Field-level issues (`source-changed`) point at the field key: `Source hash:` → the `S`.
-   - File-level issues (`orphan-design`, `orphan-why`) point at 1:1.
+   - File-level issues (`orphan-design`, `orphan-goal`, `old-layout`) point at 1:1.
    - Ledger issues (`no-evidence`, `unknown-status`) point at col 1 of the row.
 4. **Source section and hash.** The section is the heading line through the line before the next heading of the same or a higher level (or end of file). The section is trimmed of leading and trailing whitespace and hashed as UTF-8 with SHA-256. `Source hash` is the first 7 lowercase hex characters. Check: `docs/billing.md#refunds` gives `a879d11`.
 5. **Heading slugs** follow GitHub: lowercase, keep letters, digits, spaces, `-` and `_`, drop everything else, then spaces → `-`. `## 10. What the parser must guarantee` → `10-what-the-parser-must-guarantee`.
@@ -295,7 +296,7 @@ These close gaps found by checking the spec against `examples/shopfront`. Each o
    - Lowercase (`#checkout`) links to a journey. If no journey matches, that's `broken-link`.
    - Uppercase with at least one `-` (`#RULE-VAT`, `#CHECKOUT-5`) links to an ID. If no ID matches, that's `broken-link`.
    - Uppercase with no `-` (`#CHECKOUT`, `#N`) is a link only if that ID exists, and is otherwise ignored. That lets feature IDs be tagged, and keeps `review PR #N` in `statuses.md` quiet.
-7. **Status order and "agreed or later".** Order is the list order in `statuses.md`. A what is active when it is not under `## Retired` and its status is not one named `retired`. `clash` fires only when both whats are active and at `agreed` or later. A what under `## Retired` with no ledger row has status `retired` and needs no evidence.
+7. **Status order and "agreed or later".** Order is the list order in `statuses.md`. A spec is active when it is not under `## Retired` and its status is not one named `retired`. `clash` fires only when both specs are active and at `agreed` or later. A spec under `## Retired` with no ledger row has status `retired` and needs no evidence.
 8. **Evidence patterns** come from `intent.toml` `[evidence]`. When a status has no entry there, the pattern is the `Evidence:` text in `statuses.md` up to the first `(`, trimmed. `#N` matches `#` and one or more digits, and `SHA` matches a commit hash of 7 to 40 hex digits. A pattern can list alternatives joined by ` or `, such as `PR #N or commit SHA`; evidence fits if it matches any of them. Patterns are tried longest first, so `review PR #N` wins over `PR #N`. A status with neither (such as `idea`) needs no evidence. When `statuses.md` lists no statuses, the built-in set is used: agreed `review PR #N`, built `PR #N or commit SHA`, live `deploy #N`.
 9. **Design header**: the first HTML comment whose text starts with `intent:`, with `key: value` pairs split on `·`.
 10. **Markdown links** are checked only when relative: no scheme and not starting with `#` or `/`. The `#fragment` is dropped before checking that the file exists. The target becomes a `doc` node with its repo-relative path as the ID.
@@ -305,8 +306,9 @@ These close gaps found by checking the spec against `examples/shopfront`. Each o
 14. **CLI.** `[path]` is the repo root (default `.`), and the intent folder is `<path>/<root from intent.toml>`. Exit code `0` means no unignored errors (warnings are fine), `1` means errors, and `2` means a usage or I/O failure.
 15. **Paths in `Source:`** are relative to the repo root (`docs/billing.md#refunds`). Markdown links are relative to the file they are in.
 16. **Component tags** in a design that have no component page are `broken-link`. A component page with no `tag:` in its header gets `<prefix><file name>`.
-17. **Who a link comes from.** A hashtag or file link comes from the innermost what or rule whose item holds it. Otherwise it comes from the file's why, feature or design. In files with no node of their own (such as `statuses.md`), it comes from the file path.
+17. **Who a link comes from.** A hashtag or file link comes from the innermost spec or rule whose item holds it. Otherwise it comes from the file's goal, feature or design. In files with no node of their own (such as `statuses.md`), it comes from the file path.
 18. **`journey:`** in a feature's frontmatter gives a `mentions` edge to the journey, and is a `broken-link` when no journey has that name.
-19. **Milestones** (added after Plumb's first pass over its own intent, FORMAT-1). A what ships in its own `Milestone:`, else its feature's `milestone:`, else none. Names sort naturally: runs of digits compare as numbers and the rest compares ignoring case, so `M1` < `M1.5` < `M2` < `M10` and `v1.2` < `v1.10`. `needs-later` compares two whats only when both have a milestone. `plumb plan` lists whats by milestone, with no milestone last.
-20. **Lint levels and evidence without PRs** (FORMAT-2, FORMAT-3). `intent.toml` `[lint]` maps a code to `error`, `warning` or `off`; an unknown code or level makes the file invalid, and defaults are used. `unfollowed-rule` is off unless turned on, because a new repo often writes rules before the whats that follow them. A `mentions` edge doesn't count as following. `commit SHA` lets work done without pull requests, such as solo or local work, prove `built`; the hash is the commit whose `What:` trailer names the what.
+19. **Milestones** (added after Plumb's first pass over its own intent, FORMAT-1). A spec ships in its own `Milestone:`, else its feature's `milestone:`, else none. Names sort naturally: runs of digits compare as numbers and the rest compares ignoring case, so `M1` < `M1.5` < `M2` < `M10` and `v1.2` < `v1.10`. `needs-later` compares two specs only when both have a milestone. `plumb plan` lists specs by milestone, with no milestone last.
+20. **Lint levels and evidence without PRs** (FORMAT-2, FORMAT-3). `intent.toml` `[lint]` maps a code to `error`, `warning` or `off`; an unknown code or level makes the file invalid, and defaults are used. `unfollowed-rule` is off unless turned on, because a new repo often writes rules before the specs that follow them. A `mentions` edge doesn't count as following. `commit SHA` lets work done without pull requests, such as solo or local work, prove `built`; the hash is the commit whose `Spec:` trailer names the spec (`What:` before v0.2).
 21. **Default how words** (WORDING-1). When no glossary has a `## How words` heading, or there is no glossary, `says-how` uses a built-in starter list, in this order: Redis, Postgres, MySQL, MongoDB, Kafka, SQL, database, cache, queue, endpoint, schema, JSON, cron, microservice. A `## How words` heading replaces it entirely, even with no list items, so a repo can keep its own words or none. `[lint] says-how = "off"` turns the check off.
+22. **Goals, features and specs** (NAMING-1, decided by hien on 2026-12-10). Format v0.2 renames the v0.1 words so they read as a business idea and a product spec: `why/` → `goals/`, `what/` → `features/`, frontmatter `why:` → `goals:`, `## What` → `## Specs`, a feature's `## Why` → `## Purpose`, `data-what` → `data-spec`, the ledger column `What` → `Spec`, the commit trailer `What:` → `Spec:`, and `orphan-why` → `orphan-goal`. Only one layout is read. When any Markdown file sits directly in `why/` or `what/`, the first one gets a single `old-layout` error at 1:1 and every other issue is dropped, since nothing in such a repo is read. `plumb migrate` makes every rename above, changes only files under the intent folder, refuses to run when a new path is already taken, and finds nothing to do on a second run. It doesn't change `intent.toml`; it says so when that file names `orphan-why`.

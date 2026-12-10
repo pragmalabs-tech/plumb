@@ -125,7 +125,7 @@ pub fn build(
         .map_or("idea", |s| s.name.as_str())
         .to_owned();
     for n in &mut nodes {
-        if let NodeData::What(w) = &mut n.data {
+        if let NodeData::Spec(w) = &mut n.data {
             match row_of.get(&*n.id) {
                 Some(row) => {
                     w.status = row.status.as_str().into();
@@ -171,7 +171,7 @@ pub fn build(
     let mut index = Index::default();
     for (i, n) in nodes.iter().enumerate() {
         let map = match n.kind {
-            NodeKind::Why | NodeKind::Feature | NodeKind::What | NodeKind::Rule => &mut index.ids,
+            NodeKind::Goal | NodeKind::Feature | NodeKind::Spec | NodeKind::Rule => &mut index.ids,
             NodeKind::Design => &mut index.designs,
             NodeKind::Component => &mut index.components,
             NodeKind::Journey => &mut index.journeys,
@@ -293,7 +293,7 @@ pub(crate) fn issue(code: Code, file: &RelPath, pos: Pos, message: String, ids: 
 fn broken_message(config: &Config, written: &str, target: &Target) -> String {
     match target {
         Target::Id(id) | Target::SoftId(id) => {
-            format!("{written} points at nothing: no why, feature, what or rule is called {id}.")
+            format!("{written} points at nothing: no goal, feature, spec or rule is called {id}.")
         }
         Target::Design(d) => format!(
             "{written} points to {}/designs/{d}.html, which doesn't exist.",

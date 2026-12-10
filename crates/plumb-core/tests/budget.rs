@@ -20,13 +20,13 @@ fn repo(n_features: usize) -> Vec<(String, String)> {
     let whys = n_features / 4 + 1;
     for w in 0..whys {
         files.push((
-            format!("intent/why/w{w}.md"),
+            format!("intent/goals/w{w}.md"),
             format!("---\nid: W{w}\nmetric: m\ntarget: t\n---\n\n# Why {w}\n\nA result.\n"),
         ));
     }
     for f in 0..n_features {
         let mut body = format!(
-            "---\nid: F{f}\nwhy: [W{}]\njourney: checkout\n---\n\n# Feature {f}\n\nOne line.\n\n## What\n\n",
+            "---\nid: F{f}\ngoals: [W{}]\njourney: checkout\n---\n\n# Feature {f}\n\nOne line.\n\n## Specs\n\n",
             f % whys
         );
         for k in 1..=5 {
@@ -36,7 +36,7 @@ fn repo(n_features: usize) -> Vec<(String, String)> {
             ));
         }
         body.push_str("\n## Notes\n\nSee #checkout and #W0.\n");
-        files.push((format!("intent/what/f{f}.md"), body));
+        files.push((format!("intent/features/f{f}.md"), body));
     }
     files
 }

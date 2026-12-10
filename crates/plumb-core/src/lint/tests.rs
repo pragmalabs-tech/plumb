@@ -9,12 +9,12 @@ const GLOSSARY: &str = "# Glossary\n\n## How words\n\nWords about how.\n\n- Redi
 const JOURNEYS: &str = "# Journeys\n\n- **checkout** Cart to paid.\n";
 const RULES: &str = "# Rules\n\n## Rules\n\n- **RULE-VAT** Prices include VAT.\n";
 const WHY: &str = "---\nid: GROW\nmetric: orders\ntarget: +10%\n---\n\n# Grow\n";
-const LEDGER_HEAD: &str = "# Ledger\n\n| What | Status | Since | Evidence |\n|---|---|---|---|\n";
+const LEDGER_HEAD: &str = "# Ledger\n\n| Spec | Status | Since | Evidence |\n|---|---|---|---|\n";
 
 /// A clean repo, with the feature file's `## What` body and the ledger rows given.
 fn repo(whats: &str, rows: &str, extra: &[(&str, &str)]) -> Vec<(String, String)> {
     let feature = format!(
-        "---\nid: F\nwhy: [GROW]\njourney: checkout\n---\n\n# F\n\nOne line.\n\n## What\n\n{whats}"
+        "---\nid: F\ngoals: [GROW]\njourney: checkout\n---\n\n# F\n\nOne line.\n\n## Specs\n\n{whats}"
     );
     let mut files = vec![
         (
@@ -34,8 +34,8 @@ fn repo(whats: &str, rows: &str, extra: &[(&str, &str)]) -> Vec<(String, String)
             "intent/_foundation/status.md".to_owned(),
             format!("{LEDGER_HEAD}{rows}"),
         ),
-        ("intent/why/grow.md".to_owned(), WHY.to_owned()),
-        ("intent/what/f.md".to_owned(), feature),
+        ("intent/goals/grow.md".to_owned(), WHY.to_owned()),
+        ("intent/features/f.md".to_owned(), feature),
     ];
     for (p, t) in extra {
         if let Some(f) = files.iter_mut().find(|(fp, _)| fp == p) {
@@ -78,16 +78,19 @@ mod parse {
 
     #[test]
     fn invalid_yaml() {
-        let bad = [("intent/why/grow.md", "---\nid: [GROW\n---\n# G\n")];
+        let bad = [("intent/goals/grow.md", "---\nid: [GROW\n---\n# G\n")];
         assert!(codes(&repo(OK_WHAT, "", &bad)).contains(&Code::Parse));
     }
 
     #[test]
     fn missing_required_key() {
-        let bad = [("intent/why/grow.md", "---\nid: GROW\nmetric: m\n---\n# G\n")];
+        let bad = [(
+            "intent/goals/grow.md",
+            "---\nid: GROW\nmetric: m\n---\n# G\n",
+        )];
         let got = issues(&repo(OK_WHAT, "", &bad));
         assert!(
-            got.contains(&(Code::Parse, "intent/why/grow.md".into(), 1, 1)),
+            got.contains(&(Code::Parse, "intent/goals/grow.md".into(), 1, 1)),
             "{got:?}"
         );
     }
@@ -95,14 +98,17 @@ mod parse {
     #[test]
     fn malformed_bold_id() {
         let got = issues(&repo("- **F_1** Bad.\n  - Done when: x.\n", "", &[]));
-        assert_eq!(got, vec![(Code::Parse, "intent/what/f.md".into(), 13, 5)]);
+        assert_eq!(
+            got,
+            vec![(Code::Parse, "intent/features/f.md".into(), 13, 5)]
+        );
     }
 
     #[test]
     fn no_frontmatter() {
         let bad = [(
-            "intent/what/g.md",
-            "# G\n\n## What\n\n- **G-1** X.\n  - Done when: y.\n",
+            "intent/features/g.md",
+            "# G\n\n## Specs\n\n- **G-1** X.\n  - Done when: y.\n",
         )];
         assert!(codes(&repo(OK_WHAT, "", &bad)).contains(&Code::Parse));
     }
@@ -118,15 +124,15 @@ mod duplicate_id {
         let got = issues(&repo(&whats, "", &[]));
         assert_eq!(
             got,
-            vec![(Code::DuplicateId, "intent/what/f.md".into(), 18, 1)]
+            vec![(Code::DuplicateId, "intent/features/f.md".into(), 18, 1)]
         );
     }
 
     #[test]
     fn across_files() {
         let other = [(
-            "intent/what/g.md",
-            "---\nid: G\nwhy: [GROW]\n---\n# G\n\n## What\n\n- **F-1** Again.\n  - Done when: x.\n",
+            "intent/features/g.md",
+            "---\nid: G\ngoals: [GROW]\n---\n# G\n\n## Specs\n\n- **F-1** Again.\n  - Done when: x.\n",
         )];
         assert_eq!(codes(&repo(OK_WHAT, "", &other)), vec![Code::DuplicateId]);
     }
@@ -140,7 +146,7 @@ mod broken_link {
         let got = issues(&repo(&format!("{OK_WHAT}  - Needs: F-9\n"), "", &[]));
         assert_eq!(
             got,
-            vec![(Code::BrokenLink, "intent/what/f.md".into(), 15, 12)]
+            vec![(Code::BrokenLink, "intent/features/f.md".into(), 15, 12)]
         );
     }
 
@@ -160,7 +166,7 @@ mod broken_link {
     #[test]
     fn design_attribute_to_missing_what() {
         let design =
-            "<!-- intent: design -->\n<section data-state=\"a\" data-what=\"F-1 F-7\"></section>\n";
+            "<!-- intent: design -->\n<section data-state=\"a\" data-spec=\"F-1 F-7\"></section>\n";
         let got = issues(&repo(OK_WHAT, "", &[("intent/designs/d.html", design)]));
         assert_eq!(
             got,
@@ -194,7 +200,10 @@ mod clash {
         let rows =
             "| F-1 | built | 2026-01-01 | PR #3 |\n| F-2 | agreed | 2026-01-01 | review PR #2 |\n";
         let got = issues(&repo(WHATS, rows, &[]));
-        assert_eq!(got, vec![(Code::Clash, "intent/what/f.md".into(), 15, 14)]);
+        assert_eq!(
+            got,
+            vec![(Code::Clash, "intent/features/f.md".into(), 15, 14)]
+        );
     }
 
     #[test]
@@ -212,7 +221,7 @@ mod missing_done_when {
         let got = issues(&repo("- **F-1** No check.\n", "", &[]));
         assert_eq!(
             got,
-            vec![(Code::MissingDoneWhen, "intent/what/f.md".into(), 13, 1)]
+            vec![(Code::MissingDoneWhen, "intent/features/f.md".into(), 13, 1)]
         );
     }
 
@@ -234,13 +243,13 @@ mod needs_design {
         let got = issues(&repo(SEEN, "", &[]));
         assert_eq!(
             got,
-            vec![(Code::NeedsDesign, "intent/what/f.md".into(), 13, 1)]
+            vec![(Code::NeedsDesign, "intent/features/f.md".into(), 13, 1)]
         );
     }
 
     #[test]
     fn a_design_state_names_it() {
-        let design = "<section data-state=\"a\" data-what=\"F-1\"></section>";
+        let design = "<section data-state=\"a\" data-spec=\"F-1\"></section>";
         assert_eq!(
             codes(&repo(SEEN, "", &[("intent/designs/d.html", design)])),
             vec![]
@@ -267,7 +276,7 @@ mod says_how {
         ));
         assert_eq!(
             got,
-            vec![(Code::SaysHow, "intent/what/f.md".into(), 13, 34)]
+            vec![(Code::SaysHow, "intent/features/f.md".into(), 13, 34)]
         );
     }
 
@@ -295,7 +304,7 @@ mod says_how {
         ));
         assert_eq!(
             got,
-            vec![(Code::SaysHow, "intent/what/f.md".into(), 13, 34)]
+            vec![(Code::SaysHow, "intent/features/f.md".into(), 13, 34)]
         );
     }
 
@@ -387,14 +396,14 @@ mod orphans {
     #[test]
     fn why_no_feature_serves() {
         let other = [(
-            "intent/why/lonely.md",
+            "intent/goals/lonely.md",
             "---\nid: LONELY\nmetric: m\ntarget: t\n---\n# L\n",
         )];
         let whats = format!("{OK_WHAT}\nSee #LONELY.\n");
         let got = issues(&repo(&whats, "", &other));
         assert_eq!(
             got,
-            vec![(Code::OrphanWhy, "intent/why/lonely.md".into(), 1, 1)]
+            vec![(Code::OrphanGoal, "intent/goals/lonely.md".into(), 1, 1)]
         );
     }
 }
@@ -570,7 +579,7 @@ mod retired_linked {
         let got = issues(&repo(&whats, "", &[]));
         assert_eq!(
             got,
-            vec![(Code::RetiredLinked, "intent/what/f.md".into(), 15, 12)]
+            vec![(Code::RetiredLinked, "intent/features/f.md".into(), 15, 12)]
         );
     }
 }
@@ -616,7 +625,9 @@ mod needs_later {
     }
 
     fn feature(milestone: &str, whats: &str) -> String {
-        format!("---\nid: G\nwhy: [GROW]\nmilestone: {milestone}\n---\n\n# G\n\n## What\n\n{whats}")
+        format!(
+            "---\nid: G\ngoals: [GROW]\nmilestone: {milestone}\n---\n\n# G\n\n## Specs\n\n{whats}"
+        )
     }
 
     #[test]
@@ -625,10 +636,10 @@ mod needs_later {
             "M1",
             "- **G-1** Early.\n  - Done when: x.\n  - Needs: G-2\n- **G-2** Late.\n  - Done when: y.\n  - Milestone: M3\n",
         );
-        let got = issues(&repo(OK_WHAT, "", &[("intent/what/g.md", &f1)]));
+        let got = issues(&repo(OK_WHAT, "", &[("intent/features/g.md", &f1)]));
         assert_eq!(
             got,
-            vec![(Code::NeedsLater, "intent/what/g.md".into(), 13, 12)]
+            vec![(Code::NeedsLater, "intent/features/g.md".into(), 13, 12)]
         );
     }
 
@@ -639,7 +650,7 @@ mod needs_later {
             "- **G-1** A.\n  - Done when: x.\n  - Needs: G-2, F-1\n- **G-2** B.\n  - Done when: y.\n  - Milestone: M1.5\n",
         );
         assert_eq!(
-            codes(&repo(OK_WHAT, "", &[("intent/what/g.md", &f1)])),
+            codes(&repo(OK_WHAT, "", &[("intent/features/g.md", &f1)])),
             vec![]
         );
     }

@@ -482,7 +482,7 @@ pub fn render(text: &str, path: &str, file: Option<&FileModel>, graph: &Graph) -
     for n in graph
         .nodes
         .iter()
-        .filter(|n| &*n.file == path && matches!(n.kind, NodeKind::What | NodeKind::Rule))
+        .filter(|n| &*n.file == path && matches!(n.kind, NodeKind::Spec | NodeKind::Rule))
     {
         let Some(span) = n.span else { continue };
         let at = span.start as usize;
@@ -605,14 +605,14 @@ mod tests {
 
     #[test]
     fn checkout_links_and_ids() {
-        let d = shopfront("intent/what/checkout.md");
+        let d = shopfront("intent/features/checkout.md");
         let (b, s, l) = link_text(&d, "REFERRAL-2").expect("REFERRAL-2 link");
         assert_eq!(b.text.get(s.range.clone()), Some("REFERRAL-2"));
         assert_eq!(
             l.to,
             LinkTo::Node {
                 id: "REFERRAL-2".into(),
-                file: "intent/what/referral-credit.md".into(),
+                file: "intent/features/referral-credit.md".into(),
                 line: 17
             }
         );
@@ -631,7 +631,7 @@ mod tests {
 
     #[test]
     fn says_how_is_a_problem_on_the_word() {
-        let d = shopfront("intent/what/checkout.md");
+        let d = shopfront("intent/features/checkout.md");
         let b = d
             .blocks
             .iter()
@@ -647,7 +647,7 @@ mod tests {
 
     #[test]
     fn broken_design_link_is_marked() {
-        let d = shopfront("intent/what/referral-credit.md");
+        let d = shopfront("intent/features/referral-credit.md");
         assert!(
             d.links
                 .iter()
@@ -693,7 +693,7 @@ mod tests {
             "> - **A-1** *b*\n\n```\ncode",
             "é**é**é",
         ] {
-            let _ = render(t, "intent/what/x.md", None, &g);
+            let _ = render(t, "intent/features/x.md", None, &g);
         }
     }
 }

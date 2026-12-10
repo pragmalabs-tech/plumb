@@ -1,6 +1,6 @@
 //! Intent → plumb-ui: the only place that knows both (architecture §7, RULE-UI-APART).
 
-use plumb_core::model::{NodeData, WhatData};
+use plumb_core::model::{NodeData, SpecData};
 use plumb_core::{Graph, Node, NodeKind};
 use plumb_ui::Tone;
 
@@ -15,15 +15,15 @@ pub fn tone(status: &str) -> Tone {
     }
 }
 
-pub fn what(n: &Node) -> Option<&WhatData> {
+pub fn what(n: &Node) -> Option<&SpecData> {
     match &n.data {
-        NodeData::What(w) => Some(w),
+        NodeData::Spec(w) => Some(w),
         _ => None,
     }
 }
 
 /// `● built · PR #318`, as in Source inlays.
-pub fn status_line(w: &WhatData) -> String {
+pub fn status_line(w: &SpecData) -> String {
     if w.evidence.is_empty() {
         format!("● {}", w.status)
     } else {
@@ -32,7 +32,7 @@ pub fn status_line(w: &WhatData) -> String {
 }
 
 /// The evidence a pill's tooltip shows.
-pub fn evidence(w: &WhatData) -> String {
+pub fn evidence(w: &SpecData) -> String {
     match (w.evidence.is_empty(), &w.status_since) {
         (true, _) if w.status.as_ref() == "idea" => "No ledger row: an idea.".to_owned(),
         (true, _) => format!("{} with no evidence", w.status),
@@ -78,8 +78,8 @@ pub fn summary(g: &Graph) -> String {
         .filter(|n| what(n).is_some_and(|w| !w.retired))
         .count();
     format!(
-        "intent: {} whys · {} features · {} whats · {} rules",
-        count(NodeKind::Why),
+        "intent: {} goals · {} features · {} specs · {} rules",
+        count(NodeKind::Goal),
         count(NodeKind::Feature),
         whats,
         count(NodeKind::Rule)

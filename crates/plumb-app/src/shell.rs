@@ -456,7 +456,7 @@ impl Plumb {
             .child(
                 div()
                     .text_color(t.text_muted)
-                    .child("Open a repo that keeps its why and what in intent/."),
+                    .child("Open a repo that keeps its goals, features and specs in intent/."),
             )
             .child(
                 Button::new("open", "Open folder")

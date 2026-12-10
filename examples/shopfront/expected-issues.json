@@ -4,7 +4,7 @@
     {
       "code": "clash",
       "severity": "error",
-      "file": "intent/what/checkout.md",
+      "file": "intent/features/checkout.md",
       "line": 27,
       "col": 14,
       "message": "CHECKOUT-5 clashes with REFERRAL-2, and both are agreed or later. One of them must change.",
@@ -27,7 +27,7 @@
     {
       "code": "broken-link",
       "severity": "error",
-      "file": "intent/what/referral-credit.md",
+      "file": "intent/features/referral-credit.md",
       "line": 16,
       "col": 13,
       "message": "Design: referral-banner-v2 points to intent/designs/referral-banner-v2.html, which doesn't exist.",
@@ -41,16 +41,16 @@
       "file": "intent/designs/referral-banner.html",
       "line": 1,
       "col": 1,
-      "message": "No what links to this design (no Design: line and no data-what).",
+      "message": "No spec links to this design (no Design: line and no data-spec).",
       "ids": []
     },
     {
-      "code": "orphan-why",
+      "code": "orphan-goal",
       "severity": "warning",
-      "file": "intent/why/fewer-support-tickets.md",
+      "file": "intent/goals/fewer-support-tickets.md",
       "line": 1,
       "col": 1,
-      "message": "No feature lists FEWER-TICKETS in its why:.",
+      "message": "No feature lists FEWER-TICKETS in its goals:.",
       "ids": [
         "FEWER-TICKETS"
       ]
@@ -58,7 +58,7 @@
     {
       "code": "missing-done-when",
       "severity": "warning",
-      "file": "intent/what/referral-credit.md",
+      "file": "intent/features/referral-credit.md",
       "line": 21,
       "col": 1,
       "message": "REFERRAL-3 has no Done when.",
@@ -69,7 +69,7 @@
     {
       "code": "needs-design",
       "severity": "warning",
-      "file": "intent/what/referral-credit.md",
+      "file": "intent/features/referral-credit.md",
       "line": 17,
       "col": 1,
       "message": "REFERRAL-2 is seen by customers but has no Design.",
@@ -80,10 +80,10 @@
     {
       "code": "says-how",
       "severity": "warning",
-      "file": "intent/what/checkout.md",
+      "file": "intent/features/checkout.md",
       "line": 30,
       "col": 41,
-      "message": "CHECKOUT-6 says how, not what (\"Redis\"). Rewrite it as an outcome, e.g. \"Checking a coupon takes under 300 ms\", or move the detail to ## Notes.",
+      "message": "CHECKOUT-6 says how, not what a user gets (\"Redis\"). Rewrite it as an outcome, e.g. \"Checking a coupon takes under 300 ms\", or move the detail to ## Notes.",
       "ids": [
         "CHECKOUT-6"
       ]

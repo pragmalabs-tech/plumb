@@ -1,6 +1,6 @@
 ---
 id: SELF-HOSTED
-metric: share of Plumb's own M1–M6 whats marked built in its ledger, with PR evidence
+metric: share of Plumb's own M1–M6 specs marked built in its ledger, with PR evidence
 target: 100% by 2027-06-30
 now: 0%
 owner: hien

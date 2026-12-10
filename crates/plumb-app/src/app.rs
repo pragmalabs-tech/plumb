@@ -432,7 +432,7 @@ impl Plumb {
                     p.ws.graph()
                         .nodes
                         .iter()
-                        .filter(|n| *n.file == *path && n.kind == plumb_core::NodeKind::What)
+                        .filter(|n| *n.file == *path && n.kind == plumb_core::NodeKind::Spec)
                         .filter_map(|n| Some((n, n.span?)))
                         .find(|(_, s)| crate::present::span_has_line(s, line))
                         .map(|(n, s)| (n.id.to_string(), s.line));

@@ -1,6 +1,6 @@
 ---
 id: RELEASE
-why: [SELF-HOSTED, FAST-LOOP]
+goals: [SELF-HOSTED, FAST-LOOP]
 milestone: M7
 owner: hien
 ---
@@ -9,11 +9,11 @@ owner: hien
 
 Every change is checked the same way in CI, and a version tag turns `main` into something people can install.
 
-## Why
+## Purpose
 
 Plumb is built with Plumb, so CI is where its intent and its code are kept honest after the laptop is closed. People who want to try it need a download, not a Rust toolchain.
 
-## What
+## Specs
 
 - **RELEASE-1** Every push to main and every pull request runs format, clippy, tests and `plumb lint .` on macOS, and the CLI's tests on Linux.
   - Done when: a pull request with a clippy warning or an intent error fails CI, and one without passes.

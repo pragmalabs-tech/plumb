@@ -1,6 +1,6 @@
 ---
 id: AGENT
-why: [FAST-LOOP, SELF-HOSTED]
+goals: [FAST-LOOP, SELF-HOSTED]
 journey: fix
 milestone: M12
 owner: hien
@@ -10,11 +10,11 @@ owner: hien
 
 Claude Code follows the intent format's rules in any repo that uses Plumb, not only in repos where someone wrote them down by hand.
 
-## Why
+## Purpose
 
 Fix with Claude limits Claude to `intent/` and gives it the fix guide's rules. But a person who types `claude` in the terminal to build a feature gets nothing: nothing says to find or add the spec first, take the next free number, run `plumb lint`, or name the spec in the commit. Plumb's own repo works only because its CLAUDE.md spells it out.
 
-## What
+## Specs
 
 - **AGENT-1** `plumb agent-rules` prints the format's rules for agents, the same rules every fix prompt ends with, plus the steps for building a spec.
   - Done when: the output contains the fix guide's "Rules for every fix" block word for word, and the steps: find or add the spec, take the next free number, run `plumb lint`, name the spec in the commit.

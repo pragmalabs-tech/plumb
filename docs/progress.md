@@ -8,18 +8,18 @@
   - Commands: `lint [--json]`, `graph --json`, `show`, `status`, `fix`, `rehash`, `next-id`.
   - 102 tests: every lint code, the acceptance test, the never-panic sweep over every truncation of every fixture file, CLI exit codes.
   - Budgets: one update in a 500-file repo takes 5.4 ms in release (budget 50 ms). `plumb lint` takes under 10 ms. The binary is 1.05 MB (budget 5 MB).
-- **Plumb lints itself clean**: 3 whys, 11 features, 81 whats, 14 rules. CI runs the check.
+- **Plumb lints itself clean**: 3 goals, 11 features, 81 specs, 14 rules. CI runs the check.
 - **The self-improvement loop works.** Editing architecture §6 made Plumb flag RULE-FEW-DEPS; after rechecking the rule, `plumb rehash` cleared it.
 
 - **M1.5 is done.**
-  - Plumb's own graph was analysed; the gaps found are written up in `intent/what/format.md`.
+  - Plumb's own graph was analysed; the gaps found are written up in `intent/features/format.md`.
   - Milestones are in the format, with `needs-later` and `plumb plan`.
   - GPUI is pinned: `gpui-kit =0.13.0` on Rust 1.100.1. The spike opens Plumb's layout from the `plumb-ui` tokens, first frame in about 124 ms, binary 16.2 MB.
 
 - **M2 and M3 work.** `cargo run -p plumb-app -- examples/shopfront` opens the shell, Read view (links, pills, hover card, Links tab), Source (highlighting, underlines, status inlays, Problems, Intent tab), ⌘P, ⌘/, ⌘S, and live re-parse on outside edits. `plumb_core::render` turns a file into blocks with link spans, so the app never parses text.
 - The app binary is `plumb-app`, not `Plumb`: macOS file names ignore case, so `Plumb` overwrote the CLI `plumb` in `target/`. Screens are checked with `cargo run -p plumb-app --features shot` and `PLUMB_STEPS` (see `src/shot.rs`), which saves real frames as PNGs.
 
-- **M4–M6 work.** The dock terminal is a real login shell with `@ID` expansion and ⌘-click links. Tree draws why → feature → what from the graph. Issues groups by code; Fix with Claude fills chips and the fix-guide prompt, Send to Claude opens a tab on `intent/fix-<code>-<id>` and runs `claude` limited to `intent/`, Ignore… writes the ignore comment.
+- **M4–M6 work.** The dock terminal is a real login shell with `@ID` expansion and ⌘-click links. Tree draws goal → feature → spec from the graph. Issues groups by code; Fix with Claude fills chips and the fix-guide prompt, Send to Claude opens a tab on `intent/fix-<code>-<id>` and runs `claude` limited to `intent/`, Ignore… writes the ignore comment.
 
 ## Next
 

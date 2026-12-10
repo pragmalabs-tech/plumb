@@ -1,6 +1,6 @@
 # Rules
 
-What every Plumb what must respect. Each rule comes from a section of the docs, so when the docs change, `plumb lint .` says which rules to recheck.
+What every Plumb spec must respect. Each rule comes from a section of the docs, so when the docs change, `plumb lint .` says which rules to recheck.
 
 ## Rules
 
@@ -12,13 +12,13 @@ What every Plumb what must respect. Each rule comes from a section of the docs, 
   - Source hash: 49c2502
 - **RULE-LOCAL-WRITES** Plumb writes only files under `intent/`, only when the person saves or approves, and never commits or pushes.
   - Source: docs/v1-scope.md#decided-defaults
-  - Source hash: b765de9
+  - Source hash: d779226
 - **RULE-ONE-RESULT** Every control has exactly one result, written in the scope doc before it is built.
   - Source: docs/v1-scope.md#every-control-and-what-it-does
-  - Source hash: d127dac
+  - Source hash: db1b6e8
 - **RULE-REAL-SHELL** The terminal is the person's own shell; the only thing Plumb rewrites is `@ID`.
   - Source: docs/v1-scope.md#terminal-right-dock
-  - Source hash: a7c9db3
+  - Source hash: 4979d08
 - **RULE-QUIET-LOOK** Every screen is native, quiet and dark, with the colours and sizes from the design reference.
   - Source: design/README.md#look
   - Source hash: ea362c2
@@ -39,10 +39,10 @@ What every Plumb what must respect. Each rule comes from a section of the docs, 
   - Source hash: 74990a8
 - **RULE-FEW-DEPS** Every dependency is listed with the reason it earns its place; anything else is written in a few lines or left out.
   - Source: docs/architecture.md#6-dependencies
-  - Source hash: 66c8012
+  - Source hash: 173a9dd
 - **RULE-FIX-SUGGESTED** Every issue, in any repo, comes with a suggested fix from the fix guide, the same in the command line, the app and the prompt for Claude.
   - Source: docs/fix-guide.md#fix-guide
-  - Source hash: 1e6d689
+  - Source hash: 91a7608
 - **RULE-SAFE-FIX** A suggested fix follows the format's writing rules: edit in place, retire rather than delete, never reuse a number, never touch files outside intent.
   - Source: docs/format-spec.md#9-writing-rules-for-people-and-agents
-  - Source hash: ae25a86
+  - Source hash: 468a521

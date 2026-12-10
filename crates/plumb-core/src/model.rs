@@ -13,17 +13,17 @@ use crate::text::{Pos, Span};
 /// An ID, a design name, a journey name or a repo-relative doc path. Cheap to clone.
 pub type Id = Arc<str>;
 
-/// A repo-relative path with `/` separators, such as `intent/what/checkout.md`.
+/// A repo-relative path with `/` separators, such as `intent/features/checkout.md`.
 pub type RelPath = Arc<str>;
 
-pub const MODEL_VERSION: u32 = 1;
+pub const MODEL_VERSION: u32 = 2;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum NodeKind {
-    Why,
+    Goal,
     Feature,
-    What,
+    Spec,
     Rule,
     Design,
     Component,
@@ -50,9 +50,9 @@ pub struct Node {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(untagged)]
 pub enum NodeData {
-    Why(WhyData),
+    Goal(GoalData),
     Feature(FeatureData),
-    What(WhatData),
+    Spec(SpecData),
     Rule(RuleData),
     Design(DesignData),
     Component(ComponentData),
@@ -64,14 +64,14 @@ pub enum NodeData {
 pub struct Empty {}
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
-pub struct WhyData {
+pub struct GoalData {
     /// `metric`, `target`, `now`, `owner` and any unknown frontmatter keys.
     pub fields: BTreeMap<String, String>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 pub struct FeatureData {
-    pub why: Vec<Id>,
+    pub goals: Vec<Id>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub journey: Option<Id>,
     /// The milestone or release its whats ship in, unless a what says otherwise.
@@ -82,7 +82,7 @@ pub struct FeatureData {
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
-pub struct WhatData {
+pub struct SpecData {
     pub feature: Id,
     pub text: String,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -122,7 +122,7 @@ pub struct DesignData {
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 pub struct DesignState {
     pub name: String,
-    pub whats: Vec<Id>,
+    pub specs: Vec<Id>,
     pub rules: Vec<Id>,
     pub line: u32,
 }
@@ -190,17 +190,18 @@ pub enum Code {
     NeedsDesign,
     SaysHow,
     OrphanDesign,
-    OrphanWhy,
+    OrphanGoal,
     SourceChanged,
     NoEvidence,
     UnknownStatus,
     RetiredLinked,
     NeedsLater,
     UnfollowedRule,
+    OldLayout,
 }
 
 impl Code {
-    pub const ALL: [Code; 15] = [
+    pub const ALL: [Code; 16] = [
         Code::Parse,
         Code::DuplicateId,
         Code::BrokenLink,
@@ -209,13 +210,14 @@ impl Code {
         Code::NeedsDesign,
         Code::SaysHow,
         Code::OrphanDesign,
-        Code::OrphanWhy,
+        Code::OrphanGoal,
         Code::SourceChanged,
         Code::NoEvidence,
         Code::UnknownStatus,
         Code::RetiredLinked,
         Code::NeedsLater,
         Code::UnfollowedRule,
+        Code::OldLayout,
     ];
 
     pub fn as_str(self) -> &'static str {
@@ -228,13 +230,14 @@ impl Code {
             Code::NeedsDesign => "needs-design",
             Code::SaysHow => "says-how",
             Code::OrphanDesign => "orphan-design",
-            Code::OrphanWhy => "orphan-why",
+            Code::OrphanGoal => "orphan-goal",
             Code::SourceChanged => "source-changed",
             Code::NoEvidence => "no-evidence",
             Code::UnknownStatus => "unknown-status",
             Code::RetiredLinked => "retired-linked",
             Code::NeedsLater => "needs-later",
             Code::UnfollowedRule => "unfollowed-rule",
+            Code::OldLayout => "old-layout",
         }
     }
 
@@ -253,7 +256,8 @@ impl Code {
             | Code::DuplicateId
             | Code::BrokenLink
             | Code::Clash
-            | Code::UnknownStatus => Severity::Error,
+            | Code::UnknownStatus
+            | Code::OldLayout => Severity::Error,
             _ => Severity::Warning,
         }
     }
@@ -343,7 +347,8 @@ mod tests {
                 "duplicate-id",
                 "broken-link",
                 "clash",
-                "unknown-status"
+                "unknown-status",
+                "old-layout"
             ]
         );
     }
@@ -353,7 +358,7 @@ mod tests {
         let issue = Issue {
             code: Code::Clash,
             severity: Severity::Error,
-            file: "intent/what/checkout.md".into(),
+            file: "intent/features/checkout.md".into(),
             pos: Pos { line: 27, col: 14 },
             message: "m".into(),
             ids: vec!["CHECKOUT-5".into(), "REFERRAL-2".into()],
@@ -361,7 +366,7 @@ mod tests {
         };
         assert_eq!(
             serde_json::to_string(&issue).unwrap(),
-            r#"{"code":"clash","severity":"error","file":"intent/what/checkout.md","line":27,"col":14,"message":"m","ids":["CHECKOUT-5","REFERRAL-2"]}"#
+            r#"{"code":"clash","severity":"error","file":"intent/features/checkout.md","line":27,"col":14,"message":"m","ids":["CHECKOUT-5","REFERRAL-2"]}"#
         );
     }
 

@@ -60,7 +60,7 @@ impl QuickOpen {
             for n in p.ws.graph().nodes.iter().filter(|n| {
                 matches!(
                     n.kind,
-                    NodeKind::What | NodeKind::Why | NodeKind::Feature | NodeKind::Rule
+                    NodeKind::Spec | NodeKind::Goal | NodeKind::Feature | NodeKind::Rule
                 )
             }) {
                 let id = n.id.to_lowercase();

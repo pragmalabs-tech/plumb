@@ -1,6 +1,6 @@
 ---
 id: NAMING
-why: [FAST-LOOP]
+goals: [FAST-LOOP]
 journey: read
 milestone: M9
 owner: hien
@@ -10,11 +10,11 @@ owner: hien
 
 Intent uses the words product people already use: a goal is the business idea with a number, a feature serves goals, and a spec is one thing that must be true for a user.
 
-## Why
+## Purpose
 
 "Why" and "what" read like questions, not like things. A founder writes goals and a team reviews specs; the files, the app and the command line should say so. Decided by hien on 2026-12-10: the names change in the file format too, not only in the app.
 
-## What
+## Specs
 
 - **NAMING-1** Intent is written as goals, features and specs: goals in `intent/goals/`, features in `intent/features/` with `goals:` in their frontmatter, `## Purpose` for the prose and `## Specs` for the list.
   - Done when: examples/shopfront in the new layout gives the same 9 issues as today, with `orphan-goal` in place of `orphan-why`.

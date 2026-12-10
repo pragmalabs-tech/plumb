@@ -12,14 +12,14 @@ use crate::html::{self, Tok};
 use crate::ids::{self, TagKind};
 use crate::md::{self, FrontValue, Md};
 use crate::model::{
-    Code, ComponentData, DesignData, DesignState, EdgeKind, FeatureData, Id, Issue, Node, NodeData,
-    NodeKind, RelPath, WhatData, WhyData,
+    Code, ComponentData, DesignData, DesignState, EdgeKind, FeatureData, GoalData, Id, Issue, Node,
+    NodeData, NodeKind, RelPath, SpecData,
 };
 use crate::text::{LineIndex, Pos};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FileKind {
-    Why,
+    Goal,
     Feature,
     Statuses,
     Ledger,
@@ -45,8 +45,8 @@ impl FileKind {
             ["_foundation", "rules.md"] => FileKind::Rules,
             ["_foundation", "glossary.md"] => FileKind::Glossary,
             ["_foundation", "journeys.md"] => FileKind::Journeys,
-            ["why", f] if f.ends_with(".md") => FileKind::Why,
-            ["what", f] if f.ends_with(".md") => FileKind::Feature,
+            ["goals", f] if f.ends_with(".md") => FileKind::Goal,
+            ["features", f] if f.ends_with(".md") => FileKind::Feature,
             ["designs", "system", f] if f.ends_with(".html") => FileKind::Component,
             ["designs", f] if f.ends_with(".html") => FileKind::Design,
             _ => FileKind::Other,
@@ -132,8 +132,8 @@ pub struct Facts {
     pub how_words: Option<Vec<String>>,
     pub rule_sources: Vec<RuleSource>,
     pub whats: Vec<WhatFacts>,
-    /// A design with at least one `data-what`.
-    pub links_whats: bool,
+    /// A design with at least one `data-spec`.
+    pub links_specs: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -201,7 +201,7 @@ pub fn parse_file(path: &str, text: &str, config: &Config) -> FileModel {
         _ => {
             let md = Md::parse(text);
             match kind {
-                FileKind::Why => why(text, &md, &ix, &mut file),
+                FileKind::Goal => goal(text, &md, &ix, &mut file),
                 FileKind::Feature => feature(text, &md, &ix, &mut file),
                 FileKind::Statuses => foundation::statuses(text, &md, &mut file),
                 FileKind::Ledger => foundation::ledger(&md, &ix, &mut file),
@@ -327,42 +327,42 @@ fn other_fields(front: &md::Front, skip: &[&str]) -> BTreeMap<String, String> {
         .collect()
 }
 
-fn why(text: &str, md: &Md, ix: &LineIndex, file: &mut FileModel) {
-    let Some(front) = front_checked(md, &["id", "metric", "target"], "why", file) else {
+fn goal(text: &str, md: &Md, ix: &LineIndex, file: &mut FileModel) {
+    let Some(front) = front_checked(md, &["id", "metric", "target"], "goal", file) else {
         return;
     };
     let Some((id, _)) = front.scalar("id") else {
         return;
     };
     file.nodes.push(Node {
-        kind: NodeKind::Why,
+        kind: NodeKind::Goal,
         id: id.into(),
         title: md.title().map(|h| h.text.clone()),
         summary: md.summary.clone(),
         file: file.path.clone(),
         span: whole(text, ix),
-        data: NodeData::Why(WhyData {
+        data: NodeData::Goal(GoalData {
             fields: other_fields(front, &["id"]),
         }),
     });
 }
 
 fn feature(text: &str, md: &Md, ix: &LineIndex, file: &mut FileModel) {
-    let front = front_checked(md, &["id", "why"], "feature", file);
+    let front = front_checked(md, &["id", "goals"], "feature", file);
     let feature_id: Id = front
         .and_then(|f| f.scalar("id"))
         .map_or_else(|| "".into(), |(id, _)| id.into());
     if let Some(front) = front
         && !feature_id.is_empty()
     {
-        let why = front.list("why").unwrap_or_default();
-        for (w, pos) in &why {
+        let goals = front.list("goals").unwrap_or_default();
+        for (w, pos) in &goals {
             file.refs.push(Ref {
                 from: feature_id.clone(),
                 kind: EdgeKind::Serves,
                 target: Target::Id(w.as_str().into()),
                 pos: *pos,
-                written: format!("why: {w}"),
+                written: format!("goals: {w}"),
             });
         }
         let journey = front.scalar("journey").map(|(j, pos)| {
@@ -383,18 +383,18 @@ fn feature(text: &str, md: &Md, ix: &LineIndex, file: &mut FileModel) {
             file: file.path.clone(),
             span: whole(text, ix),
             data: NodeData::Feature(FeatureData {
-                why: why.iter().map(|(w, _)| w.as_str().into()).collect(),
+                goals: goals.iter().map(|(w, _)| w.as_str().into()).collect(),
                 journey,
                 milestone: front.scalar("milestone").map(|(m, _)| m.to_owned()),
-                fields: other_fields(front, &["id", "why", "journey", "milestone"]),
+                fields: other_fields(front, &["id", "goals", "journey", "milestone"]),
             }),
         });
     }
-    for section in ["what", "retired"] {
+    for section in ["specs", "retired"] {
         let retired = section == "retired";
         let items: Vec<_> = md.items_in(section).cloned().collect();
         for item in &items {
-            what(text, md, ix, item, &feature_id, retired, file);
+            spec(text, md, ix, item, &feature_id, retired, file);
         }
     }
     // Whats without their own `Milestone:` ship with their feature.
@@ -404,7 +404,7 @@ fn feature(text: &str, md: &Md, ix: &LineIndex, file: &mut FileModel) {
         .and_then(|f| f.scalar("milestone"))
         .map(|(m, _)| m.to_owned());
     for n in &mut file.nodes {
-        if let NodeData::What(w) = &mut n.data
+        if let NodeData::Spec(w) = &mut n.data
             && w.milestone.is_none()
         {
             w.milestone.clone_from(&feature_milestone);
@@ -412,7 +412,7 @@ fn feature(text: &str, md: &Md, ix: &LineIndex, file: &mut FileModel) {
     }
 }
 
-fn what(
+fn spec(
     text: &str,
     md: &Md,
     ix: &LineIndex,
@@ -429,18 +429,18 @@ fn what(
         file.issue(
             Code::Parse,
             ix.pos(label_at),
-            format!("**{label}** isn't a valid what ID. Use PREFIX-NUMBER, like CHECKOUT-7."),
+            format!("**{label}** isn't a valid spec ID. Use PREFIX-NUMBER, like CHECKOUT-7."),
             vec![],
         );
         return;
     }
     let id: Id = label.as_str().into();
-    let mut data = WhatData {
+    let mut data = SpecData {
         feature: feature_id.clone(),
         text: rest.clone(),
         retired,
         status: "".into(),
-        ..WhatData::default()
+        ..SpecData::default()
     };
     let mut facts = WhatFacts {
         id: id.clone(),
@@ -499,13 +499,13 @@ fn what(
     }
     file.facts.whats.push(facts);
     file.nodes.push(Node {
-        kind: NodeKind::What,
+        kind: NodeKind::Spec,
         id,
         title: None,
         summary: None,
         file: file.path.clone(),
         span: Some(ix.span(item.range.clone())),
-        data: NodeData::What(data),
+        data: NodeData::Spec(data),
     });
 }
 
@@ -650,14 +650,14 @@ fn html_file(text: &str, ix: &LineIndex, config: &Config, file: &mut FileModel) 
         };
         for a in attrs {
             let (kind, list) = match a.name.as_str() {
-                "data-what" => (EdgeKind::Shows, &mut st.whats),
+                "data-spec" => (EdgeKind::Shows, &mut st.specs),
                 "data-rule" => (EdgeKind::Applies, &mut st.rules),
                 _ => continue,
             };
             for (v, off) in md::split_list(&a.value.replace(['\t', '\n'], " "), a.value_at, ' ') {
                 list.push(v.as_str().into());
                 if kind == EdgeKind::Shows {
-                    file.facts.links_whats = true;
+                    file.facts.links_specs = true;
                 }
                 file.refs.push(Ref {
                     from: node_id.clone(),
@@ -714,20 +714,20 @@ mod tests {
     #[test]
     fn kinds() {
         let k = |p| FileKind::of(p, "intent");
-        assert_eq!(k("intent/why/a.md"), FileKind::Why);
-        assert_eq!(k("intent/what/a.md"), FileKind::Feature);
+        assert_eq!(k("intent/goals/a.md"), FileKind::Goal);
+        assert_eq!(k("intent/features/a.md"), FileKind::Feature);
         assert_eq!(k("intent/_foundation/status.md"), FileKind::Ledger);
         assert_eq!(k("intent/designs/x.html"), FileKind::Design);
         assert_eq!(k("intent/designs/system/x.html"), FileKind::Component);
         assert_eq!(k("intent/designs/system/tokens.css"), FileKind::Other);
-        assert_eq!(k("intent/what/sub/a.md"), FileKind::Other);
+        assert_eq!(k("intent/features/sub/a.md"), FileKind::Other);
         assert_eq!(k("docs/a.md"), FileKind::Other);
     }
 
     #[test]
     fn relative_links() {
         assert_eq!(
-            resolve_relative("intent/what/checkout.md", "../../docs/billing.md#x"),
+            resolve_relative("intent/features/checkout.md", "../../docs/billing.md#x"),
             Ok("docs/billing.md".into())
         );
         assert!(resolve_relative("intent/a.md", "../../x.md").is_err());
@@ -739,11 +739,11 @@ mod tests {
         assert_eq!(ignores(t), vec![(3, Code::SaysHow)]);
     }
 
-    const FEATURE: &str = "---\nid: CHECKOUT\nwhy: [GROW]\njourney: checkout\n---\n\n# Checkout\n\nPay quickly.\n\n## What\n\n- **CHECKOUT-1** Pay with a card.\n  - Done when: a receipt arrives.\n  - Clashes: REF-2, REF-3\n  - Seen by: Customer\n  - Colour: blue\n- **checkout-x** Bad ID.\n\n## Retired\n\n- **CHECKOUT-0** Old.\n  - Retired: 2026-01-01, replaced.\n\n## Not doing\n\nRefunds, see [Billing](../../docs/billing.md) and #RULE-REFUND.\n";
+    const FEATURE: &str = "---\nid: CHECKOUT\ngoals: [GROW]\njourney: checkout\n---\n\n# Checkout\n\nPay quickly.\n\n## Specs\n\n- **CHECKOUT-1** Pay with a card.\n  - Done when: a receipt arrives.\n  - Clashes: REF-2, REF-3\n  - Seen by: Customer\n  - Colour: blue\n- **checkout-x** Bad ID.\n\n## Retired\n\n- **CHECKOUT-0** Old.\n  - Retired: 2026-01-01, replaced.\n\n## Not doing\n\nRefunds, see [Billing](../../docs/billing.md) and #RULE-REFUND.\n";
 
     #[test]
     fn feature_file() {
-        let f = parse_file("intent/what/checkout.md", FEATURE, &Config::default());
+        let f = parse_file("intent/features/checkout.md", FEATURE, &Config::default());
         let ids: Vec<&str> = f.nodes.iter().map(|n| &*n.id).collect();
         assert_eq!(ids, ["CHECKOUT", "CHECKOUT-1", "CHECKOUT-0"]);
         assert_eq!(f.issues.len(), 1, "{:?}", f.issues);
@@ -758,12 +758,12 @@ mod tests {
         let w = &f.facts.whats[0];
         assert_eq!(w.seen_by.as_deref(), Some("customer"));
         assert!(f.facts.whats[1].retired);
-        let NodeData::What(d) = &f.nodes[1].data else {
+        let NodeData::Spec(d) = &f.nodes[1].data else {
             panic!()
         };
         assert_eq!(d.fields.get("Colour").map(String::as_str), Some("blue"));
         let serves = f.refs.iter().find(|r| r.kind == EdgeKind::Serves).unwrap();
-        assert_eq!(serves.pos, Pos { line: 3, col: 7 });
+        assert_eq!(serves.pos, Pos { line: 3, col: 9 });
         let link = f.refs.iter().find(|r| r.kind == EdgeKind::Links).unwrap();
         assert_eq!(link.target, Target::Doc(Ok("docs/billing.md".into())));
         assert_eq!(&*link.from, "CHECKOUT");

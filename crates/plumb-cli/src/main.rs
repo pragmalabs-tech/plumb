@@ -1,4 +1,4 @@
-//! `plumb`: check intent from the command line or CI (intent/what/cli.md, fix-guide.md).
+//! `plumb`: check intent from the command line or CI (intent/features/cli.md, fix-guide.md).
 //!
 //! Exit codes (format-spec §11.14): 0 no unignored errors, 1 errors, 2 usage or I/O failure.
 
@@ -18,11 +18,13 @@ Usage:
   plumb graph   [PATH] --json     print the whole model
   plumb show    <ID> [PATH]       a node, its fields and its links both ways
   plumb status  <ID> [PATH]       status, since when, and evidence
-  plumb plan    [PATH]            whats by milestone, with their status
+  plumb plan    [PATH]            specs by milestone, with their status
   plumb fix     <FILE:LINE|ID> [PATH]
                                   a ready prompt for Claude for that issue
   plumb rehash  <RULE> [PATH]     record the current hash of a rule's source
-  plumb next-id <PREFIX> [PATH]   the next free what number
+  plumb next-id <PREFIX> [PATH]   the next free spec number
+  plumb migrate [PATH]            move intent from whys and whats to goals,
+                                  features and specs (only files in intent/)
 
 PATH is the repo root (default: current folder).";
 
@@ -35,6 +37,7 @@ enum Cmd {
     Fix { target: String, path: PathBuf },
     Rehash { rule: String, path: PathBuf },
     NextId { prefix: String, path: PathBuf },
+    Migrate { path: PathBuf },
     Help,
     Version,
 }
@@ -111,6 +114,9 @@ fn parse_args() -> Result<Cmd, String> {
             prefix: arg("PREFIX")?,
             path: path(arg("").ok()),
         },
+        Some("migrate") => Cmd::Migrate {
+            path: path(arg("").ok()),
+        },
         Some(other) => return Err(format!("unknown command '{other}'\n\n{USAGE}")),
     };
     if arg("").is_ok() {
@@ -175,8 +181,8 @@ fn run(cmd: Cmd) -> Result<ExitCode, String> {
         Cmd::Status { id, path } => {
             let ws = open(&path)?;
             let node = ws.graph().node(&id).ok_or(format!("no node {id}"))?;
-            let NodeData::What(what) = &node.data else {
-                return Err(format!("{id} is not a what; only whats have a status"));
+            let NodeData::Spec(what) = &node.data else {
+                return Err(format!("{id} is not a spec; only specs have a status"));
             };
             w(writeln!(out, "{}", status_line(&id, what)))?;
             Ok(ExitCode::SUCCESS)
@@ -223,7 +229,61 @@ fn run(cmd: Cmd) -> Result<ExitCode, String> {
             w(writeln!(out, "{id}"))?;
             Ok(ExitCode::SUCCESS)
         }
+        Cmd::Migrate { path } => {
+            let ws = open(&path)?;
+            let m = ws.migration();
+            if !m.conflicts.is_empty() {
+                let list: Vec<&str> = m.conflicts.iter().map(|p| &**p).collect();
+                return Err(format!(
+                    "nothing changed: these files already exist in the new layout: {}",
+                    list.join(", ")
+                ));
+            }
+            if m.is_empty() {
+                w(writeln!(
+                    out,
+                    "Already in the goals, features and specs layout."
+                ))?;
+                return Ok(ExitCode::SUCCESS);
+            }
+            apply_migration(&path, &m)?;
+            w(writeln!(
+                out,
+                "Moved {} files and rewrote {}. Review with `git status`, then commit.",
+                m.moves.len(),
+                m.writes.len()
+            ))?;
+            let toml = std::fs::read_to_string(path.join("intent.toml")).unwrap_or_default();
+            if toml.contains("orphan-goal") {
+                w(writeln!(
+                    out,
+                    "intent.toml names orphan-goal: rename it to orphan-goal (plumb only changes files in intent/)."
+                ))?;
+            }
+            Ok(ExitCode::SUCCESS)
+        }
     }
+}
+
+/// Moves first, then writes at the new paths, then removes folders the moves emptied.
+fn apply_migration(root: &Path, m: &plumb_core::migrate::Migration) -> Result<(), String> {
+    let io = |p: &Path, e: std::io::Error| format!("{}: {e}", p.display());
+    for (from, to) in &m.moves {
+        let (from, to) = (root.join(&**from), root.join(&**to));
+        if let Some(dir) = to.parent() {
+            std::fs::create_dir_all(dir).map_err(|e| io(dir, e))?;
+        }
+        std::fs::rename(&from, &to).map_err(|e| io(&from, e))?;
+        if let Some(dir) = from.parent() {
+            // Only succeeds once the folder is empty.
+            let _ = std::fs::remove_dir(dir);
+        }
+    }
+    for (p, text) in &m.writes {
+        let p = root.join(&**p);
+        std::fs::write(&p, text).map_err(|e| io(&p, e))?;
+    }
+    Ok(())
 }
 
 fn to_json<T: serde::Serialize>(v: &T) -> Result<String, String> {
@@ -273,7 +333,7 @@ fn print_lint(out: &mut impl Write, g: &Graph) -> std::io::Result<()> {
     writeln!(out, "{summary}")
 }
 
-fn status_line(id: &str, w: &plumb_core::model::WhatData) -> String {
+fn status_line(id: &str, w: &plumb_core::model::SpecData) -> String {
     match &w.status_since {
         Some(since) => {
             let ev = if w.evidence.is_empty() {
@@ -294,21 +354,21 @@ fn print_show(out: &mut impl Write, g: &Graph, n: &Node) -> std::io::Result<()> 
         .and_then(|v| v.as_str().map(str::to_owned))
         .unwrap_or_default();
     let head = match &n.data {
-        NodeData::What(w) => status_line(&n.id, w),
+        NodeData::Spec(w) => status_line(&n.id, w),
         _ => n.id.to_string(),
     };
     writeln!(out, "{head}  ({kind})")?;
     let line = n.span.map_or(String::new(), |s| format!(":{}", s.line));
     writeln!(out, "{}{line}", n.file)?;
     let text = match &n.data {
-        NodeData::What(w) => Some(w.text.as_str()),
+        NodeData::Spec(w) => Some(w.text.as_str()),
         NodeData::Rule(r) => Some(r.text.as_str()),
         _ => n.title.as_deref(),
     };
     if let Some(t) = text {
         writeln!(out, "{t}")?;
     }
-    if let NodeData::What(w) = &n.data
+    if let NodeData::Spec(w) = &n.data
         && let Some(d) = &w.done_when
     {
         writeln!(out, "Done when: {d}")?;
@@ -368,9 +428,9 @@ fn print_plan(out: &mut impl Write, g: &Graph) -> std::io::Result<()> {
     use plumb_core::lint::milestone_cmp;
     use std::collections::BTreeMap;
 
-    let mut groups: BTreeMap<String, Vec<(&str, &plumb_core::model::WhatData)>> = BTreeMap::new();
+    let mut groups: BTreeMap<String, Vec<(&str, &plumb_core::model::SpecData)>> = BTreeMap::new();
     for n in &g.nodes {
-        if let NodeData::What(w) = &n.data
+        if let NodeData::Spec(w) = &n.data
             && !w.retired
         {
             let m = w.milestone.clone().unwrap_or_default();
@@ -410,7 +470,7 @@ fn print_plan(out: &mut impl Write, g: &Graph) -> std::io::Result<()> {
         }
         writeln!(
             out,
-            "{title}  {} whats · {}",
+            "{title}  {} specs · {}",
             whats.len(),
             summary.join(" · ")
         )?;

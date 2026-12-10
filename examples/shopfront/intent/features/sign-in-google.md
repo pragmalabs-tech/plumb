@@ -1,6 +1,6 @@
 ---
 id: SIGNUP
-why: [FASTER-SIGNUP]
+goals: [FASTER-SIGNUP]
 journey: signup
 owner: hien
 ---
@@ -9,7 +9,7 @@ owner: hien
 
 New customers can create an account without typing a password or an address twice.
 
-## What
+## Specs
 
 - **GOOGLE-1** A customer can create an account with Google in one step.
   - Done when: after choosing a Google account they land on the shop, signed in.

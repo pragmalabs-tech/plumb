@@ -180,18 +180,19 @@ fn code_title(c: Code) -> &'static str {
         Code::Parse => "Can't be read",
         Code::DuplicateId => "Duplicate IDs",
         Code::BrokenLink => "Broken links",
-        Code::Clash => "Clashes between whats",
+        Code::Clash => "Clashes between specs",
         Code::MissingDoneWhen => "No Done when",
         Code::NeedsDesign => "Needs a design",
-        Code::SaysHow => "Says how, not what",
+        Code::SaysHow => "Says how, not what a user gets",
         Code::OrphanDesign => "Designs nothing points to",
-        Code::OrphanWhy => "Whys with nothing serving them",
+        Code::OrphanGoal => "Goals with nothing serving them",
         Code::SourceChanged => "Rule source changed",
         Code::NoEvidence => "Status without evidence",
         Code::UnknownStatus => "Unknown statuses",
-        Code::RetiredLinked => "Links to retired whats",
+        Code::RetiredLinked => "Links to retired specs",
         Code::NeedsLater => "Needs something later",
         Code::UnfollowedRule => "Rules nothing follows",
+        Code::OldLayout => "Old layout",
     }
 }
 
@@ -435,7 +436,7 @@ impl Plumb {
                     .border_color(t.border)
                     .child(div().text_size(px(16.)).font_weight(FontWeight::SEMIBOLD).text_color(t.text).child("Issues"))
                     .child(div().text_size(px(13.)).text_color(t.text_muted).child(format!(
-                        "{total} found across whys, whats, designs, rules and the ledger · updated on every save"
+                        "{total} found across goals, specs, designs, rules and the ledger · updated on every save"
                     )))
                     .child(div().flex_1())
                     .when_some(filter, |d, f| {

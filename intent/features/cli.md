@@ -1,6 +1,6 @@
 ---
 id: CLI
-why: [SELF-HOSTED, FAST-LOOP]
+goals: [SELF-HOSTED, FAST-LOOP]
 journey: lint
 milestone: M1
 owner: hien
@@ -10,11 +10,11 @@ owner: hien
 
 Anyone can check a repo's intent in a terminal or in CI, without the app.
 
-## Why
+## Purpose
 
 CI is where intent stays honest after the app is closed. The same checks run in a pull request, on a laptop, and inside Plumb's own terminal.
 
-## What
+## Specs
 
 - **CLI-1** Running `plumb lint` in a repo lists every issue as file:line:col, code and message.
   - Done when: `plumb lint examples/shopfront` prints the nine issues, one per line, sorted by file and position.
@@ -38,7 +38,7 @@ CI is where intent stays honest after the app is closed. The same checks run in 
   - Done when: `plumb lint examples/shopfront` finishes in under 20 ms, and the release binary is under 5 MB.
   - Follows: RULE-BUDGETS, RULE-FEW-DEPS
   - Needs: CLI-1
-- **CLI-8** `plumb plan` shows each milestone's whats with their status, so anyone can see how far a release has got.
-  - Done when: `plumb plan` in this repo lists M1 before M1.5 before M2, each with counts by status, and whats with no milestone last.
+- **CLI-8** `plumb plan` shows each milestone's specs with their status, so anyone can see how far a release has got.
+  - Done when: `plumb plan` in this repo lists M1 before M1.5 before M2, each with counts by status, and specs with no milestone last.
   - Needs: FORMAT-1
   - Milestone: M1.5

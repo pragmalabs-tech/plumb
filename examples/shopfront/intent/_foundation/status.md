@@ -2,7 +2,7 @@
 
 Written by the `intent-status` GitHub Action. Hand edits need evidence, or the parser reports them.
 
-| What | Status | Since | Evidence |
+| Spec | Status | Since | Evidence |
 |---|---|---|---|
 | CHECKOUT-1 | live | 2026-09-02 | deploy #84 |
 | CHECKOUT-2 | live | 2026-09-02 | deploy #84 |

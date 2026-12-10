@@ -1,6 +1,6 @@
 ---
 id: DOCS
-why: [FAST-LOOP, SELF-HOSTED]
+goals: [FAST-LOOP, SELF-HOSTED]
 journey: read
 milestone: M11
 owner: hien
@@ -10,11 +10,11 @@ owner: hien
 
 The docs that rules point to, and the designs that specs point to, can be read in Plumb next to the intent.
 
-## Why
+## Purpose
 
 Rules cite sections of docs, and specs cite designs, but today the project panel lists only `intent/`. Checking a rule against its source means leaving the app, and Plumb's own mockups sit outside `intent/`, so none of its specs link to a design.
 
-## What
+## Specs
 
 - **DOCS-1** The project panel has a Docs section that lists the Markdown files in the repo's docs folders, `docs/` unless `intent.toml` names others.
   - Done when: Plumb's repo shows docs/format-spec.md, docs/architecture.md and docs/v1-scope.md under Docs, and a repo with `docs = ["handbook/"]` shows that folder instead.

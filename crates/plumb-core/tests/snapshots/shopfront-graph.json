@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "root": "intent",
   "nodes": [
     {
@@ -120,7 +120,7 @@
       "states": [
         {
           "name": "default",
-          "whats": [
+          "specs": [
             "CHECKOUT-1"
           ],
           "rules": [
@@ -146,7 +146,7 @@
       "states": [
         {
           "name": "empty",
-          "whats": [
+          "specs": [
             "CHECKOUT-6"
           ],
           "rules": [
@@ -156,7 +156,7 @@
         },
         {
           "name": "valid",
-          "whats": [
+          "specs": [
             "CHECKOUT-5"
           ],
           "rules": [],
@@ -164,7 +164,7 @@
         },
         {
           "name": "invalid",
-          "whats": [
+          "specs": [
             "CHECKOUT-6"
           ],
           "rules": [
@@ -194,7 +194,7 @@
       "states": [
         {
           "name": "default",
-          "whats": [],
+          "specs": [],
           "rules": [],
           "line": 14
         }
@@ -218,7 +218,7 @@
       "states": [
         {
           "name": "default",
-          "whats": [
+          "specs": [
             "GOOGLE-1"
           ],
           "rules": [
@@ -228,7 +228,7 @@
         },
         {
           "name": "loading",
-          "whats": [
+          "specs": [
             "GOOGLE-1"
           ],
           "rules": [],
@@ -297,14 +297,14 @@
       "id": "CHECKOUT",
       "title": "Checkout",
       "summary": "Customers can pay for what's in their cart, quickly and without surprises.",
-      "file": "intent/what/checkout.md",
+      "file": "intent/features/checkout.md",
       "span": {
         "line": 1,
         "col": 1,
         "end_line": 41,
         "end_col": 1
       },
-      "why": [
+      "goals": [
         "GROW-ORDERS"
       ],
       "journey": "checkout",
@@ -313,9 +313,9 @@
       }
     },
     {
-      "kind": "what",
+      "kind": "spec",
       "id": "CHECKOUT-1",
-      "file": "intent/what/checkout.md",
+      "file": "intent/features/checkout.md",
       "span": {
         "line": 19,
         "col": 1,
@@ -333,9 +333,9 @@
       ]
     },
     {
-      "kind": "what",
+      "kind": "spec",
       "id": "CHECKOUT-2",
-      "file": "intent/what/checkout.md",
+      "file": "intent/features/checkout.md",
       "span": {
         "line": 23,
         "col": 1,
@@ -353,9 +353,9 @@
       ]
     },
     {
-      "kind": "what",
+      "kind": "spec",
       "id": "CHECKOUT-5",
-      "file": "intent/what/checkout.md",
+      "file": "intent/features/checkout.md",
       "span": {
         "line": 25,
         "col": 1,
@@ -373,9 +373,9 @@
       ]
     },
     {
-      "kind": "what",
+      "kind": "spec",
       "id": "CHECKOUT-6",
-      "file": "intent/what/checkout.md",
+      "file": "intent/features/checkout.md",
       "span": {
         "line": 30,
         "col": 1,
@@ -393,14 +393,14 @@
       "id": "REFERRAL",
       "title": "Referral credit",
       "summary": "Customers who were promised credit can actually spend it.",
-      "file": "intent/what/referral-credit.md",
+      "file": "intent/features/referral-credit.md",
       "span": {
         "line": 1,
         "col": 1,
         "end_line": 26,
         "end_col": 1
       },
-      "why": [
+      "goals": [
         "GROW-ORDERS"
       ],
       "journey": "referral",
@@ -409,9 +409,9 @@
       }
     },
     {
-      "kind": "what",
+      "kind": "spec",
       "id": "REFERRAL-1",
-      "file": "intent/what/referral-credit.md",
+      "file": "intent/features/referral-credit.md",
       "span": {
         "line": 14,
         "col": 1,
@@ -429,9 +429,9 @@
       ]
     },
     {
-      "kind": "what",
+      "kind": "spec",
       "id": "REFERRAL-2",
-      "file": "intent/what/referral-credit.md",
+      "file": "intent/features/referral-credit.md",
       "span": {
         "line": 17,
         "col": 1,
@@ -449,9 +449,9 @@
       ]
     },
     {
-      "kind": "what",
+      "kind": "spec",
       "id": "REFERRAL-3",
-      "file": "intent/what/referral-credit.md",
+      "file": "intent/features/referral-credit.md",
       "span": {
         "line": 21,
         "col": 1,
@@ -472,14 +472,14 @@
       "id": "RETRY",
       "title": "Retry failed cards",
       "summary": "A temporary decline doesn't lose the order.",
-      "file": "intent/what/retry-failed-cards.md",
+      "file": "intent/features/retry-failed-cards.md",
       "span": {
         "line": 1,
         "col": 1,
         "end_line": 19,
         "end_col": 1
       },
-      "why": [
+      "goals": [
         "FEWER-FAILED"
       ],
       "journey": "checkout",
@@ -488,9 +488,9 @@
       }
     },
     {
-      "kind": "what",
+      "kind": "spec",
       "id": "RETRY-1",
-      "file": "intent/what/retry-failed-cards.md",
+      "file": "intent/features/retry-failed-cards.md",
       "span": {
         "line": 14,
         "col": 1,
@@ -505,9 +505,9 @@
       "status_since": "2026-12-01"
     },
     {
-      "kind": "what",
+      "kind": "spec",
       "id": "RETRY-2",
-      "file": "intent/what/retry-failed-cards.md",
+      "file": "intent/features/retry-failed-cards.md",
       "span": {
         "line": 16,
         "col": 1,
@@ -525,14 +525,14 @@
       "id": "SIGNUP",
       "title": "Sign in with Google",
       "summary": "New customers can create an account without typing a password or an address twice.",
-      "file": "intent/what/sign-in-google.md",
+      "file": "intent/features/sign-in-google.md",
       "span": {
         "line": 1,
         "col": 1,
         "end_line": 24,
         "end_col": 1
       },
-      "why": [
+      "goals": [
         "FASTER-SIGNUP"
       ],
       "journey": "signup",
@@ -541,9 +541,9 @@
       }
     },
     {
-      "kind": "what",
+      "kind": "spec",
       "id": "GOOGLE-1",
-      "file": "intent/what/sign-in-google.md",
+      "file": "intent/features/sign-in-google.md",
       "span": {
         "line": 14,
         "col": 1,
@@ -561,9 +561,9 @@
       ]
     },
     {
-      "kind": "what",
+      "kind": "spec",
       "id": "ADDRESS-2",
-      "file": "intent/what/sign-in-google.md",
+      "file": "intent/features/sign-in-google.md",
       "span": {
         "line": 17,
         "col": 1,
@@ -581,9 +581,9 @@
       ]
     },
     {
-      "kind": "what",
+      "kind": "spec",
       "id": "ADDRESS-1",
-      "file": "intent/what/sign-in-google.md",
+      "file": "intent/features/sign-in-google.md",
       "span": {
         "line": 22,
         "col": 1,
@@ -599,11 +599,11 @@
       }
     },
     {
-      "kind": "why",
+      "kind": "goal",
       "id": "FASTER-SIGNUP",
       "title": "Faster sign-up",
       "summary": "New customers get to shopping sooner.",
-      "file": "intent/why/faster-signup.md",
+      "file": "intent/goals/faster-signup.md",
       "span": {
         "line": 1,
         "col": 1,
@@ -618,11 +618,11 @@
       }
     },
     {
-      "kind": "why",
+      "kind": "goal",
       "id": "FEWER-FAILED",
       "title": "Fewer failed payments",
       "summary": "Fewer orders are lost because a card was declined.",
-      "file": "intent/why/fewer-failed-payments.md",
+      "file": "intent/goals/fewer-failed-payments.md",
       "span": {
         "line": 1,
         "col": 1,
@@ -637,11 +637,11 @@
       }
     },
     {
-      "kind": "why",
+      "kind": "goal",
       "id": "FEWER-TICKETS",
       "title": "Fewer support tickets",
       "summary": "Customers sort out common problems without writing to us.",
-      "file": "intent/why/fewer-support-tickets.md",
+      "file": "intent/goals/fewer-support-tickets.md",
       "span": {
         "line": 1,
         "col": 1,
@@ -656,11 +656,11 @@
       }
     },
     {
-      "kind": "why",
+      "kind": "goal",
       "id": "GROW-ORDERS",
       "title": "Grow paid orders",
       "summary": "More carts end in a paid order.",
-      "file": "intent/why/grow-paid-orders.md",
+      "file": "intent/goals/grow-paid-orders.md",
       "span": {
         "line": 1,
         "col": 1,
@@ -832,15 +832,15 @@
       "from": "CHECKOUT",
       "to": "GROW-ORDERS",
       "kind": "serves",
-      "file": "intent/what/checkout.md",
+      "file": "intent/features/checkout.md",
       "line": 3,
-      "col": 7
+      "col": 9
     },
     {
       "from": "CHECKOUT",
       "to": "checkout",
       "kind": "mentions",
-      "file": "intent/what/checkout.md",
+      "file": "intent/features/checkout.md",
       "line": 4,
       "col": 10
     },
@@ -848,7 +848,7 @@
       "from": "CHECKOUT",
       "to": "CHECKOUT-1",
       "kind": "contains",
-      "file": "intent/what/checkout.md",
+      "file": "intent/features/checkout.md",
       "line": 19,
       "col": 1
     },
@@ -856,7 +856,7 @@
       "from": "CHECKOUT-1",
       "to": "RULE-PRICE",
       "kind": "follows",
-      "file": "intent/what/checkout.md",
+      "file": "intent/features/checkout.md",
       "line": 21,
       "col": 14
     },
@@ -864,7 +864,7 @@
       "from": "CHECKOUT-1",
       "to": "checkout-totals",
       "kind": "design",
-      "file": "intent/what/checkout.md",
+      "file": "intent/features/checkout.md",
       "line": 22,
       "col": 13
     },
@@ -872,7 +872,7 @@
       "from": "CHECKOUT",
       "to": "CHECKOUT-2",
       "kind": "contains",
-      "file": "intent/what/checkout.md",
+      "file": "intent/features/checkout.md",
       "line": 23,
       "col": 1
     },
@@ -880,7 +880,7 @@
       "from": "CHECKOUT",
       "to": "CHECKOUT-5",
       "kind": "contains",
-      "file": "intent/what/checkout.md",
+      "file": "intent/features/checkout.md",
       "line": 25,
       "col": 1
     },
@@ -888,7 +888,7 @@
       "from": "CHECKOUT-5",
       "to": "REFERRAL-2",
       "kind": "clashes",
-      "file": "intent/what/checkout.md",
+      "file": "intent/features/checkout.md",
       "line": 27,
       "col": 14
     },
@@ -896,7 +896,7 @@
       "from": "CHECKOUT-5",
       "to": "RULE-VAT",
       "kind": "follows",
-      "file": "intent/what/checkout.md",
+      "file": "intent/features/checkout.md",
       "line": 28,
       "col": 14
     },
@@ -904,7 +904,7 @@
       "from": "CHECKOUT-5",
       "to": "coupon-field",
       "kind": "design",
-      "file": "intent/what/checkout.md",
+      "file": "intent/features/checkout.md",
       "line": 29,
       "col": 13
     },
@@ -912,7 +912,7 @@
       "from": "CHECKOUT",
       "to": "CHECKOUT-6",
       "kind": "contains",
-      "file": "intent/what/checkout.md",
+      "file": "intent/features/checkout.md",
       "line": 30,
       "col": 1
     },
@@ -920,7 +920,7 @@
       "from": "CHECKOUT-6",
       "to": "coupon-field",
       "kind": "design",
-      "file": "intent/what/checkout.md",
+      "file": "intent/features/checkout.md",
       "line": 32,
       "col": 13
     },
@@ -928,7 +928,7 @@
       "from": "CHECKOUT",
       "to": "docs/billing.md",
       "kind": "links",
-      "file": "intent/what/checkout.md",
+      "file": "intent/features/checkout.md",
       "line": 36,
       "col": 35
     },
@@ -936,7 +936,7 @@
       "from": "CHECKOUT",
       "to": "RULE-REFUND",
       "kind": "mentions",
-      "file": "intent/what/checkout.md",
+      "file": "intent/features/checkout.md",
       "line": 36,
       "col": 81
     },
@@ -944,15 +944,15 @@
       "from": "REFERRAL",
       "to": "GROW-ORDERS",
       "kind": "serves",
-      "file": "intent/what/referral-credit.md",
+      "file": "intent/features/referral-credit.md",
       "line": 3,
-      "col": 7
+      "col": 9
     },
     {
       "from": "REFERRAL",
       "to": "referral",
       "kind": "mentions",
-      "file": "intent/what/referral-credit.md",
+      "file": "intent/features/referral-credit.md",
       "line": 4,
       "col": 10
     },
@@ -960,7 +960,7 @@
       "from": "REFERRAL",
       "to": "REFERRAL-1",
       "kind": "contains",
-      "file": "intent/what/referral-credit.md",
+      "file": "intent/features/referral-credit.md",
       "line": 14,
       "col": 1
     },
@@ -968,7 +968,7 @@
       "from": "REFERRAL",
       "to": "REFERRAL-2",
       "kind": "contains",
-      "file": "intent/what/referral-credit.md",
+      "file": "intent/features/referral-credit.md",
       "line": 17,
       "col": 1
     },
@@ -976,7 +976,7 @@
       "from": "REFERRAL-2",
       "to": "RULE-PRICE",
       "kind": "follows",
-      "file": "intent/what/referral-credit.md",
+      "file": "intent/features/referral-credit.md",
       "line": 20,
       "col": 14
     },
@@ -984,7 +984,7 @@
       "from": "REFERRAL",
       "to": "REFERRAL-3",
       "kind": "contains",
-      "file": "intent/what/referral-credit.md",
+      "file": "intent/features/referral-credit.md",
       "line": 21,
       "col": 1
     },
@@ -992,7 +992,7 @@
       "from": "REFERRAL",
       "to": "FEWER-TICKETS",
       "kind": "mentions",
-      "file": "intent/what/referral-credit.md",
+      "file": "intent/features/referral-credit.md",
       "line": 25,
       "col": 44
     },
@@ -1000,15 +1000,15 @@
       "from": "RETRY",
       "to": "FEWER-FAILED",
       "kind": "serves",
-      "file": "intent/what/retry-failed-cards.md",
+      "file": "intent/features/retry-failed-cards.md",
       "line": 3,
-      "col": 7
+      "col": 9
     },
     {
       "from": "RETRY",
       "to": "checkout",
       "kind": "mentions",
-      "file": "intent/what/retry-failed-cards.md",
+      "file": "intent/features/retry-failed-cards.md",
       "line": 4,
       "col": 10
     },
@@ -1016,7 +1016,7 @@
       "from": "RETRY",
       "to": "RETRY-1",
       "kind": "contains",
-      "file": "intent/what/retry-failed-cards.md",
+      "file": "intent/features/retry-failed-cards.md",
       "line": 14,
       "col": 1
     },
@@ -1024,7 +1024,7 @@
       "from": "RETRY",
       "to": "RETRY-2",
       "kind": "contains",
-      "file": "intent/what/retry-failed-cards.md",
+      "file": "intent/features/retry-failed-cards.md",
       "line": 16,
       "col": 1
     },
@@ -1032,7 +1032,7 @@
       "from": "RETRY-2",
       "to": "RULE-COPY",
       "kind": "follows",
-      "file": "intent/what/retry-failed-cards.md",
+      "file": "intent/features/retry-failed-cards.md",
       "line": 18,
       "col": 14
     },
@@ -1040,15 +1040,15 @@
       "from": "SIGNUP",
       "to": "FASTER-SIGNUP",
       "kind": "serves",
-      "file": "intent/what/sign-in-google.md",
+      "file": "intent/features/sign-in-google.md",
       "line": 3,
-      "col": 7
+      "col": 9
     },
     {
       "from": "SIGNUP",
       "to": "signup",
       "kind": "mentions",
-      "file": "intent/what/sign-in-google.md",
+      "file": "intent/features/sign-in-google.md",
       "line": 4,
       "col": 10
     },
@@ -1056,7 +1056,7 @@
       "from": "SIGNUP",
       "to": "GOOGLE-1",
       "kind": "contains",
-      "file": "intent/what/sign-in-google.md",
+      "file": "intent/features/sign-in-google.md",
       "line": 14,
       "col": 1
     },
@@ -1064,7 +1064,7 @@
       "from": "GOOGLE-1",
       "to": "signup-google",
       "kind": "design",
-      "file": "intent/what/sign-in-google.md",
+      "file": "intent/features/sign-in-google.md",
       "line": 16,
       "col": 13
     },
@@ -1072,7 +1072,7 @@
       "from": "SIGNUP",
       "to": "ADDRESS-2",
       "kind": "contains",
-      "file": "intent/what/sign-in-google.md",
+      "file": "intent/features/sign-in-google.md",
       "line": 17,
       "col": 1
     },
@@ -1080,7 +1080,7 @@
       "from": "SIGNUP",
       "to": "ADDRESS-1",
       "kind": "contains",
-      "file": "intent/what/sign-in-google.md",
+      "file": "intent/features/sign-in-google.md",
       "line": 22,
       "col": 1
     }
@@ -1114,13 +1114,13 @@
       "file": "intent/designs/referral-banner.html",
       "line": 1,
       "col": 1,
-      "message": "No what links to this design (no Design: line and no data-what).",
+      "message": "No spec links to this design (no Design: line and no data-spec).",
       "ids": []
     },
     {
       "code": "clash",
       "severity": "error",
-      "file": "intent/what/checkout.md",
+      "file": "intent/features/checkout.md",
       "line": 27,
       "col": 14,
       "message": "CHECKOUT-5 clashes with REFERRAL-2, and both are agreed or later. One of them must change.",
@@ -1132,10 +1132,10 @@
     {
       "code": "says-how",
       "severity": "warning",
-      "file": "intent/what/checkout.md",
+      "file": "intent/features/checkout.md",
       "line": 30,
       "col": 41,
-      "message": "CHECKOUT-6 says how, not what (\"Redis\"). Rewrite it as an outcome a user would notice, or move the detail to ## Notes.",
+      "message": "CHECKOUT-6 says how, not what a user gets (\"Redis\"). Rewrite it as an outcome a user would notice, or move the detail to ## Notes.",
       "ids": [
         "CHECKOUT-6"
       ]
@@ -1143,7 +1143,7 @@
     {
       "code": "broken-link",
       "severity": "error",
-      "file": "intent/what/referral-credit.md",
+      "file": "intent/features/referral-credit.md",
       "line": 16,
       "col": 13,
       "message": "Design: referral-banner-v2 points to intent/designs/referral-banner-v2.html, which doesn't exist.",
@@ -1154,7 +1154,7 @@
     {
       "code": "needs-design",
       "severity": "warning",
-      "file": "intent/what/referral-credit.md",
+      "file": "intent/features/referral-credit.md",
       "line": 17,
       "col": 1,
       "message": "REFERRAL-2 is seen by customers but has no Design.",
@@ -1165,7 +1165,7 @@
     {
       "code": "missing-done-when",
       "severity": "warning",
-      "file": "intent/what/referral-credit.md",
+      "file": "intent/features/referral-credit.md",
       "line": 21,
       "col": 1,
       "message": "REFERRAL-3 has no Done when.",
@@ -1174,12 +1174,12 @@
       ]
     },
     {
-      "code": "orphan-why",
+      "code": "orphan-goal",
       "severity": "warning",
-      "file": "intent/why/fewer-support-tickets.md",
+      "file": "intent/goals/fewer-support-tickets.md",
       "line": 1,
       "col": 1,
-      "message": "No feature lists FEWER-TICKETS in its why:.",
+      "message": "No feature lists FEWER-TICKETS in its goals:.",
       "ids": [
         "FEWER-TICKETS"
       ]

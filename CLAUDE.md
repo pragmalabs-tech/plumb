@@ -1,6 +1,6 @@
 # Plumb
 
-A native desktop app (Rust + GPUI, styled like Zed) for managing the **why** and **what** of a product. They live as plain files in the product's own repo, under `intent/`. Plumb is a wrapper: git and GitHub stay the source of truth, and Claude Code runs in Plumb's built-in terminal. No lock-in: delete the app and the files still make sense.
+A native desktop app (Rust + GPUI, styled like Zed) for managing the **goals**, **features** and **specs** of a product. They live as plain files in the product's own repo, under `intent/`. Plumb is a wrapper: git and GitHub stay the source of truth, and Claude Code runs in Plumb's built-in terminal. No lock-in: delete the app and the files still make sense.
 
 **This repo is the first one built with Plumb.** Its own plan is in `intent/`, in the format it implements, and `plumb lint .` runs on it.
 
@@ -9,7 +9,7 @@ A native desktop app (Rust + GPUI, styled like Zed) for managing the **why** and
 1. `docs/format-spec.md`: the file format and the parser contract. §11 has the clarifications decided while planning. This is the most important document.
 2. `docs/v1-scope.md`: milestones, every control and what it does, and what is out of scope.
 3. `docs/architecture.md`: crates, types, budgets, dependencies, the reusable UI layer, and the self-hosting loop.
-4. `intent/`: what Plumb must do, as whys, features and whats. Find the whats for the milestone you are working on.
+4. `intent/`: what Plumb must do, as goals, features and specs. Find the specs for the milestone you are working on.
 5. `design/README.md`, then `design/screens/` (PNG for the look, HTML for exact sizes and colours).
 6. `examples/shopfront/`: the fixture repo and `expected-issues.json`.
 
@@ -31,7 +31,7 @@ examples/shopfront/    fixture (its issues are deliberate; do not "fix" them)
 docs/  design/
 ```
 
-The format keeps its own names (`intent/`, `intent.toml`, `<!-- intent: … -->`). Only the tool is called Plumb.
+The format keeps its own names (`intent/`, `intent.toml`, `<!-- intent: … -->`). Only the tool is called Plumb. Inside `intent/`, a **goal** is the business idea (`goals/`), a **feature** groups specs (`features/`), and a **spec** is one product spec with a `Done when` (format v0.2; format-spec §11.22).
 
 ## Technical choices
 
@@ -66,8 +66,8 @@ See `docs/architecture.md` §6 for every dependency and the reason for it. In sh
 
 ## Self-hosting loop
 
-- Before starting a piece of work, find its what in `intent/what/`. If none exists, add one (the next free number, with a `Done when`) before writing code.
-- End each commit message with one trailer line per what it makes true: `What: PARSE-3`.
+- Before starting a piece of work, find its spec in `intent/features/`. If none exists, add one (the next free number, with a `Done when`) before writing code.
+- End each commit message with one trailer line per spec it makes true: `Spec: PARSE-3`.
 - When a what is done, add its ledger row in `intent/_foundation/status.md` in the same PR (`built`, `PR #N`).
 - When you change a doc section that a rule names in `Source:`, `plumb lint .` reports `source-changed`. Recheck the rule, then update its `Source hash`.
 - `plumb lint .` must report no errors before each commit, from the end of M1 on.

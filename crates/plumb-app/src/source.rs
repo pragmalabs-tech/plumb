@@ -365,7 +365,7 @@ impl Plumb {
                 *n.file == *path
                     && matches!(
                         n.kind,
-                        plumb_core::NodeKind::What | plumb_core::NodeKind::Rule
+                        plumb_core::NodeKind::Spec | plumb_core::NodeKind::Rule
                     )
             })
             .find(|n| {
@@ -377,7 +377,7 @@ impl Plumb {
                     *n.file == *path
                         && matches!(
                             n.kind,
-                            plumb_core::NodeKind::Feature | plumb_core::NodeKind::Why
+                            plumb_core::NodeKind::Feature | plumb_core::NodeKind::Goal
                         )
                 })
             });
@@ -385,7 +385,7 @@ impl Plumb {
             return div()
                 .p(px(12.))
                 .text_color(t.text_muted)
-                .child("Put the cursor on a what to see what the parser read.")
+                .child("Put the cursor on a spec to see what the parser read.")
                 .into_any_element();
         };
         let json = serde_json::to_string_pretty(n).unwrap_or_default();
