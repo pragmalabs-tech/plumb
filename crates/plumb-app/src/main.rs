@@ -2,6 +2,7 @@
 //! `Plumb [PATH]` opens the repo at PATH, else the current folder if it has `intent/`.
 
 mod app;
+mod designs;
 mod issues;
 mod menus;
 mod panel;

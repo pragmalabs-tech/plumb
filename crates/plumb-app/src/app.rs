@@ -24,6 +24,7 @@ actions!(
         ShowRead,
         ShowTree,
         ShowIssues,
+        ShowDesigns,
         ToggleTerminal,
         InsertContext,
         Save,
@@ -42,6 +43,7 @@ pub fn keymap() -> Vec<KeyBinding> {
         KeyBinding::new("cmd-1", ShowRead, None),
         KeyBinding::new("cmd-2", ShowTree, None),
         KeyBinding::new("cmd-3", ShowIssues, None),
+        KeyBinding::new("cmd-4", ShowDesigns, None),
         KeyBinding::new("ctrl-`", ToggleTerminal, None),
         KeyBinding::new("ctrl-`", ToggleTerminal, Some("Input")),
         KeyBinding::new("ctrl-`", ToggleTerminal, Some("Terminal")),
@@ -60,6 +62,7 @@ pub enum View {
     Read,
     Tree,
     Issues,
+    Designs,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -546,6 +549,7 @@ impl Plumb {
                     format!("{}:{}", i.file, i.pos.line),
                 ))
             }
+            View::Designs => None,
         }
     }
 
@@ -680,6 +684,7 @@ impl Render for Plumb {
             .on_action(cx.listener(|this, _: &ShowRead, _, cx| this.set_view(View::Read, cx)))
             .on_action(cx.listener(|this, _: &ShowTree, _, cx| this.set_view(View::Tree, cx)))
             .on_action(cx.listener(|this, _: &ShowIssues, _, cx| this.set_view(View::Issues, cx)))
+            .on_action(cx.listener(|this, _: &ShowDesigns, _, cx| this.set_view(View::Designs, cx)))
             .on_action(cx.listener(|this, _: &ToggleTerminal, w, cx| this.toggle_terminal(w, cx)))
             .on_action(cx.listener(|this, _: &NewTerminal, w, cx| {
                 this.add_terminal(None, w, cx);

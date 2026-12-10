@@ -7,6 +7,7 @@ Every release of Plumb, newest first. Versions follow [semantic versioning](http
 ### Added
 
 - Double-clicking an empty part of the title bar does what macOS is set to do (zoom by default, or minimize). A double-click on a view or the Terminal toggle only does what that control does (SHELL-13).
+- The Designs view (⌘4): every design in the repo as a card with its states and the specs and rules it links to. Click an ID to open it (DESIGNS-1).
 
 ## [0.2.0] - 2026-12-10
 

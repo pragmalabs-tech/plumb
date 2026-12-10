@@ -124,3 +124,120 @@ pub fn decision_pill(
         )
     })
 }
+
+/// Where clicking a node goes: a design, component or doc opens its file; anything else
+/// opens where it is defined.
+pub fn link_to(n: &Node) -> plumb_core::render::LinkTo {
+    use plumb_core::render::LinkTo;
+    match n.kind {
+        NodeKind::Design | NodeKind::Component | NodeKind::Doc => LinkTo::File {
+            path: n.file.to_string(),
+            line: 1,
+        },
+        _ => LinkTo::Node {
+            id: n.id.clone(),
+            file: n.file.clone(),
+            line: n.span.map_or(1, |s| s.line),
+        },
+    }
+}
+
+/// One card in the Designs view (DESIGNS-1).
+pub struct DesignCard {
+    pub name: String,
+    pub short_id: Option<String>,
+    pub states: Vec<String>,
+    /// The specs it shows, from its states or from their `Design:` lines, then the rules
+    /// its states apply. Sorted, each once.
+    pub specs: Vec<String>,
+    pub rules: Vec<String>,
+}
+
+/// Every design in the repo, in graph order (by file).
+pub fn design_cards(g: &Graph) -> Vec<DesignCard> {
+    use plumb_core::EdgeKind;
+    g.nodes
+        .iter()
+        .filter(|n| n.kind == NodeKind::Design)
+        .map(|n| {
+            let NodeData::Design(d) = &n.data else {
+                return DesignCard {
+                    name: n.id.to_string(),
+                    short_id: None,
+                    states: vec![],
+                    specs: vec![],
+                    rules: vec![],
+                };
+            };
+            let mut specs: Vec<String> = g
+                .edges
+                .iter()
+                .filter_map(|e| match e.kind {
+                    EdgeKind::Shows if e.from == n.id => Some(e.to.to_string()),
+                    EdgeKind::Design if e.to == n.id => Some(e.from.to_string()),
+                    _ => None,
+                })
+                .collect();
+            specs.sort();
+            specs.dedup();
+            let mut rules: Vec<String> = d
+                .states
+                .iter()
+                .flat_map(|s| s.rules.iter().map(|r| r.to_string()))
+                .collect();
+            rules.sort();
+            rules.dedup();
+            DesignCard {
+                name: n.id.to_string(),
+                short_id: d.short_id.clone(),
+                states: d.states.iter().map(|s| s.name.clone()).collect(),
+                specs,
+                rules,
+            }
+        })
+        .collect()
+}
+
+/// `D-COUPON · 3 states: empty, valid, invalid`.
+pub fn design_summary(c: &DesignCard) -> String {
+    let states = match c.states.len() {
+        0 => "no states".to_owned(),
+        1 => format!("1 state: {}", c.states.join(", ")),
+        n => format!("{n} states: {}", c.states.join(", ")),
+    };
+    match &c.short_id {
+        Some(s) => format!("{s} · {states}"),
+        None => states,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn shopfront_design_cards() {
+        let root =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/shopfront");
+        let ws = plumb_core::Workspace::open(&root).expect("fixture opens");
+        let cards = design_cards(ws.graph());
+        let names: Vec<&str> = cards.iter().map(|c| c.name.as_str()).collect();
+        assert_eq!(
+            names,
+            [
+                "checkout-totals",
+                "coupon-field",
+                "referral-banner",
+                "signup-google"
+            ]
+        );
+        let coupon = &cards[1];
+        assert_eq!(
+            design_summary(coupon),
+            "D-COUPON · 3 states: empty, valid, invalid"
+        );
+        assert_eq!(coupon.specs, ["CHECKOUT-5", "CHECKOUT-6"]);
+        assert_eq!(coupon.rules, ["RULE-A11Y", "RULE-COPY"]);
+        assert!(cards[2].specs.is_empty());
+    }
+}

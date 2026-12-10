@@ -109,6 +109,7 @@ pub fn run(view: Entity<Plumb>, window: &mut Window, cx: &mut App) {
                             match arg.as_str() {
                                 "tree" => View::Tree,
                                 "issues" => View::Issues,
+                                "designs" => View::Designs,
                                 _ => View::Read,
                             },
                             cx,

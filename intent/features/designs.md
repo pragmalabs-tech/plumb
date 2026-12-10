@@ -58,5 +58,3 @@ The view follows design/screens/07-designs-later. A design's feature is the feat
 DESIGNS-7 is the only control here that writes a file, and it writes only under `intent/designs/`. The template is the smallest design that passes lint: the `<!-- intent: design -->` header, a title, and one state that names the spec.
 
 DESIGNS-8 runs `qlmanage -t` (part of macOS) on a background thread and keeps the PNGs in `~/Library/Caches/Plumb/`, keyed by the file's hash. On Linux, and while a picture is being made, the card shows its state names instead.
-
-When DESIGNS-1 is built, SHELL-5's list of disabled views becomes Board and Agent.

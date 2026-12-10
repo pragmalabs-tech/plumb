@@ -38,7 +38,7 @@ Design links in v1 open the HTML file in the system browser. That's enough to pr
 
 - **Look**: Zed, not a web page. Dark, quiet chrome, 12–13 px Inter for UI, JetBrains Mono for code and IDs, and a serif (Source Serif 4) only for rendered prose. Colours are in `design/README.md`.
 - **Right dock**: a tab strip with two tabs. The first is the current view's panel (Links on Read, Intent on Source, Selected on Tree, Fix with Claude on Issues). The second is always **Terminal**. The terminal is one session that persists across views; switching tabs or views never kills it.
-- **View switcher**: Read · Tree · Designs · Issues N. Designs comes with M13 (until then it is disabled). Board and Agent are shown disabled with a "later" tooltip.
+- **View switcher**: Read · Tree · Issues N · Designs (⌘1 to ⌘4). Board and Agent are shown disabled with a "later" tooltip.
 
 ## Every control and what it does
 

@@ -31,7 +31,7 @@ First impressions decide whether Plumb stays open. The window has to be fast, ca
   - Done when: examples/shopfront shows "9 issues · intent: 4 goals · 4 features · 11 specs · 5 rules".
   - Needs: SHELL-1
 - **SHELL-5** Views that are not built yet show as disabled, with a "later" tooltip.
-  - Done when: Board, Designs and Agent can't be clicked and show the tooltip on hover.
+  - Done when: Board and Agent can't be clicked and show the tooltip on hover.
   - Follows: RULE-ONE-RESULT
   - Needs: SHELL-1
 - **SHELL-6** ⌘P finds a file by name or a spec by ID.
