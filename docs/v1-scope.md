@@ -61,7 +61,7 @@ Each control has a defined result. If you can't say what a button does in one li
 
 | Control | Result |
 |---|---|
-| Link (dotted underline) | Every ID, hashtag, field value and file link the parser found. Click opens the target in a tab, scrolled to its span, and the target flashes once |
+| Link (dotted underline) | Every ID, hashtag, field value and file link the parser found. Click opens the target in a tab with the target at the top, and the target flashes once. A rule's `Source:` link opens the doc at the section it names |
 | Hover a link for 300 ms | A card with the ID, status pill, `file:line`, the text, and its clashes. Buttons: **Open ↵**, **Show in tree** (Tree view, node selected), **Send to terminal** (types `path:line` at the prompt, never presses Enter) |
 | Status pill next to a spec | Read-only, from the ledger. Hover shows the evidence |
 | Broken link | Wavy orange underline. Hover shows the issue message, and the card's button is **Fix with Claude** |

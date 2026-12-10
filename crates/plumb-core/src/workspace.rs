@@ -229,11 +229,14 @@ impl Workspace {
     /// Renders any Markdown text at `path`. A file that is not an intent file still gets
     /// its hashtags and relative links (DOCS-2).
     pub fn render_text(&self, path: &str, text: &str) -> crate::render::Doc {
+        let section = |doc: &str, fragment: &str| {
+            crate::foundation::section_line(self.doc_text(doc)?, fragment)
+        };
         match self.file(path) {
-            Some(f) => crate::render::render(text, path, Some(f), self.graph()),
+            Some(f) => crate::render::render(text, path, Some(f), self.graph(), &section),
             None => {
                 let f = crate::file::doc_links(path, text);
-                crate::render::render(text, path, Some(&f), self.graph())
+                crate::render::render(text, path, Some(&f), self.graph(), &section)
             }
         }
     }

@@ -1,6 +1,6 @@
 //! Dev only (feature `shot`): play `PLUMB_STEPS` and save frames to `PLUMB_SHOT` (a folder).
 //! Steps are separated by `|`: `open PATH`, `goto ID`, `view read|tree|issues`, `source`,
-//! `hover LABEL`, `select ID`, `fold KEY`, `dock WIDTH`, `save`, `menu WHAT ARG`, `focus panel`, `key NAME`, `issue N`, `type TEXT`, `wait MS`, `shot NAME`, `quit`.
+//! `hover LABEL`, `select ID`, `fold KEY`, `dock WIDTH`, `save`, `link LABEL N`, `menu WHAT ARG`, `focus panel`, `key NAME`, `issue N`, `type TEXT`, `wait MS`, `shot NAME`, `quit`.
 
 use std::path::PathBuf;
 use std::time::Duration;
@@ -79,6 +79,23 @@ pub fn run(view: Entity<Plumb>, window: &mut Window, cx: &mut App) {
                 let _ = cx.update(|window, cx| {
                     view.update(cx, |this, cx| match cmd.as_str() {
                         "open" => this.open(&arg, Goto::Top, window, cx),
+                        // `link LABEL N`: follow the Nth (from 0) link with that label in the
+                        // open tab, as a click would.
+                        "link" => {
+                            let (label, n) = arg.rsplit_once(' ').unwrap_or((arg.as_str(), "0"));
+                            let n: usize = n.parse().unwrap_or(0);
+                            let ix = this.active;
+                            let to = this.doc(ix, cx).and_then(|d| {
+                                d.links
+                                    .iter()
+                                    .filter(|l| l.label == label)
+                                    .nth(n)
+                                    .map(|l| l.to.clone())
+                            });
+                            if let Some(to) = to {
+                                this.go_to(&to, window, cx);
+                            }
+                        }
                         "goto" => {
                             let file = this
                                 .project(cx)

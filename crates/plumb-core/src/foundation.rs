@@ -56,6 +56,14 @@ pub fn source_section<'a>(text: &'a str, fragment: &str) -> Option<&'a str> {
     Some(text.get(start..end.max(start))?.trim())
 }
 
+/// The 1-based line of the heading whose slug is `fragment` (DOCS-3).
+pub fn section_line(text: &str, fragment: &str) -> Option<u32> {
+    let sec = source_section(text, fragment)?;
+    let at = (sec.as_ptr() as usize).checked_sub(text.as_ptr() as usize)?;
+    let before = text.get(..at)?;
+    u32::try_from(before.matches('\n').count() + 1).ok()
+}
+
 /// First 7 lowercase hex characters of the SHA-256 of `s`.
 pub fn short_hash(s: &str) -> String {
     let digest = Sha256::digest(s.as_bytes());
@@ -275,6 +283,14 @@ pub fn journeys(text: &str, md: &Md, ix: &LineIndex, file: &mut FileModel) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn section_line_finds_the_heading() {
+        let t = "# A\n\ntext\n\n## 5. Budgets\n\nfast\n";
+        assert_eq!(section_line(t, "5-budgets"), Some(5));
+        assert_eq!(section_line(t, "a"), Some(1));
+        assert_eq!(section_line(t, "nope"), None);
+    }
 
     #[test]
     fn slugs_follow_github() {

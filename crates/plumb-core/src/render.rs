@@ -9,7 +9,7 @@ use serde::Serialize;
 
 use crate::file::{FileModel, Target, resolve_relative};
 use crate::md::frontmatter;
-use crate::model::{Code, Graph, Id, NodeKind, RelPath};
+use crate::model::{Code, EdgeKind, Graph, Id, NodeKind, RelPath};
 use crate::text::LineIndex;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -274,7 +274,15 @@ fn url_or_file(from: &str, dest: &str) -> LinkTo {
 }
 
 /// Renders one Markdown file. `file` is its parsed model (none for docs outside `intent/`).
-pub fn render(text: &str, path: &str, file: Option<&FileModel>, graph: &Graph) -> Doc {
+/// `section` gives the line of a doc's section, `(path, fragment)`, so a rule's Source link
+/// opens the doc there (DOCS-3).
+pub fn render(
+    text: &str,
+    path: &str,
+    file: Option<&FileModel>,
+    graph: &Graph,
+    section: &dyn Fn(&str, &str) -> Option<u32>,
+) -> Doc {
     let ix = LineIndex::new(text);
     let (_, body_start) = frontmatter::split(text);
     let mut b = Builder {
@@ -515,13 +523,26 @@ pub fn render(text: &str, path: &str, file: Option<&FileModel>, graph: &Graph) -
                 Some(to) => (Some(to), id.to_string()),
                 None => continue,
             },
-            Target::Doc(Ok(p)) => (
-                Some(LinkTo::File {
-                    path: p.clone(),
-                    line: 1,
-                }),
-                p.clone(),
-            ),
+            Target::Doc(Ok(p)) => {
+                let line = (r.kind == EdgeKind::Source)
+                    .then(|| {
+                        file?
+                            .facts
+                            .rule_sources
+                            .iter()
+                            .find(|s| s.rule == r.from && s.path == *p)
+                            .and_then(|s| section(p, &s.fragment))
+                    })
+                    .flatten()
+                    .unwrap_or(1);
+                (
+                    Some(LinkTo::File {
+                        path: p.clone(),
+                        line,
+                    }),
+                    p.clone(),
+                )
+            }
             Target::Doc(Err(u)) => (Some(url_or_file(path, u)), u.clone()),
         };
         let broken = broken_at(r.pos.line, r.pos.col);
@@ -630,6 +651,23 @@ mod tests {
     }
 
     #[test]
+    fn a_rule_source_opens_the_doc_at_its_section() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let ws = Workspace::open(&root).expect("open plumb");
+        let d = ws.render("intent/_foundation/rules.md").expect("render");
+        let want = ws
+            .doc_text("docs/architecture.md")
+            .and_then(|t| crate::foundation::section_line(t, "5-budgets-tested-not-hoped-for"))
+            .expect("section");
+        assert!(want > 1);
+        assert!(d.links.iter().any(|l| l.to
+            == LinkTo::File {
+                path: "docs/architecture.md".into(),
+                line: want
+            }));
+    }
+
+    #[test]
     fn a_doc_gets_its_hashtags_as_links() {
         let root =
             std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/shopfront");
@@ -707,7 +745,7 @@ mod tests {
             "> - **A-1** *b*\n\n```\ncode",
             "é**é**é",
         ] {
-            let _ = render(t, "intent/features/x.md", None, &g);
+            let _ = render(t, "intent/features/x.md", None, &g, &|_, _| None);
         }
     }
 }

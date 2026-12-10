@@ -416,7 +416,8 @@ impl Plumb {
         match tab.mode {
             Mode::Rendered => {
                 if let Some(b) = block {
-                    tab.scroll.scroll_to_item(b);
+                    // The target at the top, as following a link to a heading does in a browser.
+                    tab.scroll.scroll_to_top_of_item(b);
                     tab.flash = Some(b);
                     self.flash_task = Some(cx.spawn(async move |this, cx| {
                         cx.background_executor()
