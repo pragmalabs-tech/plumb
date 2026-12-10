@@ -127,6 +127,7 @@ Plumb's own ledger. Until the GitHub Action exists, whoever lands the work adds 
 | DESIGNS-6 | built | 2026-12-10 | commit f27f3bb |
 | DESIGNS-7 | built | 2026-12-10 | commit a0c8496 |
 | DESIGNS-8 | built | 2026-12-10 | commit 4c13f23 |
+| IDEAS-1 | built | 2026-12-10 | commit ee7ec0d |
 | READ-8 | built | 2026-12-10 | commit 7cc00c9 |
 | READ-9 | built | 2026-12-10 | commit 511b648 |
 | READ-10 | built | 2026-12-10 | commit d33115e |
