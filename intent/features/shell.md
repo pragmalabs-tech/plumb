@@ -62,3 +62,8 @@ First impressions decide whether Plumb stays open. The window has to be fast, ca
   - Done when: with the panel focused, ↑ and ↓ move the selection, → and ← unfold and fold a folder, and Enter opens the file.
   - Milestone: M10
   - Needs: SHELL-9
+- **SHELL-13** Double-clicking an empty part of the title bar does what macOS is set to do for title bars, which is zoom by default.
+  - Done when: with the default macOS setting, double-clicking between the branch name and the view switcher fills the screen and a second double-click restores the old size; with the setting on Minimize the window goes to the Dock; double-clicking a view switcher button or the Terminal toggle only does what that control does.
+  - Milestone: M13
+  - Follows: RULE-ONE-RESULT
+  - Needs: SHELL-1

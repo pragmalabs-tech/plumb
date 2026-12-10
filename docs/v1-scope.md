@@ -20,7 +20,7 @@ Each milestone ends with something that runs and has tests. Don't start one unti
 
 ## Out of scope for v1
 
-Board view, the rendered design and component pages, the Designs gallery, the Agent kit screen, the GitHub Action that writes the ledger, "Fix all", multi-repo, settings UI, themes other than dark. The screens for these are in `design/` so the layout leaves room for them, but nothing for them gets built.
+Board view, the rendered design and component pages, the Agent kit screen, the GitHub Action that writes the ledger, "Fix all", multi-repo, settings UI, themes other than dark. The screens for these are in `design/` so the layout leaves room for them, but nothing for them gets built.
 
 Design links in v1 open the HTML file in the system browser. That's enough to prove the links work.
 
@@ -38,11 +38,17 @@ Design links in v1 open the HTML file in the system browser. That's enough to pr
 
 - **Look**: Zed, not a web page. Dark, quiet chrome, 12–13 px Inter for UI, JetBrains Mono for code and IDs, and a serif (Source Serif 4) only for rendered prose. Colours are in `design/README.md`.
 - **Right dock**: a tab strip with two tabs. The first is the current view's panel (Links on Read, Intent on Source, Selected on Tree, Fix with Claude on Issues). The second is always **Terminal**. The terminal is one session that persists across views; switching tabs or views never kills it.
-- **View switcher**: Read · Tree · Issues N. Board, Designs and Agent are shown disabled with a "later" tooltip.
+- **View switcher**: Read · Tree · Designs · Issues N. Designs comes with M13 (until then it is disabled). Board and Agent are shown disabled with a "later" tooltip.
 
 ## Every control and what it does
 
 Each control has a defined result. If you can't say what a button does in one line, don't add it.
+
+### Title bar
+
+| Control | Result |
+|---|---|
+| Double-click an empty part | Does what macOS is set to do for a title bar double-click: zoom (the default), minimize, or nothing. On a control, only that control's result happens |
 
 ### Project panel
 
@@ -111,6 +117,19 @@ Files: @intent/features/checkout.md @intent/features/referral-credit.md @intent/
 ```
 
 The prompts come from `docs/fix-guide.md`, one section per issue code. The engine reads it, so `plumb fix` prints the same prompt the Fix tab shows (see `intent/features/fix-guide.md`).
+
+### Designs view (M13, design/screens/07)
+
+| Control | Result |
+|---|---|
+| Card | Click selects it and fills the dock's Design tab: states with their specs and rules, components, issues. Double-click opens the design in the system browser |
+| Group header | A feature, or Not linked for designs that show no spec. Clicking folds the group |
+| Status on a card | Read-only: the least advanced status among the specs the design shows (statuses.md order). None when it shows no spec |
+| Warning on a card | Its lint issue. Clicking opens Issues at that issue |
+| Screens \| Components | Screens shows designs; Components shows the component pages in `designs/system/`, each with its variants and the designs that use it |
+| Filter box | Keeps the cards whose name, short ID, feature, spec or rule matches. Esc clears it |
+| **New design** on a spec that needs one | Writes `intent/designs/<spec-id>.html` with the design header and one state linked to the spec, then opens it in Source |
+| Picture on a card | Made by Quick Look from the HTML and cached in `~/Library/Caches/Plumb/`. The state names stand in while it is made, and on Linux |
 
 ### Terminal (right dock)
 
