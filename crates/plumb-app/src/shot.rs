@@ -34,6 +34,30 @@ pub fn run(view: Entity<Plumb>, window: &mut Window, cx: &mut App) {
                         .await;
                     continue;
                 }
+                if cmd == "keys" {
+                    // Real keystrokes, one per char; `⏎` is Enter. Outside the view's update,
+                    // since dispatching re-enters it.
+                    let _ = cx.update(|window, cx| {
+                        for c in arg.chars() {
+                            let (key, ch) = match c {
+                                '⏎' => ("enter".to_owned(), None),
+                                ' ' => ("space".to_owned(), Some(" ".to_owned())),
+                                c => (c.to_lowercase().to_string(), Some(c.to_string())),
+                            };
+                            let mut k = Keystroke {
+                                key,
+                                key_char: ch,
+                                ..Default::default()
+                            };
+                            k.modifiers.shift = c.is_uppercase();
+                            window.dispatch_keystroke(k, cx);
+                        }
+                    });
+                    cx.background_executor()
+                        .timer(Duration::from_millis(250))
+                        .await;
+                    continue;
+                }
                 let dir = dir.clone();
                 let cmd = cmd.to_owned();
                 let _ = cx.update(|window, cx| {

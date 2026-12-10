@@ -12,7 +12,7 @@ Status: proposed, v0.1, 2026-12-10. This is the engineering plan for the v1 prot
 
 ## 2. Naming
 
-- The product, the app and the binary are **Plumb** / `plumb`. Crates are `plumb-*`.
+- The product, the app and the CLI are **Plumb** / `plumb`. Crates are `plumb-*`. The desktop binary is `plumb-app` (bundled as Plumb.app later): macOS file names ignore case, so a `Plumb` binary would overwrite `plumb` in `target/`.
 - The **file format keeps its own name**: the `intent/` folder, `intent.toml`, `<!-- intent: … -->` comments and `intent.json`. A repo's files must make sense without Plumb ("no lock-in"), so the format is not named after the tool.
 
 ## 3. Workspace layout
@@ -190,8 +190,8 @@ Rules for this crate:
 
 - A `Terminal` entity: PTY plus grid from `alacritty_terminal`, an event loop on a background executor, and a GPUI element that paints cells (batched by style) and the cursor.
 - Two hooks are the only way the app touches the terminal, so the widget stays generic:
-  - `trait InputFilter { fn on_key(&mut self, typed: &str, key: &Keystroke) -> Option<String>; }`, for `@ID` → `@path:line` when space or Enter follows.
-  - `trait LinkDetector { fn find(&self, line: &str) -> Vec<(Range<usize>, LinkTarget)>; }`, for IDs and `path:line` in the visible grid, with ⌘-hover and ⌘-click.
+  - `trait InputFilter { fn on_word(&self, word: &str, terminator: char) -> Option<String>; }`, for `@ID` → `@path:line` when space or Enter follows. The terminal tracks the word being typed; on a replacement it sends one DEL per echoed char, then the replacement, then the key.
+  - `trait LinkDetector { fn find(&self, line: &str) -> Vec<Found>; }` (`Found { range, target: String }`, the target opaque to the terminal), for IDs and `path:line` in the visible grid, with ⌘-hover and ⌘-click.
 - The shell is `$SHELL -l` in the repo root, with no wrapper.
 
 ### 8.2 plumb-app
@@ -206,7 +206,7 @@ plumb-app/src/
   shell/                   title_bar, project_panel, tabs, dock, status_bar
   views/                   read.rs, source.rs, tree.rs, issues.rs: each implements MainView
   panels/                  links.rs, intent.rs, selected.rs, fix.rs
-  terminal/                IdExpander (InputFilter), IdLinks (LinkDetector)
+  terminal.rs              tabs, context chip, Expand (InputFilter), Links (LinkDetector)
   fix.rs                   Fix with Claude: context chips, branch, command line. The prompt comes from plumb-core `fixes`
 ```
 

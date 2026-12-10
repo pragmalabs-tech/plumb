@@ -17,7 +17,7 @@
   - GPUI is pinned: `gpui-kit =0.13.0` on Rust 1.100.1. The spike opens Plumb's layout from the `plumb-ui` tokens, first frame in about 124 ms, binary 16.2 MB.
 
 - **M2 and M3 work.** `cargo run -p plumb-app -- examples/shopfront` opens the shell, Read view (links, pills, hover card, Links tab), Source (highlighting, underlines, status inlays, Problems, Intent tab), ⌘P, ⌘/, ⌘S, and live re-parse on outside edits. `plumb_core::render` turns a file into blocks with link spans, so the app never parses text.
-- Screens are checked with `cargo run -p plumb-app --features shot` and `PLUMB_STEPS` (see `src/shot.rs`), which saves real frames as PNGs.
+- The app binary is `plumb-app`, not `Plumb`: macOS file names ignore case, so `Plumb` overwrote the CLI `plumb` in `target/`. Screens are checked with `cargo run -p plumb-app --features shot` and `PLUMB_STEPS` (see `src/shot.rs`), which saves real frames as PNGs.
 
 ## Next
 

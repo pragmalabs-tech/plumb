@@ -85,6 +85,7 @@ fn main() {
             plumb_ui::theme::init(cx);
             style_components(cx);
             cx.bind_keys(app::keymap());
+            cx.bind_keys(plumb_term::keymap());
             cx.on_action(|_: &app::Quit, cx| cx.quit());
             cx.set_menus(vec![Menu {
                 name: "Plumb".into(),

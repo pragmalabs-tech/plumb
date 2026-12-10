@@ -378,7 +378,7 @@ impl Plumb {
                             DockTab::Terminal
                         };
                         if this.dock_tab == DockTab::Terminal {
-                            this.terminals.ensure(w, cx);
+                            this.ensure_terminal(w, cx);
                         }
                         cx.notify();
                     });

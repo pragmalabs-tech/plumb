@@ -12,7 +12,7 @@ publish.workspace = true
 shot = ["gpui-kit/test-support"]
 
 [[bin]]
-name = "Plumb"
+name = "plumb-app"
 path = "src/main.rs"
 
 [dependencies]

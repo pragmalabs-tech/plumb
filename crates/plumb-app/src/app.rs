@@ -216,7 +216,10 @@ impl Plumb {
         self.project = Some(project);
         self.tabs.clear();
         self.error = None;
+        // Shells of the previous repo end with it.
+        self.terminals = crate::terminal::Terminals::default();
         self.terminals.set_root(root);
+        self.sync_terminal_ids(cx);
         cx.notify();
     }
 
@@ -231,6 +234,7 @@ impl Plumb {
         {
             fix.refresh(p.read(cx));
         }
+        self.sync_terminal_ids(cx);
         cx.notify();
     }
 
@@ -537,7 +541,7 @@ impl Plumb {
             self.focus_before_terminal = window.focused(cx);
             self.dock_open = true;
             self.dock_tab = DockTab::Terminal;
-            self.terminals.ensure(window, cx);
+            self.ensure_terminal(window, cx);
             self.terminals.focus(window, cx);
         }
         cx.notify();
@@ -547,7 +551,7 @@ impl Plumb {
     pub fn type_in_terminal(&mut self, text: &str, window: &mut Window, cx: &mut Context<Self>) {
         self.dock_open = true;
         self.dock_tab = DockTab::Terminal;
-        self.terminals.ensure(window, cx);
+        self.ensure_terminal(window, cx);
         self.terminals.type_text(text, cx);
         self.terminals.focus(window, cx);
         cx.notify();
@@ -588,10 +592,7 @@ impl Render for Plumb {
             .on_action(cx.listener(|this, _: &ShowIssues, _, cx| this.set_view(View::Issues, cx)))
             .on_action(cx.listener(|this, _: &ToggleTerminal, w, cx| this.toggle_terminal(w, cx)))
             .on_action(cx.listener(|this, _: &NewTerminal, w, cx| {
-                this.terminals.add(w, cx);
-                this.dock_open = true;
-                this.dock_tab = DockTab::Terminal;
-                cx.notify();
+                this.add_terminal(None, w, cx);
             }))
             .on_action(cx.listener(|this, _: &InsertContext, w, cx| {
                 if let Some((_, place)) = this.context(cx) {

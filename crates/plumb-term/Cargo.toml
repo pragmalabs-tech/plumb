@@ -6,8 +6,10 @@ edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
-# alacritty_terminal and GPUI are added at M4 (architecture §8.1).
 [dependencies]
+alacritty_terminal.workspace = true
+gpui-kit.workspace = true
+async-channel.workspace = true
 
 [lints]
 workspace = true
