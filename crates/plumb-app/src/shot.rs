@@ -1,6 +1,6 @@
 //! Dev only (feature `shot`): play `PLUMB_STEPS` and save frames to `PLUMB_SHOT` (a folder).
 //! Steps are separated by `|`: `open PATH`, `goto ID`, `view read|tree|issues`, `source`,
-//! `hover LABEL`, `select ID`, `fold KEY`, `dock WIDTH`, `save`, `link LABEL N`, `menu WHAT ARG`, `focus panel`, `key NAME`, `issue N`, `type TEXT`, `wait MS`, `move X Y`, `drag X1 Y1 X2 Y2`, `click X Y [N|s]`, `rclick X Y`, `shot NAME`, `quit`.
+//! `hover LABEL`, `select ID`, `fold KEY`, `dock WIDTH`, `save`, `link LABEL N`, `menu WHAT ARG`, `focus panel`, `key NAME`, `issue N`, `type TEXT`, `wait MS`, `ready`, `move X Y`, `drag X1 Y1 X2 Y2`, `click X Y [N|s]`, `rclick X Y`, `shot NAME`, `quit`.
 
 use std::path::PathBuf;
 use std::time::Duration;
@@ -54,6 +54,25 @@ pub fn run(view: Entity<Plumb>, window: &mut Window, cx: &mut App) {
                     });
                     cx.background_executor()
                         .timer(Duration::from_millis(150))
+                        .await;
+                    continue;
+                }
+                if cmd == "ready" {
+                    // `ready`: wait (up to 10 s) until the project has loaded, so the steps
+                    // after it don't race the first parse.
+                    for _ in 0..100 {
+                        let loaded = cx
+                            .update(|_, cx| view.read(cx).project(cx).is_some())
+                            .unwrap_or(false);
+                        if loaded {
+                            break;
+                        }
+                        cx.background_executor()
+                            .timer(Duration::from_millis(100))
+                            .await;
+                    }
+                    cx.background_executor()
+                        .timer(Duration::from_millis(300))
                         .await;
                     continue;
                 }
