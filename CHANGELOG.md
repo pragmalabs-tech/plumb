@@ -10,6 +10,9 @@ Every release of Plumb, newest first. Versions follow [semantic versioning](http
 - ⌘C copies the selection as the text on screen, with list markers and code indentation; ⌘A selects the whole file (READ-13).
 - A click on a link still opens it; a drag that starts on a link only selects, and no hover card shows while dragging (READ-15).
 - Right-clicking a selection offers Copy, Copy as Markdown (the source lines it covers) and Send to terminal (types `path:first-last`) (READ-16).
+- Plumb.app has its own icon in the Dock and Finder, made from Plumb's mark (BRAND-2).
+- The dmg opens as one window with Plumb next to an Applications shortcut, and shows Plumb's icon (BRAND-5).
+- The README opens with the logo, what Plumb is, a screenshot, how goals, features and specs fit, and how to install (BRAND-4).
 
 ## [0.2.1] - 2026-12-11
 

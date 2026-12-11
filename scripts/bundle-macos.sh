@@ -11,6 +11,8 @@ app="$out/Plumb.app"
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$binary" "$app/Contents/MacOS/plumb-app"
+# BRAND-2: the app icon, made from the mark by scripts/brand.sh and committed.
+cp "$(dirname "$0")/../design/brand/Plumb.icns" "$app/Contents/Resources/Plumb.icns"
 
 cat > "$app/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -22,6 +24,7 @@ cat > "$app/Contents/Info.plist" <<PLIST
   <key>CFBundleIdentifier</key><string>tech.pragmalabs.plumb</string>
   <key>CFBundleExecutable</key><string>plumb-app</string>
   <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleIconFile</key><string>Plumb</string>
   <key>CFBundleShortVersionString</key><string>$version</string>
   <key>CFBundleVersion</key><string>$version</string>
   <key>LSMinimumSystemVersion</key><string>13.0</string>
@@ -38,10 +41,23 @@ codesign --force --deep --sign - "$app"
 ditto -c -k --keepParent "$app" "$out/Plumb-macos.zip"
 
 stage=$(mktemp -d)
+chmod 755 "$stage"
 cp -R "$app" "$stage/"
 ln -s /Applications "$stage/Applications"
-hdiutil create -quiet -volname "Plumb $version" -srcfolder "$stage" -ov -format UDZO "$out/Plumb-macos.dmg"
-rm -rf "$stage"
+# BRAND-5: Finder opens the dmg as one window with Plumb next to Applications, to drag it in
+# (the layout was saved once from Finder into design/brand/dmg/DS_Store), and the volume
+# shows Plumb's icon.
+brand="$(dirname "$0")/../design/brand"
+cp "$brand/dmg/DS_Store" "$stage/.DS_Store"
+cp "$brand/Plumb.icns" "$stage/.VolumeIcon.icns"
+rw="$out/Plumb-rw.dmg"
+hdiutil create -quiet -volname "Plumb $version" -srcfolder "$stage" -ov -format UDRW "$rw"
+mnt=$(mktemp -d)
+hdiutil attach -quiet -noautoopen -nobrowse -mountpoint "$mnt" "$rw"
+SetFile -a C "$mnt"
+hdiutil detach -quiet "$mnt"
+hdiutil convert -quiet "$rw" -format UDZO -ov -o "$out/Plumb-macos.dmg"
+rm -rf "$stage" "$rw" "$mnt"
 
 echo "$out/Plumb-macos.zip"
 echo "$out/Plumb-macos.dmg"

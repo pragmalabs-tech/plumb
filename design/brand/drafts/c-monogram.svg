@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Draft C: a P whose stem is a plumb line, ending in the bob. -->
+  <path d="M20 44 V8 H34 a13 13 0 0 1 0 26 H20" fill="none" stroke="#8AB4F8" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M20 42 C26 45 29 50 20 61 C11 50 14 45 20 42 Z" fill="#F2B28A"/>
+</svg>
