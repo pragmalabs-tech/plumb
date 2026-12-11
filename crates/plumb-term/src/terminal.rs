@@ -429,14 +429,25 @@ impl Terminal {
         cx.notify();
     }
 
+    /// Over the terminal with no button held: ⌘-hover links. A drag is followed by
+    /// `drag_move`, which hears the whole window.
     fn mouse_move(&mut self, ev: &MouseMoveEvent, _: &mut Window, cx: &mut Context<Self>) {
+        if self.selecting || self.dragging_bar {
+            return;
+        }
+        self.mouse = ev.position;
+        self.update_hover_link(ev.modifiers.platform, cx);
+    }
+
+    /// A selection or scrollbar drag, wherever the pointer is in the window: GPUI only
+    /// sends an element the moves over it, and TERM-10 needs the ones above and below.
+    fn drag_move(&mut self, ev: &MouseMoveEvent, cx: &mut Context<Self>) {
         self.mouse = ev.position;
         if self.dragging_bar && ev.pressed_button == Some(MouseButton::Left) {
             self.drag_bar_to(ev.position.y);
             cx.notify();
             return;
         }
-        self.update_hover_link(ev.modifiers.platform, cx);
         if !self.selecting || ev.pressed_button != Some(MouseButton::Left) {
             return;
         }
@@ -449,6 +460,11 @@ impl Terminal {
     }
 
     fn mouse_up(&mut self, _: &MouseUpEvent, _: &mut Window, cx: &mut Context<Self>) {
+        self.release(cx);
+    }
+
+    /// Ends a drag; also heard when the button is let go outside the terminal.
+    fn release(&mut self, cx: &mut Context<Self>) {
         self.selecting = false;
         self.dragging_bar = false;
         self.edge_task = None;
@@ -687,6 +703,8 @@ impl Render for Terminal {
         let hover_link = self.hover_link.clone();
         let focused = self.focus.is_focused(window);
         let exited = self.exited;
+        let held = self.selecting || self.dragging_bar;
+        let drag_view = this.clone();
         let track = f32::from(self.cell.height) * self.size.1 as f32;
         let bar = {
             let term = self.term.lock();
@@ -880,6 +898,21 @@ impl Render for Terminal {
                         }
                     },
                     move |bounds, frame, window, cx| {
+                        if held {
+                            let v = drag_view.clone();
+                            window.on_mouse_event(move |ev: &MouseMoveEvent, phase, _, cx| {
+                                if phase == DispatchPhase::Bubble {
+                                    v.update(cx, |t, cx| t.drag_move(ev, cx));
+                                }
+                            });
+                            let v = drag_view.clone();
+                            window.on_mouse_event(move |ev: &MouseUpEvent, phase, _, cx| {
+                                if phase == DispatchPhase::Bubble && ev.button == MouseButton::Left
+                                {
+                                    v.update(cx, |t, cx| t.release(cx));
+                                }
+                            });
+                        }
                         let Frame {
                             lines,
                             cursor,
