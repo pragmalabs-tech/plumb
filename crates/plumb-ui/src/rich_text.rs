@@ -11,6 +11,7 @@ use gpui_kit::{
     UnderlineStyle, Window, div, font, px, relative,
 };
 
+use crate::select_text::{OnHover, OnLink, SelectText, Selectable};
 use crate::theme::{Theme, theme};
 
 /// How a span looks.
@@ -104,9 +105,6 @@ impl TextBase {
     }
 }
 
-type OnLink = Rc<dyn Fn(usize, &mut Window, &mut App)>;
-type OnHover = Rc<dyn Fn(Option<usize>, Point<Pixels>, &mut Window, &mut App)>;
-
 #[derive(IntoElement)]
 pub struct RichText {
     id: ElementId,
@@ -116,6 +114,7 @@ pub struct RichText {
     base: TextBase,
     on_click: Option<OnLink>,
     on_hover: Option<OnHover>,
+    select: Option<Selectable>,
 }
 
 impl RichText {
@@ -133,6 +132,7 @@ impl RichText {
             base,
             on_click: None,
             on_hover: None,
+            select: None,
         }
     }
 
@@ -146,6 +146,13 @@ impl RichText {
     /// Called with the span's `link` when a link is clicked.
     pub fn on_click(mut self, f: impl Fn(usize, &mut Window, &mut App) + 'static) -> Self {
         self.on_click = Some(Rc::new(f));
+        self
+    }
+
+    /// Joins the window's text selection (READ-12): the text can be dragged over, copied,
+    /// and what it has selected is written to `sel.picked`.
+    pub fn selectable(mut self, sel: Selectable) -> Self {
+        self.select = Some(sel);
         self
     }
 
@@ -283,6 +290,22 @@ impl RenderOnce for RichText {
             .iter()
             .filter_map(|s| Some((s.range.clone(), s.link?)))
             .collect();
+        let wrap = div()
+            .font_family(self.base.family.clone())
+            .text_size(self.base.size)
+            .line_height(relative(self.base.line_height))
+            .text_color(self.base.color);
+        if let Some(sel) = self.select {
+            return wrap.child(SelectText {
+                id: self.id,
+                text: self.text,
+                styled,
+                sel,
+                links,
+                on_click: self.on_click,
+                on_hover: self.on_hover,
+            });
+        }
         let mut el = InteractiveText::new(self.id, styled);
         if let Some(f) = self.on_click {
             let ids: Vec<usize> = links.iter().map(|l| l.1).collect();
@@ -301,12 +324,7 @@ impl RenderOnce for RichText {
                 f(link, ev.position, w, cx)
             });
         }
-        div()
-            .font_family(self.base.family.clone())
-            .text_size(self.base.size)
-            .line_height(relative(self.base.line_height))
-            .text_color(self.base.color)
-            .child(el)
+        wrap.child(el)
     }
 }
 

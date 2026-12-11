@@ -21,7 +21,7 @@ What every Plumb spec must respect. Each rule comes from a section of the docs, 
   - Source hash: 3bf636b
 - **RULE-QUIET-LOOK** Every screen is native, quiet and dark, with the colours and sizes from the design reference.
   - Source: design/README.md#look
-  - Source hash: 726a98d
+  - Source hash: 3174138
 - **RULE-READ-FIRST** Markdown opens rendered; the source is one key away.
   - Source: CLAUDE.md#rules-for-the-ui
   - Source hash: ffd003f

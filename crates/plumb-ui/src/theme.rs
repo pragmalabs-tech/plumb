@@ -26,6 +26,8 @@ pub struct Theme {
     pub link_underline: Hsla,
     pub id: Hsla,
     pub warn: Hsla,
+    /// Selected text: the accent at 30%, over the text.
+    pub selection: Hsla,
     pub ui_font: SharedString,
     pub mono_font: SharedString,
     pub prose_font: SharedString,
@@ -61,6 +63,11 @@ impl Theme {
             link_underline: c(color::LINK_UNDERLINE),
             id: c(color::ID),
             warn: c(color::WARN),
+            selection: {
+                let mut s = c(color::ACCENT);
+                s.a = 0.3;
+                s
+            },
             ui_font: pick(font::UI_CHOICES, installed),
             mono_font: pick(font::MONO_CHOICES, installed),
             prose_font: pick(font::PROSE_CHOICES, installed),

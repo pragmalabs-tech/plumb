@@ -64,15 +64,22 @@ impl Plumb {
         doc: &Doc,
         range: std::ops::Range<usize>,
         base: TextBase,
+        order: u64,
         cx: &mut Context<Self>,
     ) -> RichText {
         let text = b.text.get(range.clone()).unwrap_or("").to_owned();
         let spans = ui_spans(b, doc, range);
+        // READ-12: every run of text joins the window's selection, in reading order.
+        let sel = self.tabs.iter().find(|t| t.path == path).map(|tab| {
+            let color = theme(cx).selection;
+            tab.sel.run(order, color, cx.entity().downgrade(), cx)
+        });
         let click = cx.entity().downgrade();
         let hover = cx.entity().downgrade();
         let p1 = path.to_owned();
         let p2 = path.to_owned();
         RichText::new(id, text, spans, base)
+            .when_some(sel, |r, sel| r.selectable(sel))
             .on_click(move |link, w, cx| {
                 let _ = click.update(cx, |this, cx| this.follow(&p1, link, w, cx));
             })
@@ -109,6 +116,15 @@ impl Plumb {
             return div().into_any_element();
         };
         let (path, flash, scroll) = (tab.path.clone(), tab.flash, tab.scroll.clone());
+        let focus = tab.sel.focus.clone();
+        // A new rendering of the file: what the runs had selected no longer applies.
+        {
+            let mut shown = tab.sel.doc.borrow_mut();
+            if !shown.as_ref().is_some_and(|d| std::rc::Rc::ptr_eq(d, &doc)) {
+                *shown = Some(doc.clone());
+                tab.sel.reset();
+            }
+        }
         let mut graph_status: Vec<(usize, String, Tone, String)> = {
             let g = self.project(cx).map(|p| p.ws.graph());
             doc.blocks
@@ -160,8 +176,12 @@ impl Plumb {
                     .when(flash == Some(bi), |d| d.bg(t.bg_selected))
                     .on_mouse_down(
                         MouseButton::Right,
-                        cx.listener(|this, ev: &MouseDownEvent, w, cx| {
-                            if let Some(items) = this.link_menu(cx) {
+                        cx.listener(move |this, ev: &MouseDownEvent, w, cx| {
+                            // READ-16: on a selection, the selection's menu; else a link's.
+                            if let Some(items) = this.selection_menu(ix, cx) {
+                                cx.stop_propagation();
+                                this.show_menu(ev.position, items, w, cx);
+                            } else if let Some(items) = this.link_menu(cx) {
                                 cx.stop_propagation();
                                 this.show_menu(ev.position, items, w, cx);
                             }
@@ -186,6 +206,15 @@ impl Plumb {
             .collect();
         div()
             .id(("read", ix))
+            .key_context("Read")
+            .track_focus(&focus)
+            .on_mouse_down(MouseButton::Left, move |_, w, cx| focus.focus(w, cx))
+            .on_action(cx.listener(move |this, _: &crate::app::SelectAll, _, cx| {
+                if let Some(tab) = this.tabs.get(ix) {
+                    tab.sel.select_all(cx);
+                }
+                cx.notify();
+            }))
             .flex_1()
             .min_h_0()
             .overflow_y_scroll()
@@ -222,6 +251,7 @@ impl Plumb {
         let t = theme(cx).clone();
         let all = 0..b.text.len();
         let prose = TextBase::prose(cx);
+        let run = bi as u64 * crate::selection::RUNS;
         match &b.kind {
             BlockKind::Meta => div()
                 .pl(px(10.))
@@ -234,6 +264,7 @@ impl Plumb {
                     doc,
                     all,
                     TextBase::mono(cx).color(t.text_muted),
+                    run,
                     cx,
                 ))
                 .into_any_element(),
@@ -256,6 +287,7 @@ impl Plumb {
                         doc,
                         all,
                         prose.size(size).weight(FontWeight::SEMIBOLD),
+                        run,
                         cx,
                     )))
                     // A decision's open/decided pill sits on its title (DECIDE-1).
@@ -264,7 +296,7 @@ impl Plumb {
             }
             BlockKind::Para => div()
                 .pb(px(10.))
-                .child(self.rich(("t", bi), path, b, doc, all, prose, cx))
+                .child(self.rich(("t", bi), path, b, doc, all, prose, run, cx))
                 .into_any_element(),
             BlockKind::Item { depth } => div()
                 .flex()
@@ -285,6 +317,7 @@ impl Plumb {
                     doc,
                     all,
                     prose,
+                    run,
                     cx,
                 )))
                 .children(pill)
@@ -389,8 +422,17 @@ impl Plumb {
                             .whitespace_nowrap()
                             .p(px(10.))
                             .child(
-                                self.rich(("t", bi), path, b, doc, all, TextBase::mono(cx), cx)
-                                    .colors(colors),
+                                self.rich(
+                                    ("t", bi),
+                                    path,
+                                    b,
+                                    doc,
+                                    all,
+                                    TextBase::mono(cx),
+                                    run,
+                                    cx,
+                                )
+                                .colors(colors),
                             ),
                     )
                     .into_any_element()
@@ -419,6 +461,7 @@ impl Plumb {
                             doc,
                             c.clone(),
                             base,
+                            run + ci as u64,
                             cx,
                         ))
                 }))
@@ -440,6 +483,42 @@ impl Plumb {
         };
         self.hover = Default::default();
         self.go_to(&l.to, window, cx);
+    }
+
+    /// READ-16: the menu for the selection in tab `ix`, if it has one: Copy, Copy as
+    /// Markdown (the source lines it covers) and Send to terminal (its place).
+    fn selection_menu(
+        &mut self,
+        ix: usize,
+        cx: &mut Context<Self>,
+    ) -> Option<Vec<(plumb_ui::MenuItem, crate::menus::Cmd)>> {
+        use crate::menus::Cmd;
+        use crate::selection as s;
+        let tab = self.tabs.get(ix)?;
+        let path = tab.path.clone();
+        let picked = tab.sel.picked.borrow().clone();
+        if picked.is_empty() {
+            return None;
+        }
+        let doc = self.doc(ix, cx)?;
+        let text = s::copy_text(&doc, &picked);
+        let file = self.project(cx).and_then(|p| {
+            p.ws.text(&path)
+                .map(str::to_owned)
+                .or_else(|| std::fs::read_to_string(p.abs(&path)).ok())
+        })?;
+        let at = s::lines(&doc, &picked, &file)?;
+        Some(vec![
+            (plumb_ui::MenuItem::new("Copy"), Cmd::Copy(text)),
+            (
+                plumb_ui::MenuItem::new("Copy as Markdown"),
+                Cmd::Copy(s::markdown(&file, at)),
+            ),
+            (
+                plumb_ui::MenuItem::new("Send to terminal").separated(),
+                Cmd::SendToTerminal(s::place(&path, at)),
+            ),
+        ])
     }
 
     /// The right-click menu for the ID link under the mouse, if there is one (MENU-3).

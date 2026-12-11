@@ -10,6 +10,7 @@ mod present;
 mod project;
 mod quick_open;
 mod read;
+mod selection;
 mod shell;
 #[cfg(feature = "shot")]
 mod shot;

@@ -8,7 +8,11 @@ use plumb_ui::{
     TabStrip, TextBase, caption, id_label, mono, status_bar, theme, title_bar, title_bar_control,
 };
 
-struct Gallery;
+/// Two runs of selectable text share the window's selection (READ-12).
+struct Gallery {
+    sel: Vec<gpui_kit::base::TextSelectionHandle>,
+    picked: plumb_ui::Picked,
+}
 
 fn section(name: &str, cx: &App) -> Div {
     div()
@@ -256,7 +260,27 @@ impl Render for Gallery {
                                     ..Default::default()
                                 }],
                                 TextBase::ui(cx),
-                            )),
+                            ))
+                            // Selectable: drag across both lines; ⌘C copies.
+                            .children((0..2).map(|i| {
+                                let color = t.selection;
+                                RichText::new(
+                                    ("sel", i),
+                                    if i == 0 {
+                                        "Selectable text: drag across this line"
+                                    } else {
+                                        "and into this one."
+                                    },
+                                    vec![],
+                                    TextBase::prose(cx),
+                                )
+                                .selectable(plumb_ui::Selectable {
+                                    handle: self.sel[i].clone(),
+                                    order: i as u64,
+                                    picked: self.picked.clone(),
+                                    color,
+                                })
+                            })),
                     )
                     .child(
                         section("Hover card", cx).child(
@@ -367,7 +391,16 @@ fn main() {
                 }),
                 ..Default::default()
             };
-            gpui_kit::open_window(options, cx, |_, cx| cx.new(|_| Gallery)).detach_and_log_err(cx);
+            gpui_kit::open_window(options, cx, |_, cx| {
+                cx.new(|cx| Gallery {
+                    sel: vec![
+                        gpui_kit::base::TextSelectionHandle::new("", cx),
+                        gpui_kit::base::TextSelectionHandle::new("", cx),
+                    ],
+                    picked: Default::default(),
+                })
+            })
+            .detach_and_log_err(cx);
             cx.activate(true);
         });
 }

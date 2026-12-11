@@ -4,6 +4,13 @@ Every release of Plumb, newest first. Versions follow [semantic versioning](http
 
 ## Unreleased
 
+### Added
+
+- Text in Read can be selected: drag across paragraphs, lists, tables and code, double-click a word, triple-click a paragraph, Shift-click to extend (READ-12, READ-14).
+- ⌘C copies the selection as the text on screen, with list markers and code indentation; ⌘A selects the whole file (READ-13).
+- A click on a link still opens it; a drag that starts on a link only selects, and no hover card shows while dragging (READ-15).
+- Right-clicking a selection offers Copy, Copy as Markdown (the source lines it covers) and Send to terminal (types `path:first-last`) (READ-16).
+
 ## [0.2.1] - 2026-12-11
 
 ### Added

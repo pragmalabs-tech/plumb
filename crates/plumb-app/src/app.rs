@@ -30,6 +30,7 @@ actions!(
         Save,
         CloseTab,
         NewTerminal,
+        SelectAll,
         Quit
     ]
 );
@@ -54,6 +55,8 @@ pub fn keymap() -> Vec<KeyBinding> {
         KeyBinding::new("cmd-w", CloseTab, None),
         KeyBinding::new("cmd-w", CloseTab, Some("Input")),
         KeyBinding::new("cmd-q", Quit, None),
+        // READ-13: ⌘A selects the whole rendered file while Read has focus.
+        KeyBinding::new("cmd-a", SelectAll, Some("Read")),
     ]
 }
 
@@ -96,6 +99,8 @@ pub struct Tab {
     /// The block the person last clicked or was taken to: the Read view's context.
     pub current: Option<usize>,
     pub source: Option<Entity<SourceTab>>,
+    /// The Read view's text selection (READ-12..16).
+    pub sel: crate::selection::ReadSel,
 }
 
 /// What the hover card is about.
@@ -416,6 +421,7 @@ impl Plumb {
                     flash: None,
                     current: None,
                     source: None,
+                    sel: crate::selection::ReadSel::new(cx),
                 });
                 self.tabs.len() - 1
             }

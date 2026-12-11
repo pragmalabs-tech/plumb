@@ -39,6 +39,7 @@ Native and quiet, like Zed. No shadows except the hover card, no big radii, and 
 | bg.chrome | `#232529` | title bar, status bar, buttons |
 | bg.selected | `#2A3550` | selected row |
 | bg.hover-row | `#252A36` | selected issue row, with a 2 px left bar in accent |
+| selection | accent at 30% | selected text in Read, drawn over the text |
 | border | `#2E3138` | all 1 px separators |
 | border.strong | `#383B43` | button borders |
 | text | `#E3E5E8` | primary |

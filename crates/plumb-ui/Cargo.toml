@@ -9,5 +9,8 @@ publish.workspace = true
 [dependencies]
 gpui-kit = { workspace = true, features = ["tree-sitter"] }
 
+[dev-dependencies]
+gpui-kit = { workspace = true, features = ["tree-sitter", "test-support"] }
+
 [lints]
 workspace = true

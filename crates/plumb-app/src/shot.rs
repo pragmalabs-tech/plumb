@@ -1,6 +1,6 @@
 //! Dev only (feature `shot`): play `PLUMB_STEPS` and save frames to `PLUMB_SHOT` (a folder).
 //! Steps are separated by `|`: `open PATH`, `goto ID`, `view read|tree|issues`, `source`,
-//! `hover LABEL`, `select ID`, `fold KEY`, `dock WIDTH`, `save`, `link LABEL N`, `menu WHAT ARG`, `focus panel`, `key NAME`, `issue N`, `type TEXT`, `wait MS`, `shot NAME`, `quit`.
+//! `hover LABEL`, `select ID`, `fold KEY`, `dock WIDTH`, `save`, `link LABEL N`, `menu WHAT ARG`, `focus panel`, `key NAME`, `issue N`, `type TEXT`, `wait MS`, `drag X1 Y1 X2 Y2`, `click X Y [N|s]`, `rclick X Y`, `shot NAME`, `quit`.
 
 use std::path::PathBuf;
 use std::time::Duration;
@@ -36,17 +36,99 @@ pub fn run(view: Entity<Plumb>, window: &mut Window, cx: &mut App) {
                 }
                 if cmd == "key" {
                     // One named key, such as `down` or `enter`.
+                    // `cmd-a` and the like parse with their modifiers.
+                    let mut k = Keystroke::default();
+                    let mut parts: Vec<&str> = arg.split('-').collect();
+                    k.key = parts.pop().unwrap_or("").to_owned();
+                    for m in parts {
+                        match m {
+                            "cmd" => k.modifiers.platform = true,
+                            "shift" => k.modifiers.shift = true,
+                            "alt" => k.modifiers.alt = true,
+                            "ctrl" => k.modifiers.control = true,
+                            _ => {}
+                        }
+                    }
                     let _ = cx.update(|window, cx| {
-                        window.dispatch_keystroke(
-                            Keystroke {
-                                key: arg.clone(),
-                                ..Default::default()
-                            },
-                            cx,
-                        );
+                        window.dispatch_keystroke(k, cx);
                     });
                     cx.background_executor()
                         .timer(Duration::from_millis(150))
+                        .await;
+                    continue;
+                }
+                if cmd == "drag" || cmd == "click" || cmd == "rclick" {
+                    // `drag X1 Y1 X2 Y2` with the left button; `click X Y [N]` (N clicks, shift
+                    // if N is `s`); `rclick X Y`. Window coordinates in points.
+                    let n: Vec<f32> = arg.split(' ').filter_map(|s| s.parse().ok()).collect();
+                    let shift = arg.ends_with(" s");
+                    let at = |i: usize| {
+                        point(
+                            px(*n.get(i).unwrap_or(&0.)),
+                            px(*n.get(i + 1).unwrap_or(&0.)),
+                        )
+                    };
+                    let mut mods = Modifiers::default();
+                    mods.shift = shift;
+                    let (button, from, to, clicks) = match cmd {
+                        "drag" => (MouseButton::Left, at(0), at(2), 1),
+                        "rclick" => (MouseButton::Right, at(0), at(0), 1),
+                        _ => (
+                            MouseButton::Left,
+                            at(0),
+                            at(0),
+                            n.get(2).map_or(1, |c| *c as usize),
+                        ),
+                    };
+                    for c in 1..=clicks {
+                        let _ = cx.update(|window, cx| {
+                            window.dispatch_event(
+                                PlatformInput::MouseDown(MouseDownEvent {
+                                    position: from,
+                                    button,
+                                    modifiers: mods,
+                                    click_count: c,
+                                    first_mouse: false,
+                                }),
+                                cx,
+                            );
+                        });
+                        if from != to {
+                            for step in 1..=8 {
+                                let f = step as f32 / 8.;
+                                let p = point(
+                                    from.x + (to.x - from.x) * f,
+                                    from.y + (to.y - from.y) * f,
+                                );
+                                let _ = cx.update(|window, cx| {
+                                    window.dispatch_event(
+                                        PlatformInput::MouseMove(MouseMoveEvent {
+                                            position: p,
+                                            pressed_button: Some(button),
+                                            modifiers: mods,
+                                        }),
+                                        cx,
+                                    );
+                                });
+                                cx.background_executor()
+                                    .timer(Duration::from_millis(16))
+                                    .await;
+                            }
+                        }
+                        let _ = cx.update(|window, cx| {
+                            window.dispatch_event(
+                                PlatformInput::MouseUp(MouseUpEvent {
+                                    position: to,
+                                    button,
+                                    modifiers: mods,
+                                    click_count: c,
+                                }),
+                                cx,
+                            );
+                        });
+                    }
+                    cx.background_executor()
+                        .timer(Duration::from_millis(250))
                         .await;
                     continue;
                 }
@@ -111,6 +193,17 @@ pub fn run(view: Entity<Plumb>, window: &mut Window, cx: &mut App) {
                             if let Some(f) = file {
                                 this.open(&f, Goto::Id(arg.as_str().into()), window, cx);
                             }
+                        }
+                        // `selected`: print what Read has selected, for checking a drag.
+                        "selected" => {
+                            let text = gpui_kit::base::TextSelection::selected_text(window, cx);
+                            let picked = this
+                                .tabs
+                                .get(this.active)
+                                .map(|t| t.sel.picked.borrow().clone())
+                                .unwrap_or_default();
+                            let tab = this.tabs.get(this.active).map(|t| t.path.clone());
+                            eprintln!("plumb: selected in {tab:?} {picked:?} {text:?}");
                         }
                         "view" => this.set_view(
                             match arg.as_str() {
