@@ -1,6 +1,6 @@
 ---
 id: TERM
-goals: [FAST-LOOP, FEELS-NATIVE]
+goals: [FAST-LOOP, FEELS-NATIVE, NATIVE-TERMINAL]
 journey: fix
 milestone: M4
 owner: hien
