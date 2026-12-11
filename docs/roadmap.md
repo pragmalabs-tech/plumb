@@ -31,7 +31,6 @@ A standard (Phase 4) may change words, required fields, sentence shape, lint rul
 | NATIVE-TERMINAL | the 25 behaviours in the Track T checklist, each with a check | 5 of 25 | 25 of 25 by 2027-02-28 | Track T, from now |
 | STEER-BY-SPECS | specs agreed by the owner before they were built | 0% | 100% from 2027-01-01 | practice from Phase 0, tools in Phase 2 |
 | PROVEN-SPECS | built specs whose named check passed (≤ 10% by hand) | 0% | 100% by 2027-03-31 | Phase 1 |
-| SELF-HOSTED | ledger rows written by CI with a merged PR | 0% | 100% after 2027-05-15 | Phase 3 |
 | ANY-STANDARD | standards that map onto the core, each with a fixture repo | 0 | 2 by 2027-07-31 | Phase 4 |
 | FEELS-NATIVE | first frame, app size | 255–296 ms, 20.6 MB | < 300 ms, < 30 MB | guardrail |
 | FAST-LOOP | minutes from a lint issue to fixed and re-checked | not timed | < 5 min | guardrail |
@@ -146,7 +145,7 @@ Candidate features:
 
 Exit: every spec built in the phase was agreed first, and the owner reviewed each PR from `plumb diff`.
 
-## Phase 3: CI writes the ledger (by 2027-05-15) → SELF-HOSTED
+## Phase 3: CI writes the ledger (by 2027-05-15) → PROVEN-SPECS
 
 Once checks run (Phase 1) and agreement is recorded (Phase 2), the builder no longer needs to write `built` by hand, and shouldn't: the ledger would only be as honest as the builder. It has already drifted once (RELEASE-1, 2 and 4).
 
@@ -154,7 +153,7 @@ Candidate features:
 - **Ledger Action**: when a PR merges, CI runs the checks of every spec in its `Spec:` trailers and writes the `built` rows with the PR as evidence. A failed check writes nothing. How the rows reach `main` is an open decision.
 - **Ledger drift**: report a spec whose check passes but which isn't built, and a built spec whose check fails.
 
-Exit: SELF-HOSTED at 100% for specs built after 2027-05-15.
+Exit: every ledger row for a spec built after 2027-05-15 is written by CI and cites a merged PR.
 
 ## Phase 4: standards (by 2027-07-31) → ANY-STANDARD
 
@@ -191,8 +190,8 @@ Exit: two standards, each with a fixture repo, and a repo in the imported standa
 
 ## Open decisions (the owner's)
 
-1. **An outward goal.** Every goal above measures Plumb's own repo; none says anyone else uses Plumb. A candidate: teams other than ours that run `plumb lint` in CI, counted by opt-in, never by telemetry.
-2. **SELF-HOSTED.** Its first metric (M1–M6 built) is met, 84 of 86. It now measures "CI writes the ledger". Keep it under that name, rename it, or retire it and add a new goal?
+1. ~~**An outward goal.**~~ Decided 2026-12-11: no adoption goal. Plumb is the owner's tool for building, managing and maintaining applications through specs. Success is measured on the owner's own apps, not on other teams. Open: whether a goal should count the owner's apps other than Plumb that are run this way (a draft is in the reply on the PR).
+2. ~~**SELF-HOSTED.**~~ Decided 2026-12-11: retired. Its goal (Plumb runs on its own intent) is met. The self-hosting feature now serves PROVEN-SPECS, and Phase 3 (CI writes the ledger) serves PROVEN-SPECS too, since it makes "built" rest on a check instead of the builder's word.
 3. **How CI's ledger rows reach main** (Phase 3): a bot commit after the merge, or rows written inside the PR before it merges.
 4. **FAST-LOOP.** It times fixing a lint issue. The loop that matters now is spec agreed → built → proven. Redefine it as that time?
 5. **The core concepts.** Is the core column in the table above right: rules and decisions core; designs and journeys optional?

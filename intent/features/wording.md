@@ -1,6 +1,6 @@
 ---
 id: WORDING
-goals: [FAST-LOOP, SELF-HOSTED]
+goals: [FAST-LOOP]
 journey: lint
 milestone: M8
 owner: hien

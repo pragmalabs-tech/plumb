@@ -1,6 +1,6 @@
 ---
 id: FORMAT
-goals: [SELF-HOSTED, FAST-LOOP]
+goals: [FAST-LOOP]
 journey: lint
 milestone: M1.5
 owner: hien

@@ -1,6 +1,6 @@
 ---
 id: IDEAS
-goals: [FAST-LOOP, SELF-HOSTED]
+goals: [FAST-LOOP]
 journey: fix
 milestone: M14
 owner: hien

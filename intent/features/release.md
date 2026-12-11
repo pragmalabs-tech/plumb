@@ -1,6 +1,6 @@
 ---
 id: RELEASE
-goals: [SELF-HOSTED, FAST-LOOP]
+goals: [FAST-LOOP]
 milestone: M7
 owner: hien
 ---

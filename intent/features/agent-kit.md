@@ -1,6 +1,6 @@
 ---
 id: AGENT
-goals: [FAST-LOOP, SELF-HOSTED]
+goals: [FAST-LOOP]
 journey: fix
 milestone: M12
 owner: hien

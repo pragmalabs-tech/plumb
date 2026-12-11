@@ -1,6 +1,6 @@
 ---
 id: DOCS
-goals: [FAST-LOOP, SELF-HOSTED]
+goals: [FAST-LOOP]
 journey: read
 milestone: M11
 owner: hien
