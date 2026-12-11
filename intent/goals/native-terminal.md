@@ -2,7 +2,7 @@
 id: NATIVE-TERMINAL
 metric: share of the 27 everyday terminal and Claude Code behaviours in docs/roadmap.md (Track T) that work as in a native macOS terminal, each with a check
 target: 100% by 2027-02-28
-now: 5 of 27 (2026-12-11)
+now: 6 of 27 (2026-12-11)
 owner: hien
 ---
 
