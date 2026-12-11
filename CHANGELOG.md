@@ -23,6 +23,7 @@ Every release of Plumb, newest first. Versions follow [semantic versioning](http
 - `plumb brief GOAL --prompt` prints a prompt asking Claude for at most three new specs as ideas toward the goal, with open questions as decisions; the prompt lives in the fix guide and ends with its rules (IDEAS-2).
 - **Ask Claude for ideas** on a goal in Tree's Selected tab opens a terminal tab on `intent/ideas-<goal>` and runs `claude` with the goal's prompt, with Fix with Claude's limits: it edits only `intent/` and never commits or pushes (IDEAS-3).
 - Dragging a terminal selection above or below the terminal scrolls the history and keeps extending the selection while the pointer is held there, faster the further out it is (TERM-10).
+- A program in the terminal that asks for the mouse, such as Claude Code, gets clicks and drags, so it can select and scroll its own history; Shift+drag still selects in Plumb, and ⌘-click still opens links (TERM-11).
 
 ### Fixed
 

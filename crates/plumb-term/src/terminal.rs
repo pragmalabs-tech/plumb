@@ -20,6 +20,7 @@ use alacritty_terminal::vte::ansi::{Color as AnsiColor, NamedColor};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
+use crate::keys::Click;
 use crate::{InputFilter, LinkDetector};
 
 actions!(terminal, [Copy, Paste]);
@@ -87,6 +88,9 @@ pub struct Terminal {
     /// The word typed since the last whitespace, for the input filter.
     word: String,
     selecting: bool,
+    /// A left-button drag is being reported to the program, and the last cell sent
+    /// (TERM-11).
+    reporting: Option<(usize, usize)>,
     /// The link under the mouse while ⌘ is held: row and column range.
     hover_link: Option<(usize, std::ops::Range<usize>)>,
     mouse: Point<Pixels>,
@@ -99,6 +103,18 @@ pub struct Terminal {
 }
 
 impl EventEmitter<TerminalEvent> for Terminal {}
+
+/// What the running program asked of the mouse, from its terminal modes.
+fn mouse_modes(mode: TermMode) -> crate::keys::MouseModes {
+    crate::keys::MouseModes {
+        report: mode.intersects(TermMode::MOUSE_MODE),
+        motion: mode.intersects(TermMode::MOUSE_DRAG | TermMode::MOUSE_MOTION),
+        sgr: mode.contains(TermMode::SGR_MOUSE),
+        alt_screen: mode.contains(TermMode::ALT_SCREEN),
+        alternate_scroll: mode.contains(TermMode::ALTERNATE_SCROLL),
+        app_cursor: mode.contains(TermMode::APP_CURSOR),
+    }
+}
 
 impl Focusable for Terminal {
     fn focus_handle(&self, _: &App) -> FocusHandle {
@@ -184,6 +200,7 @@ impl Terminal {
             links: None,
             word: String::new(),
             selecting: false,
+            reporting: None,
             hover_link: None,
             mouse: Point::default(),
             scroll_rest: 0.,
@@ -373,6 +390,19 @@ impl Terminal {
         )
     }
 
+    /// The 0-based screen cell under a window position, clamped to the screen, as a
+    /// program sees it: past the top is row 0, past the bottom the last row.
+    fn screen_cell(&self, pos: Point<Pixels>) -> (usize, usize) {
+        let (x, y) = self.local(pos);
+        let (w, h) = self.cell_px();
+        let col = (x.max(0.) / w.max(1.)) as usize;
+        let row = (y.max(0.) / h.max(1.)) as usize;
+        (
+            col.min(self.size.0.saturating_sub(1)),
+            row.min(self.size.1.saturating_sub(1)),
+        )
+    }
+
     fn cell_px(&self) -> (f32, f32) {
         (f32::from(self.cell.width), f32::from(self.cell.height))
     }
@@ -419,6 +449,18 @@ impl Terminal {
             }
             return;
         }
+        let modes = mouse_modes(*self.term.lock().mode());
+        if !ev.modifiers.shift {
+            let (col, row) = self.screen_cell(ev.position);
+            let (alt, ctrl) = (ev.modifiers.alt, ev.modifiers.control);
+            if let Some(bytes) = crate::keys::click(modes, Click::Press, col, row, alt, ctrl) {
+                self.term.lock().selection = None;
+                self.reporting = Some((col, row));
+                self.send(bytes);
+                cx.notify();
+                return;
+            }
+        }
         let ty = match ev.click_count {
             2 => SelectionType::Semantic,
             3 => SelectionType::Lines,
@@ -432,7 +474,7 @@ impl Terminal {
     /// Over the terminal with no button held: ⌘-hover links. A drag is followed by
     /// `drag_move`, which hears the whole window.
     fn mouse_move(&mut self, ev: &MouseMoveEvent, _: &mut Window, cx: &mut Context<Self>) {
-        if self.selecting || self.dragging_bar {
+        if self.selecting || self.dragging_bar || self.reporting.is_some() {
             return;
         }
         self.mouse = ev.position;
@@ -443,6 +485,20 @@ impl Terminal {
     /// sends an element the moves over it, and TERM-10 needs the ones above and below.
     fn drag_move(&mut self, ev: &MouseMoveEvent, cx: &mut Context<Self>) {
         self.mouse = ev.position;
+        if let Some(last) = self.reporting {
+            let cell = self.screen_cell(ev.position);
+            if cell != last && ev.pressed_button == Some(MouseButton::Left) {
+                self.reporting = Some(cell);
+                let modes = mouse_modes(*self.term.lock().mode());
+                let (alt, ctrl) = (ev.modifiers.alt, ev.modifiers.control);
+                if let Some(bytes) =
+                    crate::keys::click(modes, Click::Drag, cell.0, cell.1, alt, ctrl)
+                {
+                    self.send(bytes);
+                }
+            }
+            return;
+        }
         if self.dragging_bar && ev.pressed_button == Some(MouseButton::Left) {
             self.drag_bar_to(ev.position.y);
             cx.notify();
@@ -465,6 +521,12 @@ impl Terminal {
 
     /// Ends a drag; also heard when the button is let go outside the terminal.
     fn release(&mut self, cx: &mut Context<Self>) {
+        if let Some((col, row)) = self.reporting.take() {
+            let modes = mouse_modes(*self.term.lock().mode());
+            if let Some(bytes) = crate::keys::click(modes, Click::Release, col, row, false, false) {
+                self.send(bytes);
+            }
+        }
         self.selecting = false;
         self.dragging_bar = false;
         self.edge_task = None;
@@ -491,13 +553,7 @@ impl Terminal {
         let row = (f32::from(ev.position.y - self.origin.y) / h).max(0.) as usize;
         let mut term = self.term.lock();
         let mode = *term.mode();
-        let modes = crate::keys::MouseModes {
-            report: mode.intersects(TermMode::MOUSE_MODE),
-            sgr: mode.contains(TermMode::SGR_MOUSE),
-            alt_screen: mode.contains(TermMode::ALT_SCREEN),
-            alternate_scroll: mode.contains(TermMode::ALTERNATE_SCROLL),
-            app_cursor: mode.contains(TermMode::APP_CURSOR),
-        };
+        let modes = mouse_modes(mode);
         match crate::keys::wheel(modes, whole as i32, col, row, ev.modifiers.shift) {
             crate::keys::Wheel::Send(bytes) => {
                 drop(term);
@@ -703,7 +759,7 @@ impl Render for Terminal {
         let hover_link = self.hover_link.clone();
         let focused = self.focus.is_focused(window);
         let exited = self.exited;
-        let held = self.selecting || self.dragging_bar;
+        let held = self.selecting || self.dragging_bar || self.reporting.is_some();
         let drag_view = this.clone();
         let track = f32::from(self.cell.height) * self.size.1 as f32;
         let bar = {

@@ -100,6 +100,8 @@ pub enum Wheel {
 pub struct MouseModes {
     /// Any of the xterm mouse-reporting modes (1000, 1002, 1003).
     pub report: bool,
+    /// Moves with a button held are wanted too (1002 or 1003), not only presses.
+    pub motion: bool,
     /// SGR encoding (1006), which has no limit on the column and row.
     pub sgr: bool,
     /// The alternate screen: a full-screen program such as `less` or `vim`.
@@ -139,6 +141,110 @@ pub fn wheel(m: MouseModes, lines: i32, col: usize, row: usize, shift: bool) -> 
         return Wheel::Send(one.repeat(3 * n).into_bytes());
     }
     Wheel::History
+}
+
+/// A left-button event for a program that asked for the mouse (TERM-11).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Click {
+    Press,
+    Drag,
+    Release,
+}
+
+/// The bytes that report a left-button `click` at the 0-based cell `col`, `row`, or
+/// `None` when the program didn't ask for it. `alt` and `ctrl` are reported as xterm
+/// does; Shift never reaches here, because Shift+drag is Plumb's own selection.
+pub fn click(
+    m: MouseModes,
+    click: Click,
+    col: usize,
+    row: usize,
+    alt: bool,
+    ctrl: bool,
+) -> Option<Vec<u8>> {
+    if !m.report || (click == Click::Drag && !m.motion) {
+        return None;
+    }
+    let mods = if alt { 8u8 } else { 0 } + if ctrl { 16 } else { 0 };
+    let drag = if click == Click::Drag { 32u8 } else { 0 };
+    if m.sgr {
+        let end = if click == Click::Release { 'm' } else { 'M' };
+        return Some(format!("\x1b[<{};{};{}{end}", mods + drag, col + 1, row + 1).into_bytes());
+    }
+    // The old encoding can't say which button was let go: a release is button 3.
+    let button = if click == Click::Release { 3 } else { 0 } + mods + drag;
+    let c = u8::try_from(col.min(222) + 33).unwrap_or(255);
+    let r = u8::try_from(row.min(222) + 33).unwrap_or(255);
+    Some(vec![0x1b, b'[', b'M', button + 32, c, r])
+}
+
+#[cfg(test)]
+mod click_tests {
+    use super::*;
+
+    const SGR_DRAG: MouseModes = MouseModes {
+        report: true,
+        motion: true,
+        sgr: true,
+        alt_screen: true,
+        alternate_scroll: false,
+        app_cursor: false,
+    };
+
+    #[test]
+    fn press_drag_and_release_in_sgr() {
+        let m = SGR_DRAG;
+        assert_eq!(
+            click(m, Click::Press, 4, 9, false, false),
+            Some(b"\x1b[<0;5;10M".to_vec())
+        );
+        assert_eq!(
+            click(m, Click::Drag, 0, 0, false, false),
+            Some(b"\x1b[<32;1;1M".to_vec())
+        );
+        assert_eq!(
+            click(m, Click::Release, 0, 0, false, false),
+            Some(b"\x1b[<0;1;1m".to_vec())
+        );
+        assert_eq!(
+            click(m, Click::Press, 0, 0, true, true),
+            Some(b"\x1b[<24;1;1M".to_vec())
+        );
+    }
+
+    #[test]
+    fn press_drag_and_release_in_the_old_encoding() {
+        let m = MouseModes {
+            sgr: false,
+            ..SGR_DRAG
+        };
+        assert_eq!(
+            click(m, Click::Press, 0, 0, false, false),
+            Some(vec![0x1b, b'[', b'M', 32, 33, 33])
+        );
+        assert_eq!(
+            click(m, Click::Drag, 1, 2, false, false),
+            Some(vec![0x1b, b'[', b'M', 64, 34, 35])
+        );
+        assert_eq!(
+            click(m, Click::Release, 0, 0, false, false),
+            Some(vec![0x1b, b'[', b'M', 35, 33, 33])
+        );
+    }
+
+    #[test]
+    fn drags_only_when_motion_was_asked_and_nothing_without_the_mouse() {
+        let presses_only = MouseModes {
+            motion: false,
+            ..SGR_DRAG
+        };
+        assert!(click(presses_only, Click::Press, 0, 0, false, false).is_some());
+        assert_eq!(click(presses_only, Click::Drag, 0, 0, false, false), None);
+        assert!(click(presses_only, Click::Release, 0, 0, false, false).is_some());
+        for c in [Click::Press, Click::Drag, Click::Release] {
+            assert_eq!(click(MouseModes::default(), c, 0, 0, false, false), None);
+        }
+    }
 }
 
 #[cfg(test)]
