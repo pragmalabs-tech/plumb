@@ -9,7 +9,7 @@ use std::sync::Arc;
 use alacritty_terminal::event::{Event as AlacEvent, EventListener, WindowSize};
 use alacritty_terminal::event_loop::{EventLoop, EventLoopSender, Msg};
 use alacritty_terminal::grid::{Dimensions, Scroll};
-use alacritty_terminal::index::{Column, Line, Point as AlacPoint, Side};
+use alacritty_terminal::index::{Point as AlacPoint, Side};
 use alacritty_terminal::selection::{Selection, SelectionType};
 use alacritty_terminal::sync::FairMutex;
 use alacritty_terminal::term::cell::Flags;
@@ -93,6 +93,8 @@ pub struct Terminal {
     scroll_rest: f32,
     /// The history scrollbar is being dragged (TERM-9).
     dragging_bar: bool,
+    /// Scrolls while a selection drag is held past the top or bottom edge (TERM-10).
+    edge_task: Option<Task<()>>,
     _events: Task<()>,
 }
 
@@ -186,6 +188,7 @@ impl Terminal {
             mouse: Point::default(),
             scroll_rest: 0.,
             dragging_bar: false,
+            edge_task: None,
             _events: events,
         }
     }
@@ -358,19 +361,53 @@ impl Terminal {
     }
 
     fn cell_at(&self, pos: Point<Pixels>) -> (AlacPoint, Side) {
-        let x = f32::from(pos.x - self.origin.x).max(0.);
-        let y = f32::from(pos.y - self.origin.y).max(0.);
-        let w = f32::from(self.cell.width).max(1.);
-        let h = f32::from(self.cell.height).max(1.);
-        let col = ((x / w) as usize).min(self.size.0.saturating_sub(1));
-        let row = ((y / h) as usize).min(self.size.1.saturating_sub(1));
-        let side = if x % w > w / 2. {
-            Side::Right
-        } else {
-            Side::Left
-        };
-        let offset = self.term.lock().grid().display_offset() as i32;
-        (AlacPoint::new(Line(row as i32 - offset), Column(col)), side)
+        let (x, y) = self.local(pos);
+        crate::select::point_at(&self.term.lock(), x, y, self.cell_px())
+    }
+
+    /// A window position, in pixels from the view's top left.
+    fn local(&self, pos: Point<Pixels>) -> (f32, f32) {
+        (
+            f32::from(pos.x - self.origin.x),
+            f32::from(pos.y - self.origin.y),
+        )
+    }
+
+    fn cell_px(&self) -> (f32, f32) {
+        (f32::from(self.cell.width), f32::from(self.cell.height))
+    }
+
+    /// TERM-10: while the pointer stays past an edge, scroll and extend the selection
+    /// every 50 ms, even when the mouse doesn't move.
+    fn follow_edge(&mut self, cx: &mut Context<Self>) {
+        let (_, y) = self.local(self.mouse);
+        if self.edge_task.is_some()
+            || crate::select::edge_speed(y, self.cell_px().1, self.size.1) == 0
+        {
+            return;
+        }
+        self.edge_task = Some(cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor()
+                    .timer(std::time::Duration::from_millis(50))
+                    .await;
+                let more = this
+                    .update(cx, |t, cx| {
+                        let (x, y) = t.local(t.mouse);
+                        let more = t.selecting
+                            && crate::select::edge_step(&mut t.term.lock(), x, y, t.cell_px());
+                        if !more {
+                            t.edge_task = None;
+                        }
+                        cx.notify();
+                        more
+                    })
+                    .unwrap_or(false);
+                if !more {
+                    break;
+                }
+            }
+        }));
     }
 
     fn mouse_down(&mut self, ev: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
@@ -407,12 +444,14 @@ impl Terminal {
         if let Some(sel) = self.term.lock().selection.as_mut() {
             sel.update(point, side);
         }
+        self.follow_edge(cx);
         cx.notify();
     }
 
     fn mouse_up(&mut self, _: &MouseUpEvent, _: &mut Window, cx: &mut Context<Self>) {
         self.selecting = false;
         self.dragging_bar = false;
+        self.edge_task = None;
         let mut term = self.term.lock();
         if term.selection.as_ref().is_some_and(|s| s.is_empty()) {
             term.selection = None;

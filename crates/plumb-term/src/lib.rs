@@ -6,6 +6,7 @@
 
 mod keys;
 mod scrollbar;
+mod select;
 mod terminal;
 
 use std::ops::Range;
