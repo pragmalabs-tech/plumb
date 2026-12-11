@@ -150,7 +150,7 @@ Exit: every spec built in the phase was agreed first, and the owner reviewed eac
 Once checks run (Phase 1) and agreement is recorded (Phase 2), the builder no longer needs to write `built` by hand, and shouldn't: the ledger would only be as honest as the builder. It has already drifted once (RELEASE-1, 2 and 4).
 
 Candidate features:
-- **Ledger Action**: when a PR merges, CI runs the checks of every spec in its `Spec:` trailers and writes the `built` rows with the PR as evidence. A failed check writes nothing. How the rows reach `main` is an open decision.
+- **Ledger Action**: when a PR merges, CI runs the checks of every spec in its `Spec:` trailers and writes the `built` rows with the PR as evidence. A failed check writes nothing. The rows reach `main` as a bot commit after the merge (decision 3).
 - **Ledger drift**: report a spec whose check passes but which isn't built, and a built spec whose check fails.
 
 Exit: every ledger row for a spec built after 2027-05-15 is written by CI and cites a merged PR.
@@ -192,7 +192,7 @@ Exit: two standards, each with a fixture repo, and a repo in the imported standa
 
 1. ~~**An outward goal.**~~ Decided 2026-12-11: no adoption goal. Plumb is the owner's tool for building, managing and maintaining applications through specs. Success is measured on the owner's own apps, not on other teams. Open: whether a goal should count the owner's apps other than Plumb that are run this way (a draft is in the reply on the PR).
 2. ~~**SELF-HOSTED.**~~ Decided 2026-12-11: retired. Its goal (Plumb runs on its own intent) is met. The self-hosting feature now serves PROVEN-SPECS, and Phase 3 (CI writes the ledger) serves PROVEN-SPECS too, since it makes "built" rest on a check instead of the builder's word.
-3. **How CI's ledger rows reach main** (Phase 3): a bot commit after the merge, or rows written inside the PR before it merges.
+3. ~~**How CI's ledger rows reach main.**~~ Decided 2026-12-11: a bot commit after the merge. CI writes the row only once the spec's check has passed and the PR has merged, so a row is never written before the merge, and it can cite the PR number. The bot needs permission to push ledger rows to `main`.
 4. **FAST-LOOP.** It times fixing a lint issue. The loop that matters now is spec agreed → built → proven. Redefine it as that time?
 5. **The core concepts.** Is the core column in the table above right: rules and decisions core; designs and journeys optional?
 6. **Standards**: built into Plumb, files in the repo that teams share, or both? Spec Kit or Kiro first? What is the "Laura Chen" standard, and where is it written?
