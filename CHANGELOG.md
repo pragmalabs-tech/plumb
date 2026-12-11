@@ -1,6 +1,6 @@
 # Changelog
 
-Every release of Plumb, newest first. Versions follow [semantic versioning](https://semver.org): while Plumb is 0.x, a minor version may change the intent format or the CLI's output; a patch only fixes. The format is [Keep a Changelog](https://keepachangelog.com). Write under **Unreleased** as you go; `scripts/release.sh` turns it into the version's section, and the release notes are that section.
+Every release of Plumb, newest first. Versions follow [semantic versioning](https://semver.org): while Plumb is 0.x, a minor version is for a change that breaks the intent format, lint codes or the CLI's output; a patch adds features and fixes that break nothing. The format is [Keep a Changelog](https://keepachangelog.com). Write under **Unreleased** as you go; `scripts/release.sh` turns it into the version's section, and the release notes are that section.
 
 ## Unreleased
 

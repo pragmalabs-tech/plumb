@@ -12,7 +12,7 @@ The full process is in `docs/releasing.md`; read it first if anything below is u
 1. **Check the ground.** On `main`, clean tree, up to date with `origin/main` (`git fetch origin && git status -sb`). If not, stop and say why.
 2. **Read `## Unreleased` in `CHANGELOG.md`.** If it's empty, write it from `git log $(git describe --tags --abbrev=0 2>/dev/null || git rev-list --max-parents=0 HEAD)..HEAD` (Added, Changed, Fixed), in plain sentences, and commit it with the version bump below.
 3. **Pick the version** with semver, from the current `[workspace.package] version` in `Cargo.toml`:
-   - 0.x: a change to the intent format, lint codes or CLI output → minor (`0.2.0`); fixes only → patch (`0.1.1`).
+   - 0.x: a change that breaks the intent format, lint codes or CLI output → minor (`0.3.0`); new features and fixes that break nothing → patch (`0.2.1`).
    - 1.x and later: anything that breaks a repo's intent or `--json` consumers → major.
    - A release candidate → `X.Y.Z-rc.N`.
    Propose the version with a one-line reason; if the person named a version, use theirs.

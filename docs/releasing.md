@@ -6,7 +6,7 @@ CI checks every change; a version tag ships it. The specs are RELEASE-1 to RELEA
 
 Plumb follows [semantic versioning](https://semver.org): `MAJOR.MINOR.PATCH`, with an optional pre-release such as `0.2.0-rc.1`.
 
-- While Plumb is **0.x**, a minor bump (`0.2.0`) may change the intent format, lint codes or the CLI's output. A patch (`0.1.1`) only fixes bugs and never changes what a repo's `plumb lint` reports, except to stop a wrong report.
+- While Plumb is **0.x**, a minor bump (`0.3.0`) is for a change that breaks something: the intent format, lint codes, or the CLI's output. A patch (`0.2.1`) may add features and fix bugs, but never breaks a repo: what `plumb lint` reports stays the same, except to stop a wrong report.
 - From **1.0**, a change to the format or to `--json` output that breaks a repo or a script is a major version.
 - One version for the whole workspace: `[workspace.package] version` in `Cargo.toml`. The tag is that version with a `v`: `v0.2.0`. Nothing else holds a version.
 - A pre-release tag (`v0.2.0-rc.1`) publishes a GitHub pre-release, which the install script's "latest" skips.
