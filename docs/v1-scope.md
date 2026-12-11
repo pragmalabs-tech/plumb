@@ -22,7 +22,7 @@ Each milestone ends with something that runs and has tests. Don't start one unti
 
 Board view, the rendered design and component pages, the Agent kit screen, the GitHub Action that writes the ledger, "Fix all", multi-repo, settings UI, themes other than dark. The screens for these are in `design/` so the layout leaves room for them, but nothing for them gets built.
 
-Design links in v1 open the HTML file in the system browser. That's enough to prove the links work.
+Design links in v1 open the HTML file in the system browser. That's enough to prove the links work. Later, PREVIEW renders a design in a Preview tab with the system web view (DEC-WEBVIEW); the browser stays one double-click away in Designs, and on Linux.
 
 ## Layout (all views)
 
@@ -54,7 +54,7 @@ Each control has a defined result. If you can't say what a button does in one li
 
 | Control | Result |
 |---|---|
-| Click a file | Opens it in a tab: Markdown in Read, HTML in the system browser, anything else in Source |
+| Click a file | Opens it in a tab: Markdown in Read, a design under `intent/designs/` in Preview (PREVIEW-1; the system browser on Linux), other HTML in the system browser, anything else in Source |
 | ⚠ badge on a file | The issue count for that file. Clicking it opens Issues filtered to the file |
 | `ledger` hint on `status.md` | None; it's a label |
 | Click a folder | Folds it (▸, its files hidden) or unfolds it (▾). Opening a file in a folded folder unfolds it |
