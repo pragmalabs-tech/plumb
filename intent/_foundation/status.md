@@ -157,3 +157,8 @@ Plumb's own ledger. Until the GitHub Action exists, whoever lands the work adds 
 | READ-14 | agreed | 2026-12-11 | review PR #4 |
 | READ-15 | agreed | 2026-12-11 | review PR #4 |
 | READ-16 | agreed | 2026-12-11 | review PR #4 |
+| READ-12 | built | 2026-12-11 | commit 223b9d5 |
+| READ-13 | built | 2026-12-11 | commit 223b9d5 |
+| READ-14 | built | 2026-12-11 | commit 223b9d5 |
+| READ-15 | built | 2026-12-11 | commit 223b9d5 |
+| READ-16 | built | 2026-12-11 | commit 223b9d5 |
