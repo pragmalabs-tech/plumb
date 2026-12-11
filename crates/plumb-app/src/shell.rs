@@ -502,11 +502,17 @@ impl Plumb {
             .filter(|i| !i.ignored && i.severity == plumb_core::Severity::Error)
             .count();
         let summary = crate::present::summary(g);
-        let when = format!(
-            "parsed {} · {:.1} ms",
-            ago(p.parsed_at.elapsed()),
-            p.parse_time.as_secs_f64() * 1000.
-        );
+        // Screenshots made for the README (BRAND-3) must not change from run to run.
+        let still = cfg!(feature = "shot") && std::env::var_os("PLUMB_STILL").is_some();
+        let when = if still {
+            "parsed just now".to_owned()
+        } else {
+            format!(
+                "parsed {} · {:.1} ms",
+                ago(p.parsed_at.elapsed()),
+                p.parse_time.as_secs_f64() * 1000.
+            )
+        };
         let notice = self.notice.clone();
         status_bar(cx)
             .child(

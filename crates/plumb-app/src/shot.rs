@@ -1,6 +1,6 @@
 //! Dev only (feature `shot`): play `PLUMB_STEPS` and save frames to `PLUMB_SHOT` (a folder).
 //! Steps are separated by `|`: `open PATH`, `goto ID`, `view read|tree|issues`, `source`,
-//! `hover LABEL`, `select ID`, `fold KEY`, `dock WIDTH`, `save`, `link LABEL N`, `menu WHAT ARG`, `focus panel`, `key NAME`, `issue N`, `type TEXT`, `wait MS`, `drag X1 Y1 X2 Y2`, `click X Y [N|s]`, `rclick X Y`, `shot NAME`, `quit`.
+//! `hover LABEL`, `select ID`, `fold KEY`, `dock WIDTH`, `save`, `link LABEL N`, `menu WHAT ARG`, `focus panel`, `key NAME`, `issue N`, `type TEXT`, `wait MS`, `move X Y`, `drag X1 Y1 X2 Y2`, `click X Y [N|s]`, `rclick X Y`, `shot NAME`, `quit`.
 
 use std::path::PathBuf;
 use std::time::Duration;
@@ -55,6 +55,23 @@ pub fn run(view: Entity<Plumb>, window: &mut Window, cx: &mut App) {
                     cx.background_executor()
                         .timer(Duration::from_millis(150))
                         .await;
+                    continue;
+                }
+                if cmd == "move" {
+                    // `move X Y`: the pointer, with no button, so hover depends on the steps
+                    // and not on where the real pointer happens to be.
+                    let n: Vec<f32> = arg.split(' ').filter_map(|s| s.parse().ok()).collect();
+                    let p = point(px(*n.first().unwrap_or(&0.)), px(*n.get(1).unwrap_or(&0.)));
+                    let _ = cx.update(|window, cx| {
+                        window.dispatch_event(
+                            PlatformInput::MouseMove(MouseMoveEvent {
+                                position: p,
+                                pressed_button: None,
+                                modifiers: Modifiers::default(),
+                            }),
+                            cx,
+                        );
+                    });
                     continue;
                 }
                 if cmd == "drag" || cmd == "click" || cmd == "rclick" {
