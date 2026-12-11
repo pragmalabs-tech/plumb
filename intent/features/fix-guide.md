@@ -1,6 +1,6 @@
 ---
 id: GUIDE
-goals: [FAST-LOOP, SELF-HOSTED]
+goals: [FAST-LOOP]
 journey: fix
 milestone: M1
 owner: hien

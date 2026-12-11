@@ -1,6 +1,6 @@
 ---
 id: CLI
-goals: [SELF-HOSTED, FAST-LOOP]
+goals: [FAST-LOOP]
 journey: lint
 milestone: M1
 owner: hien

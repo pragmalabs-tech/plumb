@@ -1,6 +1,6 @@
 ---
 id: DECIDE
-goals: [FAST-LOOP, SELF-HOSTED]
+goals: [FAST-LOOP]
 journey: edit
 milestone: M11
 owner: hien

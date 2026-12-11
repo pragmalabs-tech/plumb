@@ -1,6 +1,6 @@
 ---
 id: SELF
-goals: [SELF-HOSTED]
+goals: [PROVEN-SPECS]
 journey: lint
 milestone: M1
 owner: hien
