@@ -32,8 +32,7 @@ cat > "$work/social.svg" <<SVG
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1280 1280" width="1280" height="1280">
   <rect width="1280" height="1280" fill="#111214"/>
   <g transform="translate(60 140) scale(2.6)">
-    <line x1="32" y1="6" x2="32" y2="27" stroke="#8AB4F8" stroke-width="3.5" stroke-linecap="round"/>
-    <path d="M32 24 C41 28 47 37 32 58 C17 37 23 28 32 24 Z" fill="#F2B28A"/>
+$(sed -n '/<path/p' "$brand/mark.svg")
   </g>
   <g font-family="-apple-system, BlinkMacSystemFont, Helvetica, sans-serif">
     <text x="220" y="262" font-size="84" font-weight="600" letter-spacing="-1" fill="#E3E5E8">Plumb</text>

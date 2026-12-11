@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <!-- Plumb's mark (DEC-LOGO): a plumb bob on its line, for dark backgrounds. -->
-  <line x1="32" y1="4" x2="32" y2="27" stroke="#8AB4F8" stroke-width="3.5" stroke-linecap="round"/>
-  <path d="M32 24 C41 28 47 37 32 60 C17 37 23 28 32 24 Z" fill="#F2B28A"/>
+  <!-- Plumb's mark (DEC-LOGO): a P whose stem is a plumb line ending in the bob, for dark backgrounds. -->
+  <path d="M20 44 V8 H34 a13 13 0 0 1 0 26 H20" fill="none" stroke="#8AB4F8" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M20 42 C26 45 29 50 20 61 C11 50 14 45 20 42 Z" fill="#F2B28A"/>
 </svg>

@@ -14,10 +14,14 @@ Plumb has no logo, and the app shows the blank macOS icon. Which of the drafts i
 
 ## Options
 
-- **A · Plumb bob** A weight on its line: true vertical, the meaning of "plumb". The simplest, and the one that reads best at 16 px. The builder's recommendation.
+- **A · Plumb bob** A weight on its line: true vertical, the meaning of "plumb". The simplest, and the one that reads best at 16 px.
 - **B · Levels on a line** Goal, feature and spec as three bars held true by one line. Says what Plumb does, but busy at 16 px and faint on light backgrounds.
 - **C · P monogram** A P whose stem is the line, ending in the bob. Names the app; heavier than A at small sizes.
 
+## Choice
+
+**C · P monogram.** The mark names the app and keeps the plumb line and bob. `design/brand/mark.svg` (and its light, wordmark and icon forms) is draft C; `scripts/brand.sh` made `Plumb.icns` and the social card from it.
+
 ## Notes
 
-Until a choice is written here, the icon, README and social card are made from A, so the scripts can be checked; choosing another letter means copying that draft to `design/brand/mark.svg` and running `scripts/brand.sh` again.
+The drafts stay in `design/brand/drafts/` as the record of what was compared. To change the mark, edit `design/brand/mark.svg` and the forms made from it, then run `scripts/brand.sh`.
