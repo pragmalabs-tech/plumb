@@ -77,6 +77,10 @@ Each control has a defined result. If you can't say what a button does in one li
 | Code block (M13) | A bar above the code with its language on the left and **Copy** on the right, and the code coloured by its language. No label and plain text when the language is missing or unknown. Long lines scroll sideways |
 | **Copy** on a code block (M13) | Puts the block's text on the clipboard and shows "Copied" for a second |
 | Mermaid flowchart (M13) | Drawn as boxes and arrows in its direction. Any other Mermaid, or one with a mistake, shows as code under one line saying why |
+| Drag over text | Selects it, across blocks, in the selection colour. A drag that starts on a link selects and opens nothing; no hover card while dragging. A click clears it (READ-12, READ-15) |
+| Double-click, triple-click, Shift-click | Selects a word, a paragraph or list item, or extends the selection (READ-14) |
+| ⌘C, ⌘A | ⌘C copies the selection as the text on screen; ⌘A selects the whole file (READ-13) |
+| Right-click a selection | **Copy**, **Copy as Markdown** (the source lines it covers), **Send to terminal** (types `path:first-last` at the prompt, never presses Enter) (READ-16) |
 
 ### Source view
 
