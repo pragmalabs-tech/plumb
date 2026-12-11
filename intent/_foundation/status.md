@@ -152,3 +152,8 @@ Plumb's own ledger. Until the GitHub Action exists, whoever lands the work adds 
 | BRAND-5 | agreed | 2026-12-11 | review PR #3 |
 | BRAND-6 | agreed | 2026-12-11 | review PR #3 |
 | BRAND-7 | agreed | 2026-12-11 | review PR #3 |
+| READ-12 | agreed | 2026-12-11 | review PR #4 |
+| READ-13 | agreed | 2026-12-11 | review PR #4 |
+| READ-14 | agreed | 2026-12-11 | review PR #4 |
+| READ-15 | agreed | 2026-12-11 | review PR #4 |
+| READ-16 | agreed | 2026-12-11 | review PR #4 |
