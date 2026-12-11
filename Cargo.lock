@@ -5525,7 +5525,7 @@ dependencies = [
 
 [[package]]
 name = "plumb-app"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "async-channel",
  "gpui-kit",
@@ -5540,7 +5540,7 @@ dependencies = [
 
 [[package]]
 name = "plumb-cli"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "lexopt",
  "plumb-core",
@@ -5550,7 +5550,7 @@ dependencies = [
 
 [[package]]
 name = "plumb-core"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "pulldown-cmark",
  "saphyr",
@@ -5562,7 +5562,7 @@ dependencies = [
 
 [[package]]
 name = "plumb-term"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "alacritty_terminal",
  "async-channel",
@@ -5571,7 +5571,7 @@ dependencies = [
 
 [[package]]
 name = "plumb-ui"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "gpui-kit",
 ]
