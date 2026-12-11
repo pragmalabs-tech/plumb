@@ -154,7 +154,7 @@ Designs are plain HTML that opens in a browser from disk with no build step.
 - **Components**: any tag that starts with `sf-` (the prefix is configurable later) is a component. It resolves to `designs/system/<tag without prefix>.html`, and a design that uses one links to it.
 - **Component pages**: files in `designs/system/*.html` start with `<!-- intent: component · tag: sf-input -->`. Their `data-state` sections list the variants.
 
-The app shows designs rendered. Rendering HTML is not GPUI's job: for v1, open the file in the system browser, or show a static screenshot (see `v1-scope.md`). The parser only reads attributes and text.
+The app shows designs rendered. Rendering HTML is not GPUI's job: v1 opens the file in the system browser or shows a static screenshot, and later the system web view renders it in a Preview tab (see `v1-scope.md` and DEC-WEBVIEW). The parser only reads attributes and text.
 
 ## 5. Foundation files
 

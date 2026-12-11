@@ -47,7 +47,7 @@ Designs are linked to specs, but today the only way to find them is the project 
 
 ## Not doing
 
-- Rendering HTML inside Plumb. GPUI doesn't render HTML, and a web view would break the size budget. The picture comes from Quick Look, and the full design opens in the browser.
+- Rendering HTML on the cards. A card keeps its Quick Look picture; the full design opens in a Preview tab (PREVIEW, DEC-WEBVIEW) from the panel, and in the browser on double-click.
 - The Tokens switch and the per-state design page (design/screens/08). They come after the gallery is in use.
 - Moving or renaming designs from the view. Files move in the person's editor or with Claude, and the links follow the names.
 

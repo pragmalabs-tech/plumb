@@ -4,7 +4,7 @@ Status: proposed, v0.1, 2026-12-10. This is the engineering plan for the v1 prot
 
 ## 1. Goals that shape every choice
 
-1. **Small.** Few dependencies, no async runtime, no regex engine, no web view. Every dependency is listed in §6 with the reason it earns its place.
+1. **Small.** Few dependencies, no async runtime, no regex engine, no bundled web engine (designs render in the system's own web view, DEC-WEBVIEW). Every dependency is listed in §6 with the reason it earns its place.
 2. **Fast.** It parses a whole repo in one pass, re-parses one file on change, and keeps the graph in memory. Budgets are in §5 and are tested.
 3. **One engine.** The CLI, CI and the app share one parser (`plumb-core`). The app never re-parses text itself.
 4. **Reusable UI.** The look (tokens, primitives, rich text, terminal) lives in crates that know nothing about intent, so a later view (Board, Designs) is one file that composes existing pieces.

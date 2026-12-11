@@ -137,3 +137,18 @@ Plumb's own ledger. Until the GitHub Action exists, whoever lands the work adds 
 | TERM-8 | built | 2026-12-10 | commit 11cb9ca |
 | AGENT-3 | built | 2026-12-10 | commit d028be1 |
 | TERM-11 | built | 2026-12-11 | commit 9963325 |
+| PREVIEW-1 | agreed | 2026-12-11 | review PR #3 |
+| PREVIEW-2 | agreed | 2026-12-11 | review PR #3 |
+| PREVIEW-3 | agreed | 2026-12-11 | review PR #3 |
+| PREVIEW-4 | agreed | 2026-12-11 | review PR #3 |
+| PREVIEW-5 | agreed | 2026-12-11 | review PR #3 |
+| PREVIEW-6 | agreed | 2026-12-11 | review PR #3 |
+| PREVIEW-7 | agreed | 2026-12-11 | review PR #3 |
+| PREVIEW-8 | agreed | 2026-12-11 | review PR #3 |
+| BRAND-1 | agreed | 2026-12-11 | review PR #3 |
+| BRAND-2 | agreed | 2026-12-11 | review PR #3 |
+| BRAND-3 | agreed | 2026-12-11 | review PR #3 |
+| BRAND-4 | agreed | 2026-12-11 | review PR #3 |
+| BRAND-5 | agreed | 2026-12-11 | review PR #3 |
+| BRAND-6 | agreed | 2026-12-11 | review PR #3 |
+| BRAND-7 | agreed | 2026-12-11 | review PR #3 |
