@@ -1,8 +1,8 @@
 ---
 id: NATIVE-TERMINAL
-metric: share of the 25 everyday terminal and Claude Code behaviours in docs/roadmap.md (Track T) that work as in a native macOS terminal, each with a check
+metric: share of the 26 everyday terminal and Claude Code behaviours in docs/roadmap.md (Track T) that work as in a native macOS terminal, each with a check
 target: 100% by 2027-02-28
-now: 5 of 25 (2026-12-10)
+now: 5 of 26 (2026-12-11)
 owner: hien
 ---
 
@@ -16,4 +16,4 @@ In the new way of working the owner writes specs and Claude builds them in Plumb
 
 ## Notes
 
-The 25 behaviours, with their state on 2026-12-10, are the Track T checklist in docs/roadmap.md. A behaviour counts when it has a check: a unit test for key bytes, a screenshot run, or a dated hand check. The checklist only grows when the owner adds to it.
+The 26 behaviours (T26 added 2026-12-11) are the Track T checklist in docs/roadmap.md. A behaviour counts when it has a check: a unit test for key bytes, a screenshot run, or a dated hand check. The checklist only grows when the owner adds to it.

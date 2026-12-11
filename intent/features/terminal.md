@@ -50,3 +50,5 @@ Fixes happen in Claude Code, and Claude Code runs in a terminal. Keeping it besi
   - Milestone: M10
   - Follows: RULE-QUIET-LOOK
   - Needs: TERM-1
+- **TERM-10** Dragging a selection past the top or bottom edge scrolls the history and extends the selection, and keeps scrolling while the pointer is held there.
+  - Done when: after `seq 1 5000`, pressing on the last line and dragging above the terminal scrolls until line 1 is in view without moving the mouse further, and ⌘C copies every line from 1 to 5000; dragging back below the bottom edge scrolls down again; a unit test checks that a pointer above the view scrolls the display and moves the selection end into the history.

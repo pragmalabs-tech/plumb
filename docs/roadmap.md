@@ -28,7 +28,7 @@ A standard (Phase 4) may change words, required fields, sentence shape, lint rul
 
 | Goal | Measures | Now | Target | When |
 |---|---|---|---|---|
-| NATIVE-TERMINAL | the 25 behaviours in the Track T checklist, each with a check | 5 of 25 | 25 of 25 by 2027-02-28 | Track T, from now |
+| NATIVE-TERMINAL | the 26 behaviours in the Track T checklist, each with a check | 5 of 26 | 26 of 26 by 2027-02-28 | Track T, from now |
 | STEER-BY-SPECS | specs agreed by the owner before they were built | 0% | 100% from 2027-01-01 | practice from Phase 0, tools in Phase 2 |
 | PROVEN-SPECS | built specs whose named check passed (≤ 10% by hand) | 0% | 100% by 2027-03-31 | Phase 1 |
 | ANY-STANDARD | standards that map onto the core, each with a fixture repo | 0 | 2 by 2027-07-31 | Phase 4 |
@@ -92,6 +92,7 @@ Each behaviour works as in a native macOS terminal (Ghostty, Terminal.app) and h
 | T23 | The terminal can fill the main area, not only the dock, and back (⌘⇧↩) | ✗ |
 | T24 | Tabs and their folders come back after quitting and reopening | ✗ |
 | T25 | Typing and output stay smooth: `cat` of a 10 MB file, no dropped keys | untested |
+| T26 | Dragging a selection past the top or bottom edge scrolls the history (TERM-10) | ✗ |
 
 ### Order inside the track
 
