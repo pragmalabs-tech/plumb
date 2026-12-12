@@ -7,6 +7,7 @@ mod issues;
 mod menus;
 mod panel;
 mod present;
+mod preview;
 mod project;
 mod quick_open;
 mod read;

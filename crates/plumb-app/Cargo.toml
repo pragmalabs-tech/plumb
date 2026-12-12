@@ -19,6 +19,7 @@ path = "src/main.rs"
 plumb-core.workspace = true
 plumb-ui.workspace = true
 plumb-term.workspace = true
+plumb-web.workspace = true
 gpui-kit = { workspace = true, features = [
     # Source's editor, and code blocks in Read (READ-8). Each grammar costs size:
     # keep the list short (SHELL-7).

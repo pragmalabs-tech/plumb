@@ -657,6 +657,10 @@ impl Plumb {
                     card = self.link_card(card, &link.to, &link.label, cx);
                 }
             }
+            HoverKey::Id(id) => {
+                let to = present::link_to(self.project(cx)?.ws.graph().node(id)?);
+                card = self.link_card(card, &to, id, cx);
+            }
             HoverKey::Problem(path, pi) => {
                 let ix = self.tabs.iter().position(|t| t.path == *path)?;
                 let doc = self.doc(ix, cx)?;

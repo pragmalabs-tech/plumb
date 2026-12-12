@@ -35,13 +35,14 @@ jobs:
         run: cargo run --release -p plumb-cli -- lint .
 
   linux:
-    name: Linux (core and CLI)
+    name: Linux (core, CLI and the web view's fallback)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - name: Toolchain from rust-toolchain.toml
         run: rustup toolchain install
       - uses: Swatinem/rust-cache@v2
-      - run: cargo clippy -p plumb-core -p plumb-cli --all-targets -- -D warnings
-      - run: cargo test -p plumb-core -p plumb-cli
+      # PREVIEW-8: plumb-web builds without WebKit, so the app falls back to the browser.
+      - run: cargo clippy -p plumb-core -p plumb-cli -p plumb-web --all-targets -- -D warnings
+      - run: cargo test -p plumb-core -p plumb-cli -p plumb-web
       - run: cargo run -p plumb-cli -- lint .

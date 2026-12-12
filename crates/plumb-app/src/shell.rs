@@ -340,8 +340,10 @@ impl Plumb {
             Some(tab) => (tab.path.clone(), tab.mode),
             None => (String::new(), Mode::Rendered),
         };
-        let is_md = path.ends_with(".md");
+        let page = self.previewable(&path, cx);
+        let is_md = path.ends_with(".md") || page;
         let content = match mode {
+            Mode::Rendered if page => self.render_preview(ix, window, cx),
             Mode::Rendered => self.render_read(ix, window, cx).into_any_element(),
             Mode::Source => self.render_source(ix, window, cx).into_any_element(),
         };

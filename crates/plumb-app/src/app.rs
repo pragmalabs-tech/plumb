@@ -101,6 +101,8 @@ pub struct Tab {
     pub source: Option<Entity<SourceTab>>,
     /// The Read view's text selection (READ-12..16).
     pub sel: crate::selection::ReadSel,
+    /// An HTML design's page (PREVIEW-1..8).
+    pub preview: crate::preview::Preview,
 }
 
 /// What the hover card is about.
@@ -110,6 +112,8 @@ pub enum HoverKey {
     Link(String, usize),
     /// An issue span in a rendered file.
     Problem(String, usize),
+    /// An ID outside any rendered file: a Preview's state links (PREVIEW-4).
+    Id(String),
 }
 
 #[derive(Default)]
@@ -157,6 +161,9 @@ pub struct Plumb {
     pub panel_sel: Option<String>,
     /// The open right-click menu (MENU-1..4) and the focus it takes for its keys.
     pub menu: Option<crate::menus::OpenMenu>,
+    /// Draw every Preview as a picture: set by screenshot runs, which capture only what
+    /// GPUI draws (PREVIEW-1).
+    pub still_all: bool,
     pub menu_focus: FocusHandle,
     /// The link under the mouse in Read, for its right-click menu (MENU-3).
     pub link_under: Option<HoverKey>,
@@ -210,6 +217,7 @@ impl Plumb {
             panel_focus: cx.focus_handle(),
             panel_sel: None,
             menu: None,
+            still_all: false,
             menu_focus: cx.focus_handle(),
             link_under: None,
             tree_scroll: ScrollHandle::new(),
@@ -327,7 +335,7 @@ impl Plumb {
         }
         for path in &s.tabs {
             let html = path.ends_with(".html") || path.ends_with(".htm");
-            if !html && root.join(path).is_file() {
+            if (!html || self.previewable(path, cx)) && root.join(path).is_file() {
                 self.open(path, Goto::Top, window, cx);
             }
         }
@@ -355,6 +363,7 @@ impl Plumb {
             self.selected_issue = fix.refresh(p.read(cx));
         }
         self.sync_terminal_ids(cx);
+        self.reload_previews(cx);
         cx.notify();
     }
 
@@ -377,8 +386,8 @@ impl Plumb {
         Some(doc)
     }
 
-    /// Opens a file in a tab: Markdown in Read, HTML in the system browser, anything else in
-    /// Source (v1-scope "Project panel").
+    /// Opens a file in a tab: Markdown in Read, a design in Preview (the system browser where
+    /// there is no web view), anything else in Source (v1-scope "Project panel").
     pub fn open(&mut self, path: &str, goto: Goto, window: &mut Window, cx: &mut Context<Self>) {
         let Some(project) = self.project.as_ref() else {
             return;
@@ -388,9 +397,9 @@ impl Plumb {
         for dir in crate::panel::ancestors(path, &root) {
             self.folded.remove(&dir);
         }
-        if path.ends_with(".html") || path.ends_with(".htm") {
-            let abs = project.read(cx).abs(path);
-            cx.open_with_system(&abs);
+        let html = path.ends_with(".html") || path.ends_with(".htm");
+        if html && !self.previewable(path, cx) {
+            self.open_in_browser(path, cx);
             return;
         }
         self.open_tab(path, goto, window, cx);
@@ -405,7 +414,7 @@ impl Plumb {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let mode = if path.ends_with(".md") {
+        let mode = if path.ends_with(".md") || self.previewable(path, cx) {
             Mode::Rendered
         } else {
             Mode::Source
@@ -422,6 +431,7 @@ impl Plumb {
                     current: None,
                     source: None,
                     sel: crate::selection::ReadSel::new(cx),
+                    preview: Default::default(),
                 });
                 self.tabs.len() - 1
             }
@@ -506,7 +516,10 @@ impl Plumb {
         }
         let ix = self.active;
         let Some(tab) = self.tabs.get(ix) else { return };
-        if !tab.path.ends_with(".md") {
+        // PREVIEW-2: a design's Preview switches to Source and back as Markdown does; its
+        // page keeps its scroll position, as it is only hidden.
+        let page = self.previewable(&tab.path, cx);
+        if !tab.path.ends_with(".md") && !page {
             return;
         }
         match tab.mode {
@@ -526,7 +539,7 @@ impl Plumb {
                     tab.mode = Mode::Rendered;
                 }
                 self.focus.focus(window, cx);
-                if let Some(line) = line {
+                if let Some(line) = line.filter(|_| !page) {
                     self.go(ix, Goto::Line(line), window, cx);
                 }
             }
@@ -696,6 +709,7 @@ impl Plumb {
 impl Render for Plumb {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = theme(cx).clone();
+        self.sync_previews(cx);
         let body = if self.project.is_some() {
             div()
                 .flex()

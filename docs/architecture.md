@@ -24,6 +24,7 @@ crates/
   plumb-cli/               binary `plumb`: lint, graph, show, status
   plumb-ui/                design system on GPUI: theme tokens, primitives, rich text, hover card. No intent types
   plumb-term/              terminal widget: PTY + grid on alacritty_terminal, drawn with GPUI. No intent types
+  plumb-web/               the system web view (WKWebView) for design previews. No GPUI, no intent types; the only crate allowed `unsafe`
   plumb-app/               the desktop app: project state, views, dock panels, actions
 intent/                    Plumb's own intent (goals, features, specs, rules), linted in CI
 examples/shopfront/        fixture repo. Its issues are deliberate: never "fix" them
@@ -38,10 +39,11 @@ flowchart LR
   app[plumb-app] --> core
   app --> ui[plumb-ui]
   app --> term[plumb-term]
+  app --> web[plumb-web]
 ```
 
 - `plumb-core` depends on no other Plumb crate and never on GPUI. CI enforces this: `cargo tree -p plumb-core -e normal | grep -q gpui` fails the build.
-- `plumb-ui` and `plumb-term` never depend on `plumb-core`. They take plain data (strings, ranges, colours) and callbacks. The app maps domain data to UI data in one place (`plumb-app/src/present.rs`).
+- `plumb-ui`, `plumb-term` and `plumb-web` never depend on `plumb-core`. They take plain data (strings, ranges, colours) and callbacks. The app maps domain data to UI data in one place (`plumb-app/src/present.rs`).
 - Only `plumb-ui`, `plumb-term` and `plumb-app` touch GPUI, so GPUI's frequent breaking changes stay inside three crates.
 
 ## 4. plumb-core
@@ -153,6 +155,8 @@ Each one is here because writing it ourselves would be bigger or riskier.
 | `notify` | app | file watching. The 50 ms debounce is ten lines in `project.rs`, so no debouncer crate |
 | `async-channel` | app | watcher thread → UI task. Already in GPUI's tree |
 | `lsp-types` (=0.97, as gpui-base) | app | the editor's inlay-hint type, for status after a spec line in Source. Already in GPUI's tree |
+| `objc2-web-kit`, `objc2`, `objc2-foundation`, `objc2-app-kit`, `block2` (0.3 / 0.6, as GPUI) | web, macOS only | the system web view for design previews (DEC-WEBVIEW). macOS ships the engine, so this adds bindings, not a browser. Calling Objective-C is `unsafe` in Rust, so these calls live in `plumb-web`, the one crate whose lints allow it |
+| `raw-window-handle` (0.6, as GPUI) | web | the app window's native view, to put the web view in. Already in GPUI's tree |
 
 **GPUI pinning (decided in the M1.5 spike, 2026-12-10).** Depend on **`gpui-kit = "=0.13.0"`** and nothing else from the GPUI family. gpui-kit pins the matching GPUI snapshot (`gpui-pre =0.3.16`, published weekly by Longbridge) and re-exports GPUI (`gpui_kit::*`), `platform`, `base` and `component`. It also turns on `runtime_shaders`, so no Xcode Metal compiler is needed.
 - GPUI on crates.io (`gpui 0.3.0`) is not what gpui-component builds against. Don't mix the two.

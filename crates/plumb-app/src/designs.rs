@@ -317,9 +317,9 @@ impl Plumb {
                         ))
                         .child(used)
                         // Double-click opens the component page in the browser.
-                        .on_click(cx.listener(move |this, ev: &ClickEvent, w, cx| {
+                        .on_click(cx.listener(move |this, ev: &ClickEvent, _, cx| {
                             if ev.click_count() >= 2 {
-                                this.open(&file, Goto::Top, w, cx);
+                                this.open_in_browser(&file, cx);
                             }
                         })),
                 );
@@ -617,10 +617,11 @@ fn design_card(
         .border_color(if selected { t.accent } else { t.border })
         .bg(t.bg_panel)
         // DESIGNS-5: click shows it in the Design tab; double-click opens it in the browser.
-        .on_click(cx.listener(move |this, ev: &ClickEvent, w, cx| {
+        .on_click(cx.listener(move |this, ev: &ClickEvent, _, cx| {
             if ev.click_count() >= 2 {
+                // PREVIEW-8: double-click keeps opening the browser, on every platform.
                 if let Some(f) = &file {
-                    this.open(f, Goto::Top, w, cx);
+                    this.open_in_browser(f, cx);
                 }
             } else {
                 this.selected_design = Some(name.clone());

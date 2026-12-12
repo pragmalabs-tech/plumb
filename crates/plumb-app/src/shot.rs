@@ -1,6 +1,7 @@
 //! Dev only (feature `shot`): play `PLUMB_STEPS` and save frames to `PLUMB_SHOT` (a folder).
 //! Steps are separated by `|`: `open PATH`, `goto ID`, `view read|tree|issues`, `source`,
-//! `hover LABEL`, `select ID`, `fold KEY`, `dock WIDTH`, `save`, `link LABEL N`, `menu WHAT ARG`, `focus panel`, `key NAME`, `issue N`, `type TEXT`, `wait MS`, `ready`, `move X Y`, `drag X1 Y1 X2 Y2`, `click X Y [N|s]`, `rclick X Y`, `shot NAME`, `quit`.
+//! `hover LABEL`, `select ID`, `fold KEY`, `dock WIDTH`, `save`, `link LABEL N`, `menu WHAT ARG`, `focus panel`, `key NAME`, `issue N`, `type TEXT`, `wait MS`, `ready`, `move X Y`, `drag X1 Y1 X2 Y2`, `click X Y [N|s]`, `rclick X Y`, `page JS` (prints what the
+//! design's page gives), `pstate N`, `width N`, `shot NAME`, `quit`.
 
 use std::path::PathBuf;
 use std::time::Duration;
@@ -19,6 +20,10 @@ pub fn run(view: Entity<Plumb>, window: &mut Window, cx: &mut App) {
         .map(|s| s.trim().to_owned())
         .filter(|s| !s.is_empty())
         .collect();
+    // A window behind another app's is not drawn (macOS occlusion), so frames would go
+    // stale: bring the app to the front.
+    cx.activate(true);
+    window.activate_window();
     window
         .spawn(cx, async move |cx| {
             cx.background_executor()
@@ -55,6 +60,30 @@ pub fn run(view: Entity<Plumb>, window: &mut Window, cx: &mut App) {
                     cx.background_executor()
                         .timer(Duration::from_millis(150))
                         .await;
+                    continue;
+                }
+                if cmd == "page" {
+                    // `page JS`: run JS in the active Preview and print its string result.
+                    let (tx, rx) = async_channel::bounded::<Option<String>>(1);
+                    let ran = cx
+                        .update(|_, cx| {
+                            view.read(cx).preview_eval(
+                                &arg,
+                                Box::new(move |v| {
+                                    let _ = tx.try_send(v);
+                                }),
+                            )
+                        })
+                        .unwrap_or(false);
+                    let got = if ran {
+                        rx.recv().await.ok().flatten()
+                    } else {
+                        None
+                    };
+                    let ms = std::time::SystemTime::now()
+                        .duration_since(std::time::UNIX_EPOCH)
+                        .map_or(0, |d| d.as_millis());
+                    eprintln!("plumb: page {arg} => {got:?} @{ms}");
                     continue;
                 }
                 if cmd == "ready" {
@@ -104,8 +133,10 @@ pub fn run(view: Entity<Plumb>, window: &mut Window, cx: &mut App) {
                             px(*n.get(i + 1).unwrap_or(&0.)),
                         )
                     };
-                    let mut mods = Modifiers::default();
-                    mods.shift = shift;
+                    let mods = Modifiers {
+                        shift,
+                        ..Default::default()
+                    };
                     let (button, from, to, clicks) = match cmd {
                         "drag" => (MouseButton::Left, at(0), at(2), 1),
                         "rclick" => (MouseButton::Right, at(0), at(0), 1),
@@ -301,6 +332,14 @@ pub fn run(view: Entity<Plumb>, window: &mut Window, cx: &mut App) {
                                 this.hover.shown =
                                     Some((HoverKey::Link(path, li), point(px(520.), px(300.))));
                                 cx.notify();
+                            } else if this
+                                .project(cx)
+                                .is_some_and(|p| p.ws.graph().node(&arg).is_some())
+                            {
+                                // An ID with no link in the tab: a Preview's state links.
+                                this.hover.shown =
+                                    Some((HoverKey::Id(arg.clone()), point(px(520.), px(120.))));
+                                cx.notify();
                             }
                         }
                         "focus" if arg == "panel" => {
@@ -351,11 +390,51 @@ pub fn run(view: Entity<Plumb>, window: &mut Window, cx: &mut App) {
                         "shot" => {
                             window.refresh();
                         }
+                        "pstate" => {
+                            let ix = this.active;
+                            if let Ok(i) = arg.parse() {
+                                this.pick_state(ix, i, cx);
+                            }
+                        }
+                        "width" => {
+                            let ix = this.active;
+                            if let (Some(tab), Ok(i)) = (this.tabs.get_mut(ix), arg.parse()) {
+                                tab.preview.width = i;
+                            }
+                            cx.notify();
+                        }
                         "quit" => cx.quit(),
                         _ => eprintln!("plumb: unknown step {cmd}"),
                     });
                 });
                 if step.starts_with("shot ") {
+                    // A Preview's page is a native view, which `render_to_image` can't see:
+                    // draw it as its picture for the shot (PREVIEW-1).
+                    let _ = cx.update(|_, cx| {
+                        view.update(cx, |this, cx| {
+                            this.still_all = true;
+                            cx.notify();
+                        })
+                    });
+                    for _ in 0..40 {
+                        cx.background_executor()
+                            .timer(Duration::from_millis(100))
+                            .await;
+                        let waiting = cx
+                            .update(|_, cx| {
+                                let this = view.read(cx);
+                                this.view == View::Read
+                                    && this.tabs.get(this.active).is_some_and(|t| {
+                                        t.preview.web.is_some()
+                                            && t.mode == crate::app::Mode::Rendered
+                                            && t.preview.still.is_none()
+                                    })
+                            })
+                            .unwrap_or(false);
+                        if !waiting {
+                            break;
+                        }
+                    }
                     cx.background_executor()
                         .timer(Duration::from_millis(250))
                         .await;
@@ -369,6 +448,12 @@ pub fn run(view: Entity<Plumb>, window: &mut Window, cx: &mut App) {
                             }
                         }
                         Err(e) => eprintln!("plumb: render_to_image: {e}"),
+                    });
+                    let _ = cx.update(|_, cx| {
+                        view.update(cx, |this, cx| {
+                            this.still_all = false;
+                            cx.notify();
+                        })
                     });
                 }
                 cx.background_executor()

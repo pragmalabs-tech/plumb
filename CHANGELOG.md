@@ -12,6 +12,7 @@ Every release of Plumb, newest first. Versions follow [semantic versioning](http
 - Right-clicking a selection offers Copy, Copy as Markdown (the source lines it covers) and Send to terminal (types `path:first-last`) (READ-16).
 - Plumb.app has its own icon in the Dock and Finder, made from Plumb's mark (BRAND-2).
 - The dmg opens as one window with Plumb next to an Applications shortcut, and shows Plumb's icon (BRAND-5).
+- Clicking an HTML design opens it rendered in a Preview tab, by the system web view, with a bar of its states (each scrolls to its section and lists the specs and rules it proves) and Fit, Desktop, Tablet and Mobile widths. ⌘/ shows its Source. It reloads when the design or the design system changes, reads only `intent/designs/` and reaches no network. On Linux, and on double-click in Designs, designs still open in the browser (PREVIEW-1..8).
 - The README opens with the logo, what Plumb is, a screenshot, how goals, features and specs fit, and how to install (BRAND-4).
 
 ## [0.2.1] - 2026-12-11

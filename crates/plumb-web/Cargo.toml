@@ -1,0 +1,26 @@
+[package]
+name = "plumb-web"
+description = "The system web view (WKWebView) for design previews (DEC-WEBVIEW). macOS only; elsewhere it is absent."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+raw-window-handle = "0.6"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", features = ["NSString", "NSURL", "NSURLRequest", "NSGeometry", "NSData", "NSError", "NSValue", "NSDictionary", "NSObject", "NSKeyValueCoding"] }
+objc2-app-kit = { version = "0.3", features = ["NSView", "NSResponder", "NSImage", "NSBitmapImageRep", "NSImageRep", "NSGraphics", "NSWorkspace"] }
+objc2-web-kit = { version = "0.3", features = ["WKWebView", "WKWebViewConfiguration", "WKNavigation", "WKNavigationDelegate", "WKNavigationAction", "WKUserContentController", "WKContentRuleList", "WKContentRuleListStore", "WKSnapshotConfiguration", "WKPreferences", "WKFrameInfo", "objc2-app-kit", "block2"] }
+block2 = "0.6"
+
+# This crate is the one place that calls Objective-C, which Rust counts as unsafe; the rest
+# of the workspace forbids unsafe code (architecture §6).
+[lints.rust]
+unsafe_code = "allow"
+
+[lints.clippy]
+dbg_macro = "warn"
+todo = "warn"

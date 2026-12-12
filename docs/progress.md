@@ -25,6 +25,8 @@
 
 - **M13 (on branch `designs-view`).** Double-click on the title bar zooms (SHELL-13). The Designs view is done (DESIGNS-1..8): cards grouped by feature with status, a filter, the Design tab, a Components switch, New design for specs that need one, and Quick Look pictures cached outside the repo. Read highlights code blocks by language with a Copy bar and sideways scroll (READ-8, READ-9), and draws Mermaid flowcharts natively (READ-10, READ-11).
 - **M14 (on branch `designs-view`).** Ideas toward a goal (IDEAS-1..3): `plumb brief GOAL`, `--prompt`, and **Ask Claude for ideas** in Tree. Plumb never starts Claude on its own; a scheduled run belongs outside the app.
+- **After M14, on main.** Read selects and copies text (READ-12..16). Plumb has a mark (the P monogram, DEC-LOGO), an app icon, a README front page, a social card, a dmg window, and screenshots remade by `scripts/screenshots.sh` (BRAND-1..5, 7). HTML designs open rendered in a Preview tab on the system web view (PREVIEW-1..8, crate `plumb-web`): states bar, widths, ⌘/ to Source, reload on change, no network.
+- Screenshot runs need the screen awake and unlocked, with Plumb in front: macOS stops drawing a covered or locked window, and the frames go stale.
 
 ## Next
 
