@@ -164,3 +164,9 @@ Plumb's own ledger. Until the GitHub Action exists, whoever lands the work adds 
 | READ-16 | built | 2026-12-11 | commit 223b9d5 |
 | BRAND-3 | built | 2026-12-11 | commit 4da06ef |
 | BRAND-4 | built | 2026-12-11 | commit 86eaff2 |
+| PREVIEW-1 | built | 2026-12-12 | commit 19347cf |
+| PREVIEW-2 | built | 2026-12-12 | commit 19347cf |
+| PREVIEW-3 | built | 2026-12-12 | commit 19347cf |
+| PREVIEW-5 | built | 2026-12-12 | commit 19347cf |
+| PREVIEW-6 | built | 2026-12-12 | commit 19347cf |
+| PREVIEW-7 | built | 2026-12-12 | commit 19347cf |
