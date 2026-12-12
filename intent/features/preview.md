@@ -29,7 +29,7 @@ Today a design opens in the system browser. The browser knows nothing about spec
   - Follows: RULE-BUDGETS
   - Needs: PREVIEW-1
 - **PREVIEW-4** A bar above the page lists the design's states; clicking one scrolls to it and shows the specs and rules it proves, as links.
-  - Done when: on coupon-field the bar reads empty · valid · invalid; clicking invalid scrolls its `data-state` section to the top and lists CHECKOUT-6 and RULE-A11Y, each opening its target on click and showing its hover card.
+  - Done when: on coupon-field the bar reads empty · valid · invalid; clicking invalid scrolls its `data-state` section to the top and lists CHECKOUT-6 and RULE-COPY, each opening its target on click and showing its hover card.
   - Follows: RULE-ONE-ENGINE, RULE-SAME-LOOK
   - Needs: PREVIEW-1
 - **PREVIEW-5** Width buttons show the page at Desktop (1280), Tablet (768) and Mobile (375) wide, centred in the tab.

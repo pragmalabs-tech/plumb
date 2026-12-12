@@ -167,6 +167,7 @@ Plumb's own ledger. Until the GitHub Action exists, whoever lands the work adds 
 | PREVIEW-1 | built | 2026-12-12 | commit 19347cf |
 | PREVIEW-2 | built | 2026-12-12 | commit 19347cf |
 | PREVIEW-3 | built | 2026-12-12 | commit 19347cf |
+| PREVIEW-4 | built | 2026-12-12 | commit 19347cf |
 | PREVIEW-5 | built | 2026-12-12 | commit 19347cf |
 | PREVIEW-6 | built | 2026-12-12 | commit 19347cf |
 | PREVIEW-7 | built | 2026-12-12 | commit 19347cf |
