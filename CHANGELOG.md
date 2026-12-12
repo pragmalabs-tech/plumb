@@ -4,6 +4,8 @@ Every release of Plumb, newest first. Versions follow [semantic versioning](http
 
 ## Unreleased
 
+## [0.2.2] - 2026-12-12
+
 ### Added
 
 - Text in Read can be selected: drag across paragraphs, lists, tables and code, double-click a word, triple-click a paragraph, Shift-click to extend (READ-12, READ-14).
