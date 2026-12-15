@@ -2,6 +2,8 @@
 
 Where Plumb goes after M14, in what order, and why. Written 2026-12-10. The goals live in `intent/goals/`; this doc says how we reach them. The owner writes the features and specs for each phase, and the builder builds them. The candidates below are names, not specs.
 
+> **Changed 2026-12-15.** [The factory](factory.md) now sets what is built next, in phases F0 to F4 (DEC-FACTORY). Track T has stopped and NATIVE-TERMINAL is retired (DEC-TERMINAL-HIDDEN). Phase 4 (standards) waits until the factory works on Plumb itself. The pause on the Board, Agents and other new screens is lifted for phase F3. Phases 1 to 3 (checks, steering, the ledger) are done as part of the factory. The rest of this page is kept for its reasoning.
+
 ## The idea in one paragraph
 
 Software is built from specs. The owner writes and agrees the specs; the builder (a person or Claude) builds them and still reads and writes code. Every spec says how it is proven, and a machine proves it. The owner reviews a change by reading what changed in the specs, and opens the code only where the specs send them. Plumb holds this together: one core model that links goals, features, specs, checks and status into one picture; a terminal where Claude builds and the owner watches and reviews; and, later, standards on top so any team can keep writing specs its own way.
@@ -28,7 +30,7 @@ A standard (Phase 4) may change words, required fields, sentence shape, lint rul
 
 | Goal | Measures | Now | Target | When |
 |---|---|---|---|---|
-| NATIVE-TERMINAL | the 27 behaviours in the Track T checklist, each with a check | 6 of 27 | 27 of 27 by 2027-02-28 | Track T, from now |
+| ~~NATIVE-TERMINAL~~ (retired 2026-12-15) | the 27 behaviours in the Track T checklist, each with a check | 6 of 27 | 27 of 27 by 2027-02-28 | Track T, from now |
 | STEER-BY-SPECS | specs agreed by the owner before they were built | 0% | 100% from 2027-01-01 | practice from Phase 0, tools in Phase 2 |
 | PROVEN-SPECS | built specs whose named check passed (≤ 10% by hand) | 0% | 100% by 2027-03-31 | Phase 1 |
 | ANY-STANDARD | standards that map onto the core, each with a fixture repo | 0 | 2 by 2027-07-31 | Phase 4 |

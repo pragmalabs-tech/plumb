@@ -37,6 +37,8 @@ Goals say where the product should go: a metric, a target and where it is now. S
 
 ## Notes
 
+Changed 2026-12-15 by #DEC-FACTORY: agents may start on their own inside set limits, and a vision sits above the goals. The first and third points under Not doing describe this feature as it was built, not the factory.
+
 New specs land as ideas: a spec with no ledger row is an idea (`_foundation/statuses.md`), so they show as `idea` in Tree and lint checks them like any other spec. The person accepts them by merging the branch and drops them by deleting it.
 
 The limit of three per run keeps review short. The brief comes from the engine, not from Claude reading files, so Claude and the person look at the same picture.

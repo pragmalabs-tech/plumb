@@ -12,7 +12,7 @@ A native desktop app (Rust + GPUI, styled like Zed) for managing the **goals**, 
 4. `intent/`: what Plumb must do, as goals, features and specs. Find the specs for the milestone you are working on.
 5. `design/README.md`, then `design/screens/` (PNG for the look) and `intent/designs/` (HTML of the v1 screens, for exact sizes and colours).
 6. `examples/shopfront/`: the fixture repo and `expected-issues.json`.
-7. `docs/roadmap.md`: the goals after M14, the phases that reach them, and why in that order. Work that serves none of its goals waits.
+7. `docs/factory.md`: what Plumb becomes, and the phases F0 to F4 that set what is built next. `docs/roadmap.md` has the goals and the older reasoning. Work that serves no goal waits.
 
 ## Build order
 
@@ -67,7 +67,7 @@ See `docs/architecture.md` §6 for every dependency and the reason for it. In sh
 
 ## Self-hosting loop
 
-- The owner writes the specs; the builder (Claude) builds them. Before starting a piece of work, find its spec in `intent/features/`. If none exists, or the work needs something no spec says, draft the spec (the next free number, with a `Done when`) and wait for the owner to agree it before writing code.
+- The owner decides what and why, and agrees the specs; Claude drafts them and builds them (DEC-FACTORY). Before starting a piece of work, find its spec in `intent/features/`. If none exists, or the work needs something no spec says, draft the spec (the next free number, with a `Done when`) and wait for the owner to agree it before writing code.
 - Review new specs before building them: lint, clashes, a `Done when` that can't be checked, the wrong feature or goal. Give the notes first.
 - Build nothing a spec doesn't cover, and report how each `Done when` was proven: a test, a screenshot run, or a hand check the owner must do.
 - End each commit message with one trailer line per spec it makes true: `Spec: PARSE-3`.

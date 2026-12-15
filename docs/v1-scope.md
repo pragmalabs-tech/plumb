@@ -4,6 +4,8 @@ Plumb wraps a git repo (GitHub stays the host) and Claude Code (it runs in the b
 
 The first prototype proves this loop: **open a repo → read intent with live links → see problems → fix them with Claude in the terminal → see the problems go away.**
 
+> The prototype is done. What comes next is in [the factory](factory.md), agreed 2026-12-15. This page still describes every control in the app until phase F3 replaces it.
+
 ## Milestones, in order
 
 Each milestone ends with something that runs and has tests. Don't start one until the one before it works.
