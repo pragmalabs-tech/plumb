@@ -489,6 +489,11 @@ fn print_show(out: &mut impl Write, g: &Graph, n: &Node) -> std::io::Result<()> 
     {
         writeln!(out, "Done when: {d}")?;
     }
+    if let NodeData::Spec(w) = &n.data {
+        for c in &w.checks {
+            writeln!(out, "Checked by: {c}")?;
+        }
+    }
     if let Some(s) = &n.summary {
         writeln!(out, "{s}")?;
     }
@@ -600,7 +605,16 @@ fn print_plan(out: &mut impl Write, g: &Graph) -> std::io::Result<()> {
             writeln!(out, "  {id:<10} {:<7} {text}{more}", w.status)?;
         }
     }
-    Ok(())
+    let unchecked = groups
+        .values()
+        .flatten()
+        .filter(|(_, w)| matches!(&*w.status, "built" | "live") && w.checks.is_empty())
+        .count();
+    match unchecked {
+        0 => Ok(()),
+        1 => writeln!(out, "\n1 built spec names no check"),
+        n => writeln!(out, "\n{n} built specs name no check"),
+    }
 }
 
 /// Issues at `file:line[:col]`, or about an ID.

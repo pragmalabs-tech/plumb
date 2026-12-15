@@ -122,6 +122,7 @@ Inside `## Specs` (or `## Retired`), each top-level list item that starts with a
 | Key | Value | Meaning |
 |---|---|---|
 | `Done when` | text | how to check the spec is true. Required for every spec. |
+| `Checked by` | `test NAME`, `command LINE`, `shot NAME` or `hand: WHO` | what proves the spec. Required once it is agreed. Several lines are allowed, and all must pass |
 | `Clashes` | IDs, comma-separated | this spec conflicts with those |
 | `Needs` | IDs | this spec can't be true unless those are |
 | `Follows` | rule IDs | rules this spec must respect |
@@ -276,6 +277,8 @@ Each issue has a stable `code`, a severity, a position, a one-sentence message t
 | `unwritten-vision` | warning | `vision.md` still has the `<!-- intent: unwritten -->` line that `plumb migrate` writes, or has no text under its title |
 | `no-mission` | error | A goal has no `mission:`, or names more than one |
 | `orphan-mission` | warning | A mission that no goal serves |
+| `bad-check` | error | A `Checked by:` that isn't one of the four forms |
+| `no-check` | error | A spec that is agreed and not yet built has no `Checked by:` |
 | `old-layout` | error | The intent folder is in the v0.1 layout (`why/`, `what/`). It replaces every other issue (§11.22) |
 
 To silence one issue, put `<!-- intent: ignore <code> -->` on the line above it (in Markdown or HTML). Ignored issues are still listed in JSON, with `"ignored": true`.
@@ -351,3 +354,4 @@ These close gaps found by checking the spec against `examples/shopfront`. Each o
 23. **Docs folders** (DOCS-1, DOCS-2). `docs` in `intent.toml` lists folders of docs, `["docs"]` by default. Tools may list their Markdown files and show them next to the intent; the parser reads a doc only when a link or a rule's `Source:` points at it, as before. A doc shown in Read gets its hashtags and relative links resolved like an intent file, but defines nothing and is never linted. A rule's `Source:` link points at the line of the heading its fragment names.
 24. **Decisions** (DECIDE-1..3). A Markdown file directly in `decisions/` is a decision (§3.1). Its ID shares the ID space of goals, features, specs and rules, so `Decided by:`, hashtags and `duplicate-id` work the same way. `## Options` items are kept as written, first line only. `## Choice` counts as missing when it has no text, so an empty heading is still open. An open decision is a warning, not an error: work can go on while a question waits, but it stays in Issues until someone chooses.
 25. **Vision and missions** (VISION-1..5, format v0.3). `vision.md` sits directly in the intent folder. Its node has the kind `vision` and its path as the ID, so it never takes an ID from a feature; missions have the kind `mission`, an `order` from 1, and share the ID space of goals and specs. `mission:` must name a mission: a goal's ID there is a `broken-link`. With no `vision.md`, only `no-vision` is reported, not each goal's missing or unknown mission. `plumb migrate` adds a `vision.md` marked `<!-- intent: unwritten -->` with one mission, `MISSION-MAIN`, and gives every goal without a mission that one. A `vision.md` that exists is never changed.
+26. **Checks** (CHECKED-1..3). A test or screenshot name is one word; a command is the rest of the line, with backticks around it dropped. `no-check` looks at specs whose status is `agreed` or any status before `built`, so ideas and specs built before checks existed are left alone; `plumb plan` ends with how many built or live specs name no check. A line that can't be read gives `bad-check` only. Nothing runs the checks yet.

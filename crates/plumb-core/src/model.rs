@@ -132,12 +132,68 @@ pub struct FeatureData {
     pub fields: BTreeMap<String, String>,
 }
 
+/// How a spec is proven: one `Checked by:` line (CHECKED-1).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Check {
+    pub kind: CheckKind,
+    /// The test's name, the command line, the screenshot's name, or who checks.
+    pub value: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum CheckKind {
+    Test,
+    Command,
+    Shot,
+    Hand,
+}
+
+impl Check {
+    /// `test NAME`, `command LINE`, `shot NAME` or `hand: WHO`. Backticks around the value
+    /// are dropped.
+    pub fn parse(s: &str) -> Option<Check> {
+        let s = s.trim();
+        let (kind, rest) = [
+            ("test ", CheckKind::Test),
+            ("command ", CheckKind::Command),
+            ("shot ", CheckKind::Shot),
+            ("hand:", CheckKind::Hand),
+        ]
+        .into_iter()
+        .find_map(|(p, k)| Some((k, s.strip_prefix(p)?)))?;
+        let value = rest.trim().trim_matches('`').trim();
+        let one_word = !value.contains(char::is_whitespace);
+        let ok =
+            !value.is_empty() && (one_word || matches!(kind, CheckKind::Command | CheckKind::Hand));
+        ok.then(|| Check {
+            kind,
+            value: value.to_owned(),
+        })
+    }
+}
+
+impl std::fmt::Display for Check {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let kind = match self.kind {
+            CheckKind::Test => "test",
+            CheckKind::Command => "command",
+            CheckKind::Shot => "shot",
+            CheckKind::Hand => "hand:",
+        };
+        write!(f, "{kind} {}", self.value)
+    }
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 pub struct SpecData {
     pub feature: Id,
     pub text: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub done_when: Option<String>,
+    /// One for each `Checked by:` line.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub checks: Vec<Check>,
     pub retired: bool,
     /// From the ledger only. A what with no row is the first status (`idea`).
     pub status: Id,
@@ -256,10 +312,12 @@ pub enum Code {
     UnwrittenVision,
     NoMission,
     OrphanMission,
+    BadCheck,
+    NoCheck,
 }
 
 impl Code {
-    pub const ALL: [Code; 21] = [
+    pub const ALL: [Code; 23] = [
         Code::Parse,
         Code::DuplicateId,
         Code::BrokenLink,
@@ -281,6 +339,8 @@ impl Code {
         Code::UnwrittenVision,
         Code::NoMission,
         Code::OrphanMission,
+        Code::BadCheck,
+        Code::NoCheck,
     ];
 
     pub fn as_str(self) -> &'static str {
@@ -306,6 +366,8 @@ impl Code {
             Code::UnwrittenVision => "unwritten-vision",
             Code::NoMission => "no-mission",
             Code::OrphanMission => "orphan-mission",
+            Code::BadCheck => "bad-check",
+            Code::NoCheck => "no-check",
         }
     }
 
@@ -327,7 +389,9 @@ impl Code {
             | Code::UnknownStatus
             | Code::OldLayout
             | Code::NoVision
-            | Code::NoMission => Severity::Error,
+            | Code::NoMission
+            | Code::BadCheck
+            | Code::NoCheck => Severity::Error,
             _ => Severity::Warning,
         }
     }
@@ -420,7 +484,9 @@ mod tests {
                 "unknown-status",
                 "old-layout",
                 "no-vision",
-                "no-mission"
+                "no-mission",
+                "bad-check",
+                "no-check"
             ]
         );
     }

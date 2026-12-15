@@ -258,6 +258,8 @@ fn code_title(c: Code) -> &'static str {
         Code::UnwrittenVision => "Vision not written yet",
         Code::NoMission => "Goals with no mission",
         Code::OrphanMission => "Missions with no goal",
+        Code::BadCheck => "Checks that can't be read",
+        Code::NoCheck => "Agreed with no check",
     }
 }
 

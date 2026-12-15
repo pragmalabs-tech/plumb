@@ -407,6 +407,9 @@ impl Plumb {
                     .map(|d| d.to_string())
                     .unwrap_or_else(|| "—".into()),
             ));
+            for c in &w.checks {
+                fields.push(("Checked by".into(), c.to_string()));
+            }
             fields.push(("Status".into(), present::evidence(w)));
             if let Some(m) = &w.milestone {
                 fields.push(("Milestone".into(), m.clone()));

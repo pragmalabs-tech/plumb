@@ -16,9 +16,12 @@ Hand-made screenshots go stale with the next view that changes. Plumb already ha
 
 - **BRAND-1** Plumb has a logo: one mark and a wordmark, as SVG, for dark and light backgrounds, chosen by the owner.
   - Done when: `design/brand/` holds mark.svg, mark-light.svg, wordmark.svg and wordmark-light.svg; a decision record names the chosen option among at least three drafts; the owner checks the mark reads at 16 px (hand: owner, date).
+  - Checked by: hand: hien
   - Follows: RULE-QUIET-LOOK
 - **BRAND-2** Plumb.app shows the Plumb icon in the Dock, Finder and ⌘Tab, made from the mark in the shape macOS expects.
   - Done when: `scripts/bundle-macos.sh` writes `Contents/Resources/Plumb.icns` with every size from 16 to 1024 at 1x and 2x, Info.plist names it, and a screenshot of the Dock with Plumb running shows the icon.
+  - Checked by: command `scripts/bundle-macos.sh`
+  - Checked by: hand: hien
   - Follows: RULE-BUDGETS
   - Needs: BRAND-1
 - **BRAND-3** One script remakes the screenshots of the running app on examples/shopfront: Read, Tree, Issues, Designs, and the terminal with Fix with Claude.
@@ -29,12 +32,15 @@ Hand-made screenshots go stale with the next view that changes. Plumb already ha
   - Needs: BRAND-1, BRAND-3
 - **BRAND-5** Opening the dmg shows Plumb's icon next to an Applications shortcut, to drag it in.
   - Done when: mounting the dmg from a release opens a Finder window with Plumb.app and an Applications alias side by side, and the volume shows the Plumb icon.
+  - Checked by: hand: hien
   - Needs: BRAND-2
 - **BRAND-6** The README shows the loop in a clip under 30 seconds: an issue, Fix with Claude, the issue gone.
   - Done when: `docs/screenshots/loop.gif` (or .mp4) is under 30 s and 5 MB, shows those three moments on examples/shopfront, and the README embeds it.
+  - Checked by: hand: hien
   - Needs: BRAND-3
 - **BRAND-7** The repo has a social card, so a shared link shows the logo and a screenshot.
   - Done when: `design/brand/social.png` is 1280×640 with the wordmark and read.png; the owner sets it as the repo's social preview (hand: owner, date).
+  - Checked by: hand: hien
   - Needs: BRAND-1, BRAND-3
 
 ## Not doing

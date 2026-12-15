@@ -14,6 +14,7 @@ pub fn run(ctx: &Ctx) -> Vec<Issue> {
     let mut out = Vec::new();
     clash(ctx, &mut out);
     missing_done_when(ctx, &mut out);
+    no_check(ctx, &mut out);
     needs_design(ctx, &mut out);
     says_how(ctx, &mut out);
     orphan_design(ctx, &mut out);
@@ -93,6 +94,30 @@ fn missing_done_when(ctx: &Ctx, out: &mut Vec<Issue>) {
                 file,
                 w.pos,
                 format!("{} has no Done when.", w.id),
+                vec![w.id.clone()],
+            ));
+        }
+    }
+}
+
+/// CHECKED-2: agreed and not yet built, so it could be picked up for building, with nothing
+/// that says how it will be proven.
+fn no_check(ctx: &Ctx, out: &mut Vec<Issue>) {
+    let agreed = ctx.status_index("agreed").unwrap_or(1);
+    let built = ctx.status_index("built").unwrap_or(agreed + 1);
+    for (file, w) in whats(ctx) {
+        let waiting = status_of(ctx, &w.id)
+            .and_then(|s| ctx.status_index(s))
+            .is_some_and(|i| (agreed..built).contains(&i));
+        if waiting && !w.has_check && is_active_what(ctx, w) {
+            out.push(issue(
+                Code::NoCheck,
+                file,
+                w.pos,
+                format!(
+                    "{} is agreed but doesn't say how it will be checked. Add `Checked by:` before anyone builds it.",
+                    w.id
+                ),
                 vec![w.id.clone()],
             ));
         }

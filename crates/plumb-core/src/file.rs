@@ -12,8 +12,8 @@ use crate::html::{self, Tok};
 use crate::ids::{self, TagKind};
 use crate::md::{self, FrontValue, Md};
 use crate::model::{
-    Code, ComponentData, DecisionData, DesignData, DesignState, EdgeKind, FeatureData, GoalData,
-    Id, Issue, MissionData, Node, NodeData, NodeKind, RelPath, SpecData, VisionData,
+    Check, Code, ComponentData, DecisionData, DesignData, DesignState, EdgeKind, FeatureData,
+    GoalData, Id, Issue, MissionData, Node, NodeData, NodeKind, RelPath, SpecData, VisionData,
 };
 use crate::text::{LineIndex, Pos};
 
@@ -126,6 +126,8 @@ pub struct WhatFacts {
     pub text: String,
     pub text_pos: Pos,
     pub done_when: Option<(String, Pos)>,
+    /// Has a `Checked by:` line, readable or not.
+    pub has_check: bool,
     pub pos: Pos,
 }
 
@@ -579,6 +581,7 @@ fn spec(
         text: rest,
         text_pos: ix.pos(rest_at),
         done_when: None,
+        has_check: false,
         pos: ix.pos(item.range.start),
     };
     for child in md.children(item) {
@@ -603,6 +606,18 @@ fn spec(
             "done when" => {
                 data.done_when = Some(value.clone());
                 facts.done_when = Some((value, ix.pos(value_at)));
+            }
+            "checked by" => {
+                facts.has_check = true;
+                match Check::parse(&value) {
+                    Some(c) => data.checks.push(c),
+                    None => file.issue(
+                        Code::BadCheck,
+                        ix.pos(value_at),
+                        format!("{id} has a check that can't be read: \"{value}\". Write `test NAME`, `command LINE`, `shot NAME` or `hand: WHO`."),
+                        vec![id.clone()],
+                    ),
+                }
             }
             "clashes" => file.refs.extend(list(EdgeKind::Clashes, Target::Id)),
             "needs" => file.refs.extend(list(EdgeKind::Needs, Target::Id)),

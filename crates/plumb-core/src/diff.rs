@@ -78,6 +78,14 @@ fn fields(ws: &Workspace, n: &Node, s: &SpecData) -> Vec<(String, String)> {
             s.done_when.clone().unwrap_or_default(),
         ),
         (
+            "Checked by".to_owned(),
+            s.checks
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>()
+                .join(", "),
+        ),
+        (
             "Milestone".to_owned(),
             s.milestone.clone().unwrap_or_default(),
         ),

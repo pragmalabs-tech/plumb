@@ -6,7 +6,7 @@ Every release of Plumb, newest first. Versions follow [semantic versioning](http
 
 ### Changed
 
-- **Intent format v0.3.** A repo has a vision, `intent/vision.md`, with its missions in order, and every goal names the one it serves with `mission:`. Run `plumb migrate` on an older repo: it adds a starting vision and changes only files in `intent/` (VISION-1..5). New lint codes: `no-vision`, `unwritten-vision`, `no-mission`, `orphan-mission`.
+- **Intent format v0.3.** A repo has a vision, `intent/vision.md`, with its missions in order, and every goal names the one it serves with `mission:`. An agreed spec must say how it will be checked, with `Checked by:` (CHECKED-1..3; new codes `bad-check` and `no-check`). `plumb plan` counts the built specs that name no check. Run `plumb migrate` on an older repo: it adds a starting vision and changes only files in `intent/` (VISION-1..5). New lint codes: `no-vision`, `unwritten-vision`, `no-mission`, `orphan-mission`.
 
 ### Added
 

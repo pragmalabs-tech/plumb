@@ -59,7 +59,7 @@
       "code": "missing-done-when",
       "severity": "warning",
       "file": "intent/features/referral-credit.md",
-      "line": 21,
+      "line": 22,
       "col": 1,
       "message": "REFERRAL-3 has no Done when.",
       "ids": [

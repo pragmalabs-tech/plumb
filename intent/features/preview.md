@@ -45,6 +45,8 @@ Today a design opens in the system browser. The browser knows nothing about spec
   - Needs: PREVIEW-1
 - **PREVIEW-8** Where the web engine isn't available (Linux), a design opens in the system browser, as before.
   - Done when: the Linux build compiles, and clicking a design there opens it in the browser; the Designs view's double-click keeps opening the browser on every platform.
+  - Checked by: command `cargo test -p plumb-web`
+  - Checked by: hand: hien
   - Follows: RULE-ONE-RESULT
   - Needs: PREVIEW-1
 

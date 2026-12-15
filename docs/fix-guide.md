@@ -445,3 +445,42 @@ Read vision.md and the goals. Propose one goal with a metric that can be measure
 Files: {{files}}
 {{rules}}
 ```
+
+## bad-check
+
+**Means:** a `Checked by:` line isn't one of the four forms, so nothing can run it.
+
+**Fix:** Write it as `test NAME`, `command LINE`, `shot NAME` or `hand: WHO`.
+
+Ways to fix:
+1. Name the test, the command or the screenshot that proves the spec.
+2. If only a person can tell, write `hand:` and who.
+
+Never: name a check that passes without proving the Done when.
+
+```text
+{{id}} has a check that can't be read: {{message}}
+Read the spec and its Done when, and find the check that was meant. Show me the corrected line before you edit.
+Files: {{files}}
+{{rules}}
+```
+
+## no-check
+
+**Means:** a spec is agreed, so it could be built next, but nothing says how it will be proven.
+
+**Fix:** Add `Checked by:` with the test, command, screenshot or person that will prove its Done when.
+
+Ways to fix:
+1. Name the test that will be written for it, before the build starts.
+2. Use a command or a screenshot when a test can't show it.
+3. Use `hand: WHO` only when a person has to judge it.
+
+Never: weaken the Done when to fit an easy check.
+
+```text
+{{id}} is agreed but names no check.
+Read its Done when and propose the check that proves all of it, with the reason. Prefer a test. Ask me before you edit.
+Files: {{files}}
+{{rules}}
+```

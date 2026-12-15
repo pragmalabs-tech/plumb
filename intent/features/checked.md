@@ -37,4 +37,4 @@ The agent that checks work needs to know what to run, and it must be settled bef
 
 ## Notes
 
-BRAND-1, 2, 5, 6 and 7 and PREVIEW-8 are agreed but not recorded as built, so each needs a check named when CHECKED-2 is built.
+A spec may have several `Checked by:` lines; all of them must pass. BRAND-1, 2, 5, 6 and 7 and PREVIEW-8 were agreed before this and got their checks named with CHECKED-2.

@@ -138,7 +138,7 @@ fn plan_orders_milestones() {
     assert_eq!(code, 0);
     let heads: Vec<&str> = out
         .lines()
-        .filter(|l| !l.starts_with(' ') && !l.is_empty())
+        .filter(|l| !l.starts_with(' ') && l.contains(" specs · "))
         .map(|l| l.split_whitespace().next().unwrap_or(""))
         .collect();
     // Natural order: M1.5 between M1 and M2, M10 after M9. New milestones don't break this.
@@ -461,4 +461,32 @@ fn show_a_mission_lists_its_goals() {
     assert!(out.contains("Nothing stands between a full cart and a paid order."));
     assert!(out.contains("serves    GROW-ORDERS"), "{out}");
     assert!(out.contains("serves    FEWER-FAILED"), "{out}");
+}
+
+/// CHECKED-3: three built specs, one naming its check; an idea doesn't count.
+#[test]
+fn plan_counts_unchecked() {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("unchecked");
+    let _ = std::fs::remove_dir_all(&dir);
+    for d in ["intent/features", "intent/_foundation"] {
+        std::fs::create_dir_all(dir.join(d)).unwrap();
+    }
+    std::fs::write(
+        dir.join("intent/features/f.md"),
+        "---\nid: F\ngoals: [G]\n---\n\n# F\n\n## Specs\n\n- **F-1** A.\n  - Checked by: test a\n- **F-2** B.\n- **F-3** C.\n- **F-4** D.\n",
+    )
+    .unwrap();
+    let rows: String = (1..=3)
+        .map(|n| format!("| F-{n} | built | 2026-01-01 | PR #1 |\n"))
+        .collect();
+    std::fs::write(
+        dir.join("intent/_foundation/status.md"),
+        format!("# L\n\n| Spec | Status | Since | Evidence |\n|---|---|---|---|\n{rows}"),
+    )
+    .unwrap();
+    let (code, out) = plumb(&["plan", &dir.display().to_string()]);
+    assert_eq!(code, 0, "{out}");
+    assert!(out.ends_with("\n2 built specs name no check\n"), "{out}");
+    let (_, show) = plumb(&["show", "F-1", &dir.display().to_string()]);
+    assert!(show.contains("Checked by: test a"), "{show}");
 }

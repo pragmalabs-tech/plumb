@@ -13,6 +13,7 @@ New customers can create an account without typing a password or an address twic
 
 - **GOOGLE-1** A customer can create an account with Google in one step.
   - Done when: after choosing a Google account they land on the shop, signed in.
+  - Checked by: hand: hien
   - Design: signup-google
 - **ADDRESS-2** The address form asks only for what delivery needs.
   - Done when: the form has at most 5 fields.

@@ -546,6 +546,9 @@ impl Plumb {
                     "Done when".into(),
                     w.done_when.clone().unwrap_or_else(|| "—".into()),
                 ));
+                for c in &w.checks {
+                    rows.push(("Checked by".into(), c.to_string()));
+                }
                 rows.push(("Status".into(), present::evidence(w)));
                 let c = present::clashes(g, &n.id);
                 if !c.is_empty() {

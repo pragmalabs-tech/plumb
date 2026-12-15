@@ -197,7 +197,7 @@ mod broken_link {
 mod clash {
     use super::*;
 
-    const WHATS: &str = "- **F-1** One coupon.\n  - Done when: x.\n  - Clashes: F-2\n- **F-2** Two coupons.\n  - Done when: y.\n";
+    const WHATS: &str = "- **F-1** One coupon.\n  - Done when: x.\n  - Clashes: F-2\n  - Checked by: test one\n- **F-2** Two coupons.\n  - Done when: y.\n  - Checked by: test two\n";
 
     #[test]
     fn both_agreed() {
@@ -519,7 +519,8 @@ mod ledger {
     use super::*;
 
     fn with(row: &str) -> Vec<Code> {
-        codes(&repo(OK_WHAT, row, &[]))
+        let checked = format!("{OK_WHAT}  - Checked by: test pays\n");
+        codes(&repo(&checked, row, &[]))
     }
 
     #[test]
@@ -920,5 +921,69 @@ mod vision {
                 vec![(Code::UnwrittenVision, "intent/vision.md".into(), 1, 1)]
             );
         }
+    }
+}
+
+mod checks {
+    use super::*;
+    use crate::model::{Check, CheckKind, NodeData};
+
+    const AGREED: &str = "| F-1 | agreed | 2026-01-01 | review PR #2 |\n";
+
+    fn with(check: &str) -> String {
+        format!("{OK_WHAT}  - Checked by: {check}\n")
+    }
+
+    /// CHECKED-1: the four forms are read; anything else is one error at that line.
+    #[test]
+    fn checked_by_is_read() {
+        for (text, kind, value) in [
+            ("test pays_once", CheckKind::Test, "pays_once"),
+            ("command `make test`", CheckKind::Command, "make test"),
+            ("shot board", CheckKind::Shot, "board"),
+            ("hand: hien", CheckKind::Hand, "hien"),
+        ] {
+            let files = repo(&with(text), AGREED, &[]);
+            assert_eq!(issues(&files), vec![], "{text}");
+            let pairs: Vec<_> = files
+                .iter()
+                .map(|(p, t)| (p.as_str(), t.as_str()))
+                .collect();
+            let ws = Workspace::in_memory(&pairs);
+            let Some(NodeData::Spec(s)) = ws.graph().node("F-1").map(|n| &n.data) else {
+                panic!("no F-1")
+            };
+            let want = Check {
+                kind,
+                value: value.into(),
+            };
+            assert_eq!(s.checks, [want], "{text}");
+        }
+        for bad in [
+            "looks right",
+            "test",
+            "test two words",
+            "hand hien",
+            "hand:",
+            "Test x",
+        ] {
+            assert_eq!(
+                issues(&repo(&with(bad), AGREED, &[])),
+                vec![(Code::BadCheck, "intent/features/f.md".into(), 15, 17)],
+                "{bad}"
+            );
+        }
+    }
+
+    /// CHECKED-2: only a spec that is agreed and not yet built needs its check named.
+    #[test]
+    fn agreed_needs_a_check() {
+        assert_eq!(
+            issues(&repo(OK_WHAT, AGREED, &[])),
+            vec![(Code::NoCheck, "intent/features/f.md".into(), 13, 1)]
+        );
+        assert_eq!(issues(&repo(OK_WHAT, "", &[])), vec![]);
+        let built = format!("{AGREED}| F-1 | built | 2026-01-02 | PR #3 |\n");
+        assert_eq!(issues(&repo(OK_WHAT, &built, &[])), vec![]);
     }
 }
