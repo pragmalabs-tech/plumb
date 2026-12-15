@@ -1,0 +1,287 @@
+//! Where each feature is (STAGES-2) and which one to build next (STAGES-3). Both come from the
+//! files, so the app, the command line and every agent give the same answer.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::fmt::Write as _;
+
+use crate::file::StatusDef;
+use crate::model::{Edge, EdgeKind, Graph, Id, Issue, Node, NodeData, Severity, Stage, Wait};
+
+struct Spec {
+    feature: Id,
+    agreed: bool,
+    built: bool,
+}
+
+/// Sets every feature's `stage` and `waits_for`. Runs last, because an error on a spec that
+/// isn't built yet holds its feature back.
+pub(crate) fn fill(nodes: &mut [Node], edges: &[Edge], issues: &[Issue], statuses: &[StatusDef]) {
+    let index = |name: &str| statuses.iter().position(|s| s.name == name);
+    let agreed = index("agreed").unwrap_or(1);
+    let built = index("built").unwrap_or(agreed + 1);
+
+    let mut specs: BTreeMap<Id, Spec> = BTreeMap::new();
+    let mut with_specs: BTreeSet<Id> = BTreeSet::new();
+    for n in nodes.iter() {
+        let NodeData::Spec(s) = &n.data else {
+            continue;
+        };
+        with_specs.insert(s.feature.clone());
+        if s.retired || &*s.status == "retired" {
+            continue;
+        }
+        let at = index(&s.status).unwrap_or(0);
+        specs.entry(n.id.clone()).or_insert(Spec {
+            feature: s.feature.clone(),
+            agreed: at >= agreed,
+            built: at >= built,
+        });
+    }
+    // Done, Discussion and Idea come from a feature's own specs; only the rest look at others.
+    let mut unfinished: BTreeSet<Id> = BTreeSet::new();
+    let mut not_agreed: BTreeMap<Id, Vec<Wait>> = BTreeMap::new();
+    for (id, s) in &specs {
+        if !s.built {
+            unfinished.insert(s.feature.clone());
+        }
+        if !s.agreed {
+            not_agreed.entry(s.feature.clone()).or_default().push(Wait {
+                id: id.clone(),
+                why: "not agreed".to_owned(),
+            });
+        }
+    }
+    let own = |id: &Id| -> Stage {
+        if !with_specs.contains(id) {
+            Stage::Idea
+        } else if !unfinished.contains(id) {
+            Stage::Done
+        } else if not_agreed.contains_key(id) {
+            Stage::Discussion
+        } else {
+            Stage::Ready
+        }
+    };
+    let features: BTreeMap<Id, Stage> = nodes
+        .iter()
+        .filter(|n| matches!(n.data, NodeData::Feature(_)))
+        .map(|n| (n.id.clone(), own(&n.id)))
+        .collect();
+
+    let mut waits: BTreeMap<Id, Vec<Wait>> = BTreeMap::new();
+    for e in edges.iter().filter(|e| e.kind == EdgeKind::Needs) {
+        if let Some(stage) = features.get(&e.to) {
+            if *stage != Stage::Done {
+                waits.entry(e.from.clone()).or_default().push(Wait {
+                    id: e.to.clone(),
+                    why: "not done".to_owned(),
+                });
+            }
+        } else if let (Some(from), Some(to)) = (specs.get(&e.from), specs.get(&e.to))
+            && from.feature != to.feature
+            && !from.built
+            && !to.built
+        {
+            waits.entry(from.feature.clone()).or_default().push(Wait {
+                id: e.to.clone(),
+                why: format!("not built, needed by {}", e.from),
+            });
+        }
+    }
+    for i in issues
+        .iter()
+        .filter(|i| !i.ignored && i.severity == Severity::Error)
+    {
+        for id in &i.ids {
+            if let Some(s) = specs.get(id).filter(|s| !s.built) {
+                waits.entry(s.feature.clone()).or_default().push(Wait {
+                    id: id.clone(),
+                    why: i.code.as_str().to_owned(),
+                });
+            }
+        }
+    }
+
+    for n in nodes.iter_mut() {
+        let NodeData::Feature(f) = &mut n.data else {
+            continue;
+        };
+        f.stage = features.get(&n.id).copied().unwrap_or_default();
+        if f.stage == Stage::Discussion {
+            f.waits_for = not_agreed.remove(&n.id).unwrap_or_default();
+        }
+        if f.stage == Stage::Ready
+            && let Some(mut w) = waits.remove(&n.id)
+        {
+            w.sort_by(|a, b| (&a.id, &a.why).cmp(&(&b.id, &b.why)));
+            w.dedup();
+            f.stage = Stage::Decided;
+            f.waits_for = w;
+        }
+    }
+}
+
+/// A feature that can be built now, with the reason for its place in the order.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Ready {
+    pub id: Id,
+    pub title: String,
+    /// The most important mission it serves, and that mission's place.
+    pub mission: Option<(u32, Id)>,
+    /// How many unfinished features wait for it.
+    pub unblocks: usize,
+    /// The day its last spec was agreed.
+    pub agreed: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Waiting {
+    pub id: Id,
+    pub title: String,
+    pub stage: Stage,
+    pub waits_for: Vec<Wait>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Next {
+    pub ready: Vec<Ready>,
+    pub waiting: Vec<Waiting>,
+}
+
+/// The order to build in: the missions' order, then what unblocks the most, then the oldest
+/// agreement, then the ID.
+pub fn next(g: &Graph) -> Next {
+    let missions: BTreeMap<&str, u32> = g
+        .nodes
+        .iter()
+        .filter_map(|n| match &n.data {
+            NodeData::Mission(m) => Some((&*n.id, m.order)),
+            _ => None,
+        })
+        .collect();
+    let goals: BTreeMap<&str, (u32, Id)> = g
+        .nodes
+        .iter()
+        .filter_map(|n| match &n.data {
+            NodeData::Goal(d) => {
+                let m = d.mission.as_ref()?;
+                Some((&*n.id, (*missions.get(&**m)?, m.clone())))
+            }
+            _ => None,
+        })
+        .collect();
+    let mut feature_of: BTreeMap<&str, &Id> = BTreeMap::new();
+    let mut agreed_on: BTreeMap<&str, &str> = BTreeMap::new();
+    for n in &g.nodes {
+        if let NodeData::Spec(s) = &n.data {
+            feature_of.insert(&n.id, &s.feature);
+            if !s.retired
+                && &*s.status == "agreed"
+                && let Some(since) = s.status_since.as_deref()
+            {
+                let d = agreed_on.entry(&s.feature).or_insert(since);
+                *d = (*d).max(since);
+            }
+        }
+    }
+    let mut waiters: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
+    for e in g.edges.iter().filter(|e| e.kind == EdgeKind::Needs) {
+        let up = |id: &Id| {
+            feature_of
+                .get(&**id)
+                .map_or_else(|| id.clone(), |f| (*f).clone())
+        };
+        let (from, to) = (up(&e.from), up(&e.to));
+        if from != to
+            && let (Some(from), Some(to)) = (g.node(&from), g.node(&to))
+            && matches!(&from.data, NodeData::Feature(f) if f.stage != Stage::Done)
+        {
+            waiters.entry(&to.id).or_default().insert(&from.id);
+        }
+    }
+
+    let mut out = Next::default();
+    for n in &g.nodes {
+        let NodeData::Feature(f) = &n.data else {
+            continue;
+        };
+        let title = n.title.clone().unwrap_or_default();
+        match f.stage {
+            Stage::Done => {}
+            Stage::Ready => out.ready.push(Ready {
+                id: n.id.clone(),
+                title,
+                mission: f
+                    .goals
+                    .iter()
+                    .filter_map(|x| goals.get(&**x))
+                    .min()
+                    .cloned(),
+                unblocks: waiters.get(&*n.id).map_or(0, BTreeSet::len),
+                agreed: agreed_on.get(&*n.id).copied().unwrap_or("").to_owned(),
+            }),
+            stage => {
+                out.waiting.push(Waiting {
+                    id: n.id.clone(),
+                    title,
+                    stage,
+                    waits_for: f.waits_for.clone(),
+                });
+            }
+        }
+    }
+    out.ready.sort_by(|a, b| {
+        let key = |r: &Ready| {
+            (
+                r.mission.as_ref().map_or(u32::MAX, |m| m.0),
+                std::cmp::Reverse(r.unblocks),
+                r.agreed.clone(),
+                r.id.clone(),
+            )
+        };
+        key(a).cmp(&key(b))
+    });
+    // The closest to being ready first.
+    out.waiting
+        .sort_by(|a, b| b.stage.cmp(&a.stage).then_with(|| a.id.cmp(&b.id)));
+    out
+}
+
+/// What `plumb next` prints.
+pub fn to_text(n: &Next) -> String {
+    let mut out = String::new();
+    if n.ready.is_empty() {
+        let _ = writeln!(out, "Nothing is ready to build.");
+    } else {
+        let _ = writeln!(out, "Ready to build, in order");
+    }
+    for (i, r) in n.ready.iter().enumerate() {
+        let _ = writeln!(out, "  {}. {}  {}", i + 1, r.id, r.title);
+        let mission = match &r.mission {
+            Some((k, m)) => format!("mission {k}, {m}"),
+            None => "serves no mission".to_owned(),
+        };
+        let unblocks = match r.unblocks {
+            0 => "unblocks nothing".to_owned(),
+            1 => "unblocks 1 feature".to_owned(),
+            k => format!("unblocks {k} features"),
+        };
+        let _ = writeln!(out, "     {mission} · {unblocks} · agreed {}", r.agreed);
+    }
+    if !n.waiting.is_empty() {
+        let _ = writeln!(out, "\nWaiting");
+    }
+    for w in &n.waiting {
+        let _ = writeln!(out, "  {}  {}  {}", w.id, w.stage.as_str(), w.title);
+        if w.waits_for.is_empty() {
+            let _ = writeln!(out, "     has no specs yet");
+        }
+        for x in &w.waits_for {
+            let _ = writeln!(out, "     {}: {}", x.id, x.why);
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests;

@@ -547,6 +547,7 @@ pub fn render(
             | Target::Journey(id)
             | Target::Design(id)
             | Target::Component(id)
+            | Target::Feature(id)
             | Target::Mission(id) => (node_link(graph, id), id.to_string()),
             Target::SoftId(id) => match node_link(graph, id) {
                 Some(to) => (Some(to), id.to_string()),

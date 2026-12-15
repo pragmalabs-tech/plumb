@@ -67,6 +67,8 @@ pub enum Target {
     SoftId(Id),
     Design(Id),
     Journey(Id),
+    /// Must resolve to a feature.
+    Feature(Id),
     /// Must resolve to a mission in `vision.md`.
     Mission(Id),
     Component(Id),
@@ -497,6 +499,17 @@ fn feature(text: &str, md: &Md, ix: &LineIndex, file: &mut FileModel) {
                 written: format!("goals: {w}"),
             });
         }
+        // `needs: CHECKOUT` without brackets is one feature.
+        let needs = front.list("needs").unwrap_or_default();
+        for (n, pos) in &needs {
+            file.refs.push(Ref {
+                from: feature_id.clone(),
+                kind: EdgeKind::Needs,
+                target: Target::Feature(n.as_str().into()),
+                pos: *pos,
+                written: format!("needs: {n}"),
+            });
+        }
         let journey = front.scalar("journey").map(|(j, pos)| {
             file.refs.push(Ref {
                 from: feature_id.clone(),
@@ -516,9 +529,11 @@ fn feature(text: &str, md: &Md, ix: &LineIndex, file: &mut FileModel) {
             span: whole(text, ix),
             data: NodeData::Feature(FeatureData {
                 goals: goals.iter().map(|(w, _)| w.as_str().into()).collect(),
+                needs: needs.iter().map(|(n, _)| n.as_str().into()).collect(),
                 journey,
                 milestone: front.scalar("milestone").map(|(m, _)| m.to_owned()),
-                fields: other_fields(front, &["id", "goals", "journey", "milestone"]),
+                fields: other_fields(front, &["id", "goals", "needs", "journey", "milestone"]),
+                ..FeatureData::default()
             }),
         });
     }

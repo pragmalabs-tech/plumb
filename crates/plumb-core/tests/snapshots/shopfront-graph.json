@@ -307,6 +307,13 @@
       "goals": [
         "GROW-ORDERS"
       ],
+      "stage": "discussion",
+      "waits_for": [
+        {
+          "id": "CHECKOUT-6",
+          "why": "not agreed"
+        }
+      ],
       "journey": "checkout",
       "fields": {
         "owner": "hien"
@@ -403,6 +410,17 @@
       "goals": [
         "GROW-ORDERS"
       ],
+      "stage": "decided",
+      "waits_for": [
+        {
+          "id": "REFERRAL-1",
+          "why": "broken-link"
+        },
+        {
+          "id": "REFERRAL-2",
+          "why": "clash"
+        }
+      ],
       "journey": "referral"
     },
     {
@@ -497,6 +515,13 @@
       "goals": [
         "FEWER-FAILED"
       ],
+      "stage": "discussion",
+      "waits_for": [
+        {
+          "id": "RETRY-2",
+          "why": "not agreed"
+        }
+      ],
       "journey": "checkout",
       "fields": {
         "owner": "hien"
@@ -550,6 +575,7 @@
       "goals": [
         "FASTER-SIGNUP"
       ],
+      "stage": "ready",
       "journey": "signup",
       "fields": {
         "owner": "hien"

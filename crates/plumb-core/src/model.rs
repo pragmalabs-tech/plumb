@@ -120,9 +120,52 @@ pub struct GoalData {
     pub fields: BTreeMap<String, String>,
 }
 
+/// Where a feature is, worked out from its files and never typed (STAGES-2). Executing,
+/// Checking and Accept depend on a run, so they come with the runner.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Stage {
+    /// No specs yet.
+    #[default]
+    Idea,
+    /// Some spec isn't agreed.
+    Discussion,
+    /// Every spec is agreed, and something is in the way: see `waits_for`.
+    Decided,
+    /// Every spec is agreed and nothing is in the way.
+    Ready,
+    /// Every spec is built.
+    Done,
+}
+
+impl Stage {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Stage::Idea => "Idea",
+            Stage::Discussion => "Discussion",
+            Stage::Decided => "Decided",
+            Stage::Ready => "Ready",
+            Stage::Done => "Done",
+        }
+    }
+}
+
+/// One thing a feature waits for: a feature or spec it needs, or its own spec with an error.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Wait {
+    pub id: Id,
+    pub why: String,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 pub struct FeatureData {
     pub goals: Vec<Id>,
+    pub stage: Stage,
+    /// Features that must be done first (STAGES-1).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub needs: Vec<Id>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub waits_for: Vec<Wait>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub journey: Option<Id>,
     /// The milestone or release its whats ship in, unless a what says otherwise.
@@ -314,10 +357,11 @@ pub enum Code {
     OrphanMission,
     BadCheck,
     NoCheck,
+    NeedsCircle,
 }
 
 impl Code {
-    pub const ALL: [Code; 23] = [
+    pub const ALL: [Code; 24] = [
         Code::Parse,
         Code::DuplicateId,
         Code::BrokenLink,
@@ -341,6 +385,7 @@ impl Code {
         Code::OrphanMission,
         Code::BadCheck,
         Code::NoCheck,
+        Code::NeedsCircle,
     ];
 
     pub fn as_str(self) -> &'static str {
@@ -368,6 +413,7 @@ impl Code {
             Code::OrphanMission => "orphan-mission",
             Code::BadCheck => "bad-check",
             Code::NoCheck => "no-check",
+            Code::NeedsCircle => "needs-circle",
         }
     }
 
@@ -391,7 +437,8 @@ impl Code {
             | Code::NoVision
             | Code::NoMission
             | Code::BadCheck
-            | Code::NoCheck => Severity::Error,
+            | Code::NoCheck
+            | Code::NeedsCircle => Severity::Error,
             _ => Severity::Warning,
         }
     }
@@ -486,7 +533,8 @@ mod tests {
                 "no-vision",
                 "no-mission",
                 "bad-check",
-                "no-check"
+                "no-check",
+                "needs-circle"
             ]
         );
     }

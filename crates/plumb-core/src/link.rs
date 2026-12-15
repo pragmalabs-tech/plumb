@@ -222,12 +222,12 @@ pub fn build(
 
     // Resolve refs.
     let has_vision = nodes.iter().any(|n| n.kind == NodeKind::Vision);
-    let is_mission = |id: &Id| {
+    let is_a = |id: &Id, kind: NodeKind| {
         index
             .ids
             .get(id)
             .and_then(|&i| nodes.get(i))
-            .is_some_and(|n| n.kind == NodeKind::Mission)
+            .is_some_and(|n| n.kind == kind)
     };
     let mut edges = Vec::new();
     for f in files.values() {
@@ -238,7 +238,8 @@ pub fn build(
                 }
                 Target::Design(d) => index.designs.contains_key(d).then(|| d.clone()),
                 Target::Journey(j) => index.journeys.contains_key(j).then(|| j.clone()),
-                Target::Mission(m) => is_mission(m).then(|| m.clone()),
+                Target::Mission(m) => is_a(m, NodeKind::Mission).then(|| m.clone()),
+                Target::Feature(x) => is_a(x, NodeKind::Feature).then(|| x.clone()),
                 Target::Component(c) => index.components.contains_key(c).then(|| c.clone()),
                 Target::Doc(Ok(p)) => doc_ids.contains_key(p).then(|| p.as_str().into()),
                 Target::Doc(Err(_)) => None,
@@ -299,6 +300,7 @@ pub fn build(
             .then_with(|| a.message.cmp(&b.message))
     });
     issues.dedup();
+    crate::stage::fill(&mut nodes, &edges, &issues, &statuses);
 
     Graph {
         version: crate::model::MODEL_VERSION,
@@ -334,6 +336,9 @@ fn broken_message(config: &Config, written: &str, target: &Target) -> String {
         ),
         Target::Journey(j) => {
             format!("{written}: there is no journey called {j} in journeys.md.")
+        }
+        Target::Feature(x) => {
+            format!("{written} points at nothing: no feature is called {x}.")
         }
         Target::Mission(m) => {
             format!(

@@ -21,6 +21,8 @@ Usage:
   plumb show    <ID> [PATH]       a node, its fields and its links both ways
   plumb status  <ID> [PATH]       status, since when, and evidence
   plumb plan    [PATH]            specs by milestone, with their status
+  plumb next    [PATH]            features ready to build, in order and why, then
+                                  what the others wait for
   plumb diff    <A>..<B> [PATH]   specs added, changed and retired between two
                                   versions in git, status moves, decisions, notes
   plumb brief   <GOAL> [PATH] [--prompt]
@@ -59,6 +61,9 @@ enum Cmd {
         path: PathBuf,
     },
     Plan {
+        path: PathBuf,
+    },
+    Next {
         path: PathBuf,
     },
     Diff {
@@ -161,6 +166,9 @@ fn parse_args() -> Result<Cmd, String> {
             path: path(arg("").ok()),
         },
         Some("plan") => Cmd::Plan {
+            path: path(arg("").ok()),
+        },
+        Some("next") => Cmd::Next {
             path: path(arg("").ok()),
         },
         Some("diff") => Cmd::Diff {
@@ -270,6 +278,12 @@ fn run(cmd: Cmd) -> Result<ExitCode, String> {
         Cmd::Plan { path } => {
             let ws = open(&path)?;
             w(print_plan(&mut out, ws.graph()))?;
+            Ok(ExitCode::SUCCESS)
+        }
+        Cmd::Next { path } => {
+            let ws = open(&path)?;
+            let n = plumb_core::stage::next(ws.graph());
+            w(write!(out, "{}", plumb_core::stage::to_text(&n)))?;
             Ok(ExitCode::SUCCESS)
         }
         Cmd::Diff { range, path } => {
@@ -496,6 +510,12 @@ fn print_show(out: &mut impl Write, g: &Graph, n: &Node) -> std::io::Result<()> 
     }
     if let Some(s) = &n.summary {
         writeln!(out, "{s}")?;
+    }
+    if let NodeData::Feature(f) = &n.data {
+        writeln!(out, "Stage: {}", f.stage.as_str())?;
+        for x in &f.waits_for {
+            writeln!(out, "  waits for {}: {}", x.id, x.why)?;
+        }
     }
     let edge_line = |e: &plumb_core::Edge, other: &str| {
         let at = match (&e.file, e.at) {

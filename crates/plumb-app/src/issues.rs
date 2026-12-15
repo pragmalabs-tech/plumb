@@ -260,6 +260,7 @@ fn code_title(c: Code) -> &'static str {
         Code::OrphanMission => "Missions with no goal",
         Code::BadCheck => "Checks that can't be read",
         Code::NoCheck => "Agreed with no check",
+        Code::NeedsCircle => "Features that need each other",
     }
 }
 

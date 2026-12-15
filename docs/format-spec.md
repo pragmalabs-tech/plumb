@@ -55,6 +55,7 @@ Feature file:
 |---|---|---|
 | `id` | yes | feature ID, `UPPER-KEBAB` |
 | `goals` | yes | list of goal IDs this feature serves |
+| `needs` | no | list of feature IDs that must be done before this one |
 | `journey` | no | a journey name from `journeys.md` |
 | `milestone` | no | the milestone or release its specs ship in, such as `M2` or `v1.0` |
 | `owner` | no | person |
@@ -279,6 +280,7 @@ Each issue has a stable `code`, a severity, a position, a one-sentence message t
 | `orphan-mission` | warning | A mission that no goal serves |
 | `bad-check` | error | A `Checked by:` that isn't one of the four forms |
 | `no-check` | error | A spec that is agreed and not yet built has no `Checked by:` |
+| `needs-circle` | error | Features that name each other in `needs:` in a circle. One issue per circle |
 | `old-layout` | error | The intent folder is in the v0.1 layout (`why/`, `what/`). It replaces every other issue (§11.22) |
 
 To silence one issue, put `<!-- intent: ignore <code> -->` on the line above it (in Markdown or HTML). Ignored issues are still listed in JSON, with `"ignored": true`.
@@ -355,3 +357,4 @@ These close gaps found by checking the spec against `examples/shopfront`. Each o
 24. **Decisions** (DECIDE-1..3). A Markdown file directly in `decisions/` is a decision (§3.1). Its ID shares the ID space of goals, features, specs and rules, so `Decided by:`, hashtags and `duplicate-id` work the same way. `## Options` items are kept as written, first line only. `## Choice` counts as missing when it has no text, so an empty heading is still open. An open decision is a warning, not an error: work can go on while a question waits, but it stays in Issues until someone chooses.
 25. **Vision and missions** (VISION-1..5, format v0.3). `vision.md` sits directly in the intent folder. Its node has the kind `vision` and its path as the ID, so it never takes an ID from a feature; missions have the kind `mission`, an `order` from 1, and share the ID space of goals and specs. `mission:` must name a mission: a goal's ID there is a `broken-link`. With no `vision.md`, only `no-vision` is reported, not each goal's missing or unknown mission. `plumb migrate` adds a `vision.md` marked `<!-- intent: unwritten -->` with one mission, `MISSION-MAIN`, and gives every goal without a mission that one. A `vision.md` that exists is never changed.
 26. **Checks** (CHECKED-1..3). A test or screenshot name is one word; a command is the rest of the line, with backticks around it dropped. `no-check` looks at specs whose status is `agreed` or any status before `built`, so ideas and specs built before checks existed are left alone; `plumb plan` ends with how many built or live specs name no check. A line that can't be read gives `bad-check` only. Nothing runs the checks yet.
+27. **Stages** (STAGES-1..3). A feature's `stage` is worked out, never typed. With no specs it is `idea`. Otherwise, looking at its specs that aren't retired: `done` when every one is `built` or later; `discussion` when any is before `agreed`; else `decided` when something is in the way, or `ready`. In the way are: a feature in its `needs:` that isn't done, a spec in another feature that one of its unbuilt specs `Needs` and that isn't built, and an error (not ignored) on one of its unbuilt specs. `waits_for` in the graph lists them, or the specs not agreed yet. `plumb next` orders the ready features by the most important mission among their goals, then by how many unfinished features wait for them, then by the day their last spec was agreed, then by ID.

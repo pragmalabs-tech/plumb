@@ -30,6 +30,7 @@ pub mod migrate;
 pub mod model;
 pub mod patch;
 pub mod render;
+pub mod stage;
 pub mod text;
 pub mod workspace;
 

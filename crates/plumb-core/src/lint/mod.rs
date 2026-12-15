@@ -1,13 +1,13 @@
 //! One function per lint code (format-spec §7). `parse`, `duplicate-id` and `broken-link`
 //! come from parsing and linking; the rest are here. Each issue's message says what to do.
 
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet, VecDeque};
 
 use crate::file::{FileKind, WhatFacts};
 use crate::foundation;
 use crate::ids;
 use crate::link::{Ctx, issue};
-use crate::model::{Code, EdgeKind, Id, Issue, NodeData, NodeKind, RelPath};
+use crate::model::{Code, Edge, EdgeKind, Id, Issue, NodeData, NodeKind, RelPath};
 use crate::text::Pos;
 
 pub fn run(ctx: &Ctx) -> Vec<Issue> {
@@ -25,6 +25,7 @@ pub fn run(ctx: &Ctx) -> Vec<Issue> {
     ledger(ctx, &mut out);
     retired_linked(ctx, &mut out);
     needs_later(ctx, &mut out);
+    needs_circle(ctx, &mut out);
     unfollowed_rule(ctx, &mut out);
     out
 }
@@ -654,6 +655,73 @@ fn needs_later(ctx: &Ctx, out: &mut Vec<Issue>) {
                 ),
                 vec![e.from.clone(), e.to.clone()],
             ));
+        }
+    }
+}
+
+/// STAGES-1: features that need each other in a circle can never start. One issue per circle,
+/// at the `needs:` of its first feature in file order.
+fn needs_circle(ctx: &Ctx, out: &mut Vec<Issue>) {
+    let mut needs: BTreeMap<&Id, Vec<&Edge>> = BTreeMap::new();
+    for e in ctx.edges.iter().filter(|e| e.kind == EdgeKind::Needs) {
+        if ctx
+            .node(&e.from)
+            .is_some_and(|n| n.kind == NodeKind::Feature)
+        {
+            needs.entry(&e.from).or_default().push(e);
+        }
+    }
+    let mut reported: HashSet<&Id> = HashSet::new();
+    for first in ctx.nodes.iter().filter(|n| n.kind == NodeKind::Feature) {
+        if reported.contains(&first.id) {
+            continue;
+        }
+        // The shortest way from this feature back to itself, breadth first.
+        let mut came: BTreeMap<&Id, &Edge> = BTreeMap::new();
+        let mut todo: VecDeque<&Id> = VecDeque::from([&first.id]);
+        let mut seen: HashSet<&Id> = HashSet::new();
+        while let Some(at) = todo.pop_front() {
+            for e in needs.get(at).into_iter().flatten() {
+                if seen.insert(&e.to) {
+                    came.insert(&e.to, e);
+                    todo.push_back(&e.to);
+                }
+            }
+        }
+        if !came.contains_key(&first.id) {
+            continue;
+        }
+        let mut ids: Vec<Id> = Vec::new();
+        let mut start: Option<&Edge> = None;
+        let mut at = &first.id;
+        while let Some(e) = came.get(at) {
+            ids.push(e.from.clone());
+            start = Some(e);
+            at = &e.from;
+            if *at == first.id {
+                break;
+            }
+        }
+        ids.reverse();
+        let round: Vec<&str> = ids
+            .iter()
+            .map(|i| &**i)
+            .chain(std::iter::once(&*first.id))
+            .collect();
+        out.push(issue(
+            Code::NeedsCircle,
+            &first.file,
+            start.and_then(|e| e.at).unwrap_or(FILE_START),
+            format!(
+                "These features need each other in a circle, so none can start: {}. Drop one need.",
+                round.join(" → ")
+            ),
+            ids.clone(),
+        ));
+        for n in ctx.nodes {
+            if ids.contains(&n.id) {
+                reported.insert(&n.id);
+            }
         }
     }
 }

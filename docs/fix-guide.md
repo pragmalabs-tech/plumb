@@ -484,3 +484,22 @@ Read its Done when and propose the check that proves all of it, with the reason.
 Files: {{files}}
 {{rules}}
 ```
+
+## needs-circle
+
+**Means:** features name each other in `needs:` in a circle, so each waits for another and none can start.
+
+**Fix:** Drop the need that matters least, or move the shared specs to a feature of their own.
+
+Ways to fix:
+1. Find the need that isn't real: the feature could be built first without it. Remove it.
+2. If both really need the same part, move that part's specs to a new feature that both need.
+
+Never: mark a feature built to break the circle.
+
+```text
+{{message}}
+Read these features and say which need is the weakest, with the reason, or which specs should move to their own feature. Ask me before you edit.
+Files: {{files}}
+{{rules}}
+```
