@@ -187,3 +187,4 @@ Plumb's own ledger. Until the GitHub Action exists, whoever lands the work adds 
 | INBOX-1 | agreed | 2026-12-15 | commit 054d3c7 |
 | INBOX-2 | agreed | 2026-12-15 | commit 054d3c7 |
 | FORMAT-4 | built | 2026-12-15 | commit 9ee3f9b |
+| STEER-2 | built | 2026-12-15 | commit 3692882 |
