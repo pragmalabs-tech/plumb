@@ -196,3 +196,6 @@ Plumb's own ledger. Until the GitHub Action exists, whoever lands the work adds 
 | CHECKED-1 | built | 2026-12-15 | commit b54ab53 |
 | CHECKED-2 | built | 2026-12-15 | commit b54ab53 |
 | CHECKED-3 | built | 2026-12-15 | commit b54ab53 |
+| STAGES-1 | built | 2026-12-15 | commit 7ffb8dc |
+| STAGES-2 | built | 2026-12-15 | commit 7ffb8dc |
+| STAGES-3 | built | 2026-12-15 | commit 7ffb8dc |
