@@ -987,3 +987,52 @@ mod checks {
         assert_eq!(issues(&repo(OK_WHAT, &built, &[])), vec![]);
     }
 }
+
+mod ideas {
+    use super::*;
+    use crate::model::{NodeData, Stage};
+
+    const IDEA: &str = "intent/ideas/gift.md";
+    const SAID: &str = "let people pay with #gift cards,   maybe?\n\n- my mom asked\n- #42 too";
+
+    fn idea(front: &str) -> String {
+        format!("---\nid: IDEA-GIFT\ndate: 2026-12-15\n{front}---\n\n{SAID}\n")
+    }
+
+    /// INBOX-1: an idea needs no goal, keeps its words, and waits in the Idea stage.
+    #[test]
+    fn ideas_are_read() {
+        let text = idea("");
+        let files = repo(OK_WHAT, "", &[(IDEA, &text)]);
+        assert_eq!(issues(&files), vec![]);
+        let pairs: Vec<_> = files
+            .iter()
+            .map(|(p, t)| (p.as_str(), t.as_str()))
+            .collect();
+        let ws = Workspace::in_memory(&pairs);
+        let Some(NodeData::Idea(i)) = ws.graph().node("IDEA-GIFT").map(|n| &n.data) else {
+            panic!("no idea")
+        };
+        assert_eq!(i.said, SAID);
+        assert_eq!(i.stage, Some(Stage::Idea));
+        let json = serde_json::to_value(ws.graph().node("IDEA-GIFT").unwrap()).unwrap();
+        assert_eq!(json["stage"], "idea");
+        assert_eq!(json["said"], SAID);
+
+        assert_eq!(
+            issues(&repo(OK_WHAT, "", &[(IDEA, &idea("goal: GROW\n"))])),
+            vec![]
+        );
+        for bad in ["goal: NOPE\n", "goal: F\n"] {
+            assert_eq!(
+                issues(&repo(OK_WHAT, "", &[(IDEA, &idea(bad))])),
+                vec![(Code::BrokenLink, IDEA.into(), 4, 7)],
+                "{bad}"
+            );
+        }
+        assert_eq!(
+            codes(&repo(OK_WHAT, "", &[(IDEA, "just words\n")])),
+            vec![Code::Parse]
+        );
+    }
+}

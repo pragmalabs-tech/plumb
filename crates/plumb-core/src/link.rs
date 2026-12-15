@@ -190,7 +190,8 @@ pub fn build(
             | NodeKind::Spec
             | NodeKind::Rule
             | NodeKind::Decision
-            | NodeKind::Mission => &mut index.ids,
+            | NodeKind::Mission
+            | NodeKind::Idea => &mut index.ids,
             NodeKind::Design => &mut index.designs,
             NodeKind::Component => &mut index.components,
             NodeKind::Journey => &mut index.journeys,
@@ -239,6 +240,7 @@ pub fn build(
                 Target::Design(d) => index.designs.contains_key(d).then(|| d.clone()),
                 Target::Journey(j) => index.journeys.contains_key(j).then(|| j.clone()),
                 Target::Mission(m) => is_a(m, NodeKind::Mission).then(|| m.clone()),
+                Target::Goal(x) => is_a(x, NodeKind::Goal).then(|| x.clone()),
                 Target::Feature(x) => is_a(x, NodeKind::Feature).then(|| x.clone()),
                 Target::Component(c) => index.components.contains_key(c).then(|| c.clone()),
                 Target::Doc(Ok(p)) => doc_ids.contains_key(p).then(|| p.as_str().into()),
@@ -336,6 +338,9 @@ fn broken_message(config: &Config, written: &str, target: &Target) -> String {
         ),
         Target::Journey(j) => {
             format!("{written}: there is no journey called {j} in journeys.md.")
+        }
+        Target::Goal(x) => {
+            format!("{written} points at nothing: no goal is called {x}.")
         }
         Target::Feature(x) => {
             format!("{written} points at nothing: no feature is called {x}.")

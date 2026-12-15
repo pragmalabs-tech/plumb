@@ -33,6 +33,8 @@ pub enum NodeKind {
     Decision,
     /// The product's vision, `vision.md` (VISION-1). Its ID is the file's path.
     Vision,
+    /// An idea in `ideas/`, in the words it was said (INBOX-1).
+    Idea,
     /// One mission in the vision. Goals name the one they serve (VISION-2).
     Mission,
 }
@@ -64,6 +66,7 @@ pub enum NodeData {
     Component(ComponentData),
     Decision(DecisionData),
     Vision(VisionData),
+    Idea(IdeaData),
     Mission(MissionData),
     /// Journeys and docs carry nothing beyond the common fields.
     None(Empty),
@@ -91,6 +94,25 @@ impl DecisionData {
     pub fn is_open(&self) -> bool {
         self.choice.is_none()
     }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+pub struct IdeaData {
+    /// Everything under the frontmatter, exactly as written.
+    pub said: String,
+    pub date: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub goal: Option<Id>,
+    /// `idea` while it waits; none once it became a feature or was dropped (INBOX-2).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stage: Option<Stage>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub became: Option<Id>,
+    /// Why it was dropped.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub dropped: Option<String>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub fields: BTreeMap<String, String>,
 }
 
 /// The vision itself is the node's `summary`: the first paragraph after the title.
@@ -308,6 +330,8 @@ pub enum EdgeKind {
     Source,
     /// spec → the decision that shaped it (`Decided by:`)
     Decided,
+    /// idea → the feature it became
+    Became,
 }
 
 /// One link, stored once with the position where it was written.

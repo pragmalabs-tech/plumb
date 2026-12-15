@@ -490,3 +490,45 @@ fn plan_counts_unchecked() {
     let (_, show) = plumb(&["show", "F-1", &dir.display().to_string()]);
     assert!(show.contains("Checked by: test a"), "{show}");
 }
+
+/// INBOX-2: an idea that became a feature or was dropped says so, and stops waiting.
+#[test]
+fn ideas_end() {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("ideas");
+    let _ = std::fs::remove_dir_all(&dir);
+    copy_dir(&repo("examples/shopfront"), &dir);
+    std::fs::create_dir_all(dir.join("intent/ideas")).unwrap();
+    for (id, end) in [
+        ("IDEA-WAIT", ""),
+        ("IDEA-PAY", "became: CHECKOUT\n"),
+        ("IDEA-GOLD", "dropped: too few customers want it\n"),
+    ] {
+        std::fs::write(
+            dir.join(format!("intent/ideas/{}.md", id.to_lowercase())),
+            format!("---\nid: {id}\ndate: 2026-12-15\n{end}---\n\nWords of {id}.\n"),
+        )
+        .unwrap();
+    }
+    let d = dir.display().to_string();
+    let (_, lint) = plumb(&["lint", &d]);
+    assert!(lint.ends_with("9 issues: 2 errors, 7 warnings\n"), "{lint}");
+
+    let (_, plan) = plumb(&["plan", &d]);
+    let waiting = plan.split("Ideas waiting").nth(1).unwrap();
+    assert!(waiting.contains("IDEA-WAIT  2026-12-15  Words of IDEA-WAIT."));
+    assert!(
+        !plan.contains("IDEA-PAY") && !plan.contains("IDEA-GOLD"),
+        "{plan}"
+    );
+
+    let (_, show) = plumb(&["show", "IDEA-PAY", &d]);
+    assert!(show.contains("became CHECKOUT"), "{show}");
+    assert!(show.contains("  became    CHECKOUT"), "{show}");
+    let (_, show) = plumb(&["show", "CHECKOUT", &d]);
+    assert!(show.contains("  became    IDEA-PAY"), "{show}");
+    let (_, show) = plumb(&["show", "IDEA-GOLD", &d]);
+    assert!(
+        show.contains("dropped: too few customers want it"),
+        "{show}"
+    );
+}

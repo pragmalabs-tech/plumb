@@ -20,7 +20,8 @@ Usage:
   plumb graph   [PATH] --json     print the whole model
   plumb show    <ID> [PATH]       a node, its fields and its links both ways
   plumb status  <ID> [PATH]       status, since when, and evidence
-  plumb plan    [PATH]            specs by milestone, with their status
+  plumb plan    [PATH]            specs by milestone, with their status, then the
+                                  ideas waiting
   plumb next    [PATH]            features ready to build, in order and why, then
                                   what the others wait for
   plumb diff    <A>..<B> [PATH]   specs added, changed and retired between two
@@ -517,6 +518,14 @@ fn print_show(out: &mut impl Write, g: &Graph, n: &Node) -> std::io::Result<()> 
             writeln!(out, "  waits for {}: {}", x.id, x.why)?;
         }
     }
+    if let NodeData::Idea(i) = &n.data {
+        match (&i.became, &i.dropped) {
+            (Some(f), _) => writeln!(out, "Said {} · became {f}", i.date)?,
+            (_, Some(why)) => writeln!(out, "Said {} · dropped: {why}", i.date)?,
+            _ => writeln!(out, "Said {} · waiting", i.date)?,
+        }
+        writeln!(out, "{}", i.said)?;
+    }
     let edge_line = |e: &plumb_core::Edge, other: &str| {
         let at = match (&e.file, e.at) {
             (Some(f), Some(p)) => format!("{f}:{}", p.line),
@@ -623,6 +632,27 @@ fn print_plan(out: &mut impl Write, g: &Graph) -> std::io::Result<()> {
                 ""
             };
             writeln!(out, "  {id:<10} {:<7} {text}{more}", w.status)?;
+        }
+    }
+    let ideas: Vec<(&Node, &plumb_core::model::IdeaData)> = g
+        .nodes
+        .iter()
+        .filter_map(|n| match &n.data {
+            NodeData::Idea(i) if i.stage.is_some() => Some((n, i)),
+            _ => None,
+        })
+        .collect();
+    if !ideas.is_empty() {
+        writeln!(out, "\nIdeas waiting")?;
+        for (n, i) in ideas {
+            let first = i.said.lines().next().unwrap_or("");
+            let text: String = first
+                .trim_start_matches('#')
+                .trim()
+                .chars()
+                .take(72)
+                .collect();
+            writeln!(out, "  {}  {}  {text}", n.id, i.date)?;
         }
     }
     let unchecked = groups

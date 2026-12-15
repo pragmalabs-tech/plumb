@@ -13,12 +13,14 @@ use crate::ids::{self, TagKind};
 use crate::md::{self, FrontValue, Md};
 use crate::model::{
     Check, Code, ComponentData, DecisionData, DesignData, DesignState, EdgeKind, FeatureData,
-    GoalData, Id, Issue, MissionData, Node, NodeData, NodeKind, RelPath, SpecData, VisionData,
+    GoalData, Id, IdeaData, Issue, MissionData, Node, NodeData, NodeKind, RelPath, SpecData, Stage,
+    VisionData,
 };
 use crate::text::{LineIndex, Pos};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FileKind {
+    Idea,
     Vision,
     Goal,
     Feature,
@@ -42,6 +44,7 @@ impl FileKind {
         };
         let parts: Vec<&str> = rel.split('/').collect();
         match parts.as_slice() {
+            ["ideas", f] if f.ends_with(".md") => FileKind::Idea,
             ["vision.md"] => FileKind::Vision,
             ["_foundation", "statuses.md"] => FileKind::Statuses,
             ["_foundation", "status.md"] => FileKind::Ledger,
@@ -67,6 +70,8 @@ pub enum Target {
     SoftId(Id),
     Design(Id),
     Journey(Id),
+    /// Must resolve to a goal.
+    Goal(Id),
     /// Must resolve to a feature.
     Feature(Id),
     /// Must resolve to a mission in `vision.md`.
@@ -212,6 +217,7 @@ pub fn parse_file(path: &str, text: &str, config: &Config) -> FileModel {
             let md = Md::parse(text);
             match kind {
                 FileKind::Vision => vision(text, &md, &ix, &mut file),
+                FileKind::Idea => idea(text, &md, &ix, &mut file),
                 FileKind::Goal => goal(text, &md, &ix, &mut file),
                 FileKind::Feature => feature(text, &md, &ix, &mut file),
                 FileKind::Decision => decision(text, &md, &ix, &mut file),
@@ -222,7 +228,10 @@ pub fn parse_file(path: &str, text: &str, config: &Config) -> FileModel {
                 FileKind::Journeys => foundation::journeys(text, &md, &ix, &mut file),
                 _ => {}
             }
-            prose_links(text, &md, &ix, &mut file);
+            // An idea keeps the words as said, so a `#word` in it is never a broken link.
+            if kind != FileKind::Idea {
+                prose_links(text, &md, &ix, &mut file);
+            }
         }
     }
     file
@@ -282,7 +291,8 @@ fn front_checked<'a>(
             Code::Parse,
             start,
             format!(
-                "A {what} file needs frontmatter between --- lines, with {}.",
+                "{} {what} file needs frontmatter between --- lines, with {}.",
+                if what == "idea" { "An" } else { "A" },
                 required.join(", ")
             ),
             vec![],
@@ -386,6 +396,52 @@ fn goal(text: &str, md: &Md, ix: &LineIndex, file: &mut FileModel) {
         data: NodeData::Goal(GoalData {
             mission: mission.map(|(m, _)| m.into()),
             fields: other_fields(front, &["id", "mission"]),
+        }),
+    });
+}
+
+/// An idea (INBOX-1): `id` and `date`, then the words as they were said. `goal` is optional;
+/// `became` or `dropped` says how it ended (INBOX-2).
+fn idea(text: &str, md: &Md, ix: &LineIndex, file: &mut FileModel) {
+    let Some(front) = front_checked(md, &["id", "date"], "idea", file) else {
+        return;
+    };
+    let Some((id, _)) = front.scalar("id") else {
+        return;
+    };
+    let mut link = |key: &str, kind: EdgeKind, target: fn(Id) -> Target| {
+        let (v, pos) = front.scalar(key).filter(|(v, _)| !v.is_empty())?;
+        file.refs.push(Ref {
+            from: id.into(),
+            kind,
+            target: target(v.into()),
+            pos,
+            written: format!("{key}: {v}"),
+        });
+        Some(Id::from(v))
+    };
+    // A mention, not `serves`: an idea alone doesn't move a goal, so the goal is still orphan.
+    let goal = link("goal", EdgeKind::Mentions, Target::Goal);
+    let became = link("became", EdgeKind::Became, Target::Feature);
+    let dropped = front.scalar("dropped").map(|(v, _)| v.to_owned());
+    file.nodes.push(Node {
+        kind: NodeKind::Idea,
+        id: id.into(),
+        title: md.title().map(|h| h.text.clone()),
+        summary: None,
+        file: file.path.clone(),
+        span: whole(text, ix),
+        data: NodeData::Idea(IdeaData {
+            said: text.get(md.body_start..).unwrap_or("").trim().to_owned(),
+            date: front
+                .scalar("date")
+                .map(|(v, _)| v.to_owned())
+                .unwrap_or_default(),
+            goal,
+            stage: (became.is_none() && dropped.is_none()).then_some(Stage::Idea),
+            became,
+            dropped,
+            fields: other_fields(front, &["id", "date", "goal", "became", "dropped"]),
         }),
     });
 }

@@ -22,6 +22,7 @@ intent/
   goals/*.md        one goal per file
   features/*.md     one feature per file, containing its specs
   decisions/*.md    one decision per file: the question, the options, the choice
+  ideas/*.md        one idea per file, in the words it was said
   designs/*.html    one design per file
   designs/system/   tokens.css, components.js, one HTML page per component
 ```
@@ -59,6 +60,18 @@ Feature file:
 | `journey` | no | a journey name from `journeys.md` |
 | `milestone` | no | the milestone or release its specs ship in, such as `M2` or `v1.0` |
 | `owner` | no | person |
+
+Idea file (in `ideas/`):
+
+| Key | Required | Meaning |
+|---|---|---|
+| `id` | yes | `UPPER-KEBAB`, unique across the repo; `IDEA-` by convention |
+| `date` | yes | when it was said, as `YYYY-MM-DD` |
+| `goal` | no | the goal it would move |
+| `became` | no | the feature it turned into |
+| `dropped` | no | why it was dropped |
+
+Everything under the frontmatter is the idea, kept as it was said.
 
 Decision file (in `decisions/`, frontmatter required):
 
@@ -248,7 +261,7 @@ A list of bold lowercase names. `journey:` in frontmatter and lowercase hashtags
 }
 ```
 
-Edge kinds: `serves` (feature → goal, goal → mission), `contains` (feature → spec), `clashes`, `needs`, `follows`, `design` (spec → design), `shows` (design state → spec), `applies` (design state → rule), `uses` (design → component), `mentions` (any hashtag), `links` (Markdown link to a file), `source` (rule → doc), `decided` (spec → decision).
+Edge kinds: `serves` (feature → goal, goal → mission), `contains` (feature → spec), `clashes`, `needs`, `follows`, `design` (spec → design), `shows` (design state → spec), `applies` (design state → rule), `uses` (design → component), `mentions` (any hashtag), `links` (Markdown link to a file), `source` (rule → doc), `decided` (spec → decision), `became` (idea → feature).
 
 Lines and columns are 1-based, and columns count characters, not bytes. Every node and edge that came from text has a position.
 
@@ -358,3 +371,4 @@ These close gaps found by checking the spec against `examples/shopfront`. Each o
 25. **Vision and missions** (VISION-1..5, format v0.3). `vision.md` sits directly in the intent folder. Its node has the kind `vision` and its path as the ID, so it never takes an ID from a feature; missions have the kind `mission`, an `order` from 1, and share the ID space of goals and specs. `mission:` must name a mission: a goal's ID there is a `broken-link`. With no `vision.md`, only `no-vision` is reported, not each goal's missing or unknown mission. `plumb migrate` adds a `vision.md` marked `<!-- intent: unwritten -->` with one mission, `MISSION-MAIN`, and gives every goal without a mission that one. A `vision.md` that exists is never changed.
 26. **Checks** (CHECKED-1..3). A test or screenshot name is one word; a command is the rest of the line, with backticks around it dropped. `no-check` looks at specs whose status is `agreed` or any status before `built`, so ideas and specs built before checks existed are left alone; `plumb plan` ends with how many built or live specs name no check. A line that can't be read gives `bad-check` only. Nothing runs the checks yet.
 27. **Stages** (STAGES-1..3). A feature's `stage` is worked out, never typed. With no specs it is `idea`. Otherwise, looking at its specs that aren't retired: `done` when every one is `built` or later; `discussion` when any is before `agreed`; else `decided` when something is in the way, or `ready`. In the way are: a feature in its `needs:` that isn't done, a spec in another feature that one of its unbuilt specs `Needs` and that isn't built, and an error (not ignored) on one of its unbuilt specs. `waits_for` in the graph lists them, or the specs not agreed yet. `plumb next` orders the ready features by the most important mission among their goals, then by how many unfinished features wait for them, then by the day their last spec was agreed, then by ID.
+28. **Ideas** (INBOX-1, INBOX-2). An idea waits, with `stage: idea` in the graph, until it has `became:` or `dropped:`; with both, `became:` counts. Its words are never linted: a `#word` or a link in them makes no edge and no `broken-link`. `goal:` gives a `mentions` edge, not `serves`, so a goal with only ideas is still an `orphan-goal`. `plumb plan` lists the ideas that wait.
