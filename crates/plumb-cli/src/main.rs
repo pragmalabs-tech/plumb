@@ -2,6 +2,8 @@
 //!
 //! Exit codes (format-spec §11.14): 0 no unignored errors, 1 errors, 2 usage or I/O failure.
 
+mod git;
+
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -19,6 +21,8 @@ Usage:
   plumb show    <ID> [PATH]       a node, its fields and its links both ways
   plumb status  <ID> [PATH]       status, since when, and evidence
   plumb plan    [PATH]            specs by milestone, with their status
+  plumb diff    <A>..<B> [PATH]   specs added, changed and retired between two
+                                  versions in git, status moves, decisions, notes
   plumb brief   <GOAL> [PATH] [--prompt]
                                   a goal: its metric, features, specs and issues;
                                   --prompt asks Claude for ideas toward it
@@ -54,6 +58,10 @@ enum Cmd {
         path: PathBuf,
     },
     Plan {
+        path: PathBuf,
+    },
+    Diff {
+        range: String,
         path: PathBuf,
     },
     Brief {
@@ -152,6 +160,10 @@ fn parse_args() -> Result<Cmd, String> {
             path: path(arg("").ok()),
         },
         Some("plan") => Cmd::Plan {
+            path: path(arg("").ok()),
+        },
+        Some("diff") => Cmd::Diff {
+            range: arg("A..B")?,
             path: path(arg("").ok()),
         },
         Some("brief") => Cmd::Brief {
@@ -257,6 +269,16 @@ fn run(cmd: Cmd) -> Result<ExitCode, String> {
         Cmd::Plan { path } => {
             let ws = open(&path)?;
             w(print_plan(&mut out, ws.graph()))?;
+            Ok(ExitCode::SUCCESS)
+        }
+        Cmd::Diff { range, path } => {
+            let (a, b) = range
+                .split_once("..")
+                .filter(|(a, b)| !a.is_empty() && !b.is_empty() && !b.starts_with('.'))
+                .ok_or("diff needs two versions, like v0.2.1..v0.2.2")?;
+            let (old, new) = (git::workspace_at(&path, a)?, git::workspace_at(&path, b)?);
+            let d = plumb_core::diff::diff(&old, &new);
+            w(write!(out, "{}", plumb_core::diff::to_text(&d, a, b)))?;
             Ok(ExitCode::SUCCESS)
         }
         Cmd::Brief { goal, path, prompt } => {

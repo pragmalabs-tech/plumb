@@ -329,3 +329,33 @@ fn brief_is_stable_and_only_for_goals() {
     assert_eq!(code, 2, "{out}");
     assert!(out.contains("no goal CHECKOUT-5"), "{out}");
 }
+
+/// STEER-2: the diff between two tagged versions of this repo matches a reviewed golden file,
+/// and is the same every time. Needs the tags, so CI checks out the whole history.
+#[test]
+fn diff_matches_golden() {
+    let here = repo("").display().to_string();
+    let (code, out) = plumb(&["diff", "v0.2.1..v0.2.2", &here]);
+    assert_eq!(code, 0, "{out}");
+    assert_eq!(plumb(&["diff", "v0.2.1..v0.2.2", &here]).1, out);
+    let golden = repo("crates/plumb-cli/tests/snapshots/diff-v0.2.1-v0.2.2.txt");
+    if std::env::var_os("PLUMB_BLESS").is_some() {
+        std::fs::create_dir_all(golden.parent().unwrap()).unwrap();
+        std::fs::write(&golden, &out).unwrap();
+    }
+    assert_eq!(out, std::fs::read_to_string(&golden).unwrap());
+}
+
+#[test]
+fn diff_says_what_is_wrong_with_a_version() {
+    let here = repo("").display().to_string();
+    for (range, says) in [
+        ("nope..v0.2.2", "no version called nope"),
+        ("v0.1.0..v0.2.0", "old layout"),
+        ("v0.2.2", "needs two versions"),
+    ] {
+        let (code, out) = plumb(&["diff", range, &here]);
+        assert_eq!(code, 2, "{out}");
+        assert!(out.contains(says), "{out}");
+    }
+}

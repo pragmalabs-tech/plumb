@@ -1,0 +1,139 @@
+v0.2.1..v0.2.2: 28 added · 2 decisions · 6 notes
+
+Added
+  BRAND-1  intent/features/brand.md:17
+    Plumb has a logo: one mark and a wordmark, as SVG, for dark and light backgrounds, chosen by the owner.
+    Done when: `design/brand/` holds mark.svg, mark-light.svg, wordmark.svg and wordmark-light.svg; a decision record names the chosen option among at least three drafts; the owner checks the mark reads at 16 px (hand: owner, date).
+    Status: agreed
+  BRAND-2  intent/features/brand.md:20
+    Plumb.app shows the Plumb icon in the Dock, Finder and ⌘Tab, made from the mark in the shape macOS expects.
+    Done when: `scripts/bundle-macos.sh` writes `Contents/Resources/Plumb.icns` with every size from 16 to 1024 at 1x and 2x, Info.plist names it, and a screenshot of the Dock with Plumb running shows the icon.
+    Status: agreed
+  BRAND-3  intent/features/brand.md:24
+    One script remakes the screenshots of the running app on examples/shopfront: Read, Tree, Issues, Designs, and the terminal with Fix with Claude.
+    Done when: `scripts/screenshots.sh` writes read.png, tree.png, issues.png, designs.png and fix.png at 2x into `docs/screenshots/`, from the shot harness, with no step by hand; running it twice gives pictures that differ by no pixel.
+    Status: built
+  BRAND-4  intent/features/brand.md:27
+    The README opens with the logo, one sentence on what Plumb is, a screenshot, how goals, features and specs fit, and how to install.
+    Done when: on GitHub, the README's first screen shows the wordmark, the sentence, read.png and the install command for the dmg and the CLI; a test fails when an image the README names doesn't exist.
+    Status: built
+  BRAND-5  intent/features/brand.md:30
+    Opening the dmg shows Plumb's icon next to an Applications shortcut, to drag it in.
+    Done when: mounting the dmg from a release opens a Finder window with Plumb.app and an Applications alias side by side, and the volume shows the Plumb icon.
+    Status: agreed
+  BRAND-6  intent/features/brand.md:33
+    The README shows the loop in a clip under 30 seconds: an issue, Fix with Claude, the issue gone.
+    Done when: `docs/screenshots/loop.gif` (or .mp4) is under 30 s and 5 MB, shows those three moments on examples/shopfront, and the README embeds it.
+    Status: agreed
+  BRAND-7  intent/features/brand.md:36
+    The repo has a social card, so a shared link shows the logo and a screenshot.
+    Done when: `design/brand/social.png` is 1280×640 with the wordmark and read.png; the owner sets it as the repo's social preview (hand: owner, date).
+    Status: agreed
+  PREVIEW-1  intent/features/preview.md:18
+    Opening an HTML design shows it rendered in a Preview tab, with its scripts and the design system's styles, instead of sending it to the system browser.
+    Done when: on examples/shopfront, clicking `intent/designs/coupon-field.html` in the project panel opens a tab named coupon-field whose screenshot shows the three states drawn with the sf-input, sf-button and sf-message components; the release Plumb.app grows by less than 1 MB; and the first frame with no Preview tab open is unchanged (the web engine starts only when a Preview opens).
+    Status: built
+  PREVIEW-2  intent/features/preview.md:23
+    ⌘/ switches a Preview tab to Source and back, as it does for Markdown.
+    Done when: in a Preview tab of coupon-field, ⌘/ shows its HTML in Source at the top, and ⌘/ again shows the rendered page at the same scroll position.
+    Status: built
+  PREVIEW-3  intent/features/preview.md:27
+    A Preview reloads when its file, or a file in `designs/system/` it uses, changes on disk, and keeps its scroll position.
+    Done when: with coupon-field scrolled to its last state, changing a label in coupon-field.html from another editor shows the new label within 500 ms with the same state in view; changing `designs/system/tokens.css` reloads it too.
+    Status: built
+  PREVIEW-4  intent/features/preview.md:31
+    A bar above the page lists the design's states; clicking one scrolls to it and shows the specs and rules it proves, as links.
+    Done when: on coupon-field the bar reads empty · valid · invalid; clicking invalid scrolls its `data-state` section to the top and lists CHECKOUT-6 and RULE-COPY, each opening its target on click and showing its hover card.
+    Status: built
+  PREVIEW-5  intent/features/preview.md:35
+    Width buttons show the page at Desktop (1280), Tablet (768) and Mobile (375) wide, centred in the tab.
+    Done when: clicking Mobile on coupon-field gives a screenshot whose page area is 375 points wide, the choice is kept per tab, and Fit returns to the tab's width.
+    Status: built
+  PREVIEW-6  intent/features/preview.md:38
+    A design can read only files under `intent/designs/` and reach no network; a link to anything else opens in the system browser.
+    Done when: in a fixture design, an image from `https://` and a `fetch` of a file outside `intent/designs/` both fail and the page still renders; clicking an `https://` link opens the system browser and leaves the tab as it was.
+    Status: built
+  PREVIEW-7  intent/features/preview.md:42
+    Hover cards, menus, quick open and dialogs always draw above a Preview, never under it.
+    Done when: a screenshot run that opens quick open (⌘P) and then a hover card over a Preview tab shows both whole.
+    Status: built
+  PREVIEW-8  intent/features/preview.md:46
+    Where the web engine isn't available (Linux), a design opens in the system browser, as before.
+    Done when: the Linux build compiles, and clicking a design there opens it in the browser; the Designs view's double-click keeps opening the browser on every platform.
+    Status: agreed
+  READ-12  intent/features/read.md:64
+    Dragging across rendered Markdown selects its text, across paragraphs, headings, list items, tables and code blocks, and the selection is highlighted.
+    Done when: in docs/format-spec.md, dragging from "A repo" in §1 to the end of the heading "2. Folder layout" highlights exactly that text in the selection colour, and the highlight stays while scrolling and after the mouse is released.
+    Status: built
+  READ-13  intent/features/read.md:68
+    ⌘C copies the selection as the text on screen: a link copies as its text, paragraphs are split by a blank line, list items keep their marker, and code keeps its line breaks and indentation.
+    Done when: copying a selection that spans a paragraph with an ID link, a two-item list and two lines of a code block puts that text on the clipboard exactly as a golden file says; ⌘A then ⌘C copies the whole rendered file.
+    Status: built
+  READ-14  intent/features/read.md:72
+    Double-click selects a word, triple-click selects a paragraph or list item, and Shift-click extends the selection.
+    Done when: in docs/format-spec.md, double-clicking "parser" selects only that word, triple-clicking selects its whole paragraph, and Shift-clicking two paragraphs below extends the selection to there.
+    Status: built
+  READ-15  intent/features/read.md:75
+    Selecting never fights links: a click on a link still opens it, a drag that starts on a link selects text and opens nothing, and no hover card appears while dragging.
+    Done when: in examples/shopfront/intent/features/checkout.md, clicking REFERRAL-2 on CHECKOUT-5's Clashes line opens it; dragging from the middle of that link to the end of the line selects the text, opens nothing, and shows no card; a click anywhere clears the selection.
+    Status: built
+  READ-16  intent/features/read.md:79
+    Right-clicking a selection shows Copy, Copy as Markdown and Send to terminal; Copy as Markdown copies the source lines it covers, and Send to terminal types its place as `path:first-last` without pressing Enter.
+    Done when: selecting CHECKOUT-5 and its Done when in examples/shopfront and choosing Copy as Markdown copies source lines 25–26, with `**CHECKOUT-5**` and `Done when:`; Send to terminal types `intent/features/checkout.md:25-26` at the prompt and nothing runs.
+    Status: built
+  STANDARD-1  intent/features/standards.md:18
+    A repo that names no standard reads exactly as it does today, under the Plumb standard.
+    Done when: examples/shopfront and this repo give byte-identical `plumb lint --json` and `plumb graph --json` with no `standard` line and with `standard = "plumb"` in intent.toml.
+    Status: idea
+  STANDARD-2  intent/features/standards.md:21
+    A repo picks its standard with `standard = "…"` in intent.toml. The standard sets the words, required fields, lint rules, templates and folder layout, and nothing else.
+    Done when: an unknown name reports an issue at that line of intent.toml, and the format spec lists what a standard may change and that it can't add a concept.
+    Status: idea
+  STANDARD-3  intent/features/standards.md:24
+    A repo written in one widely used standard opens with a correct tree and lint. Every core concept it has is read, and the rest is kept as prose.
+    Done when: a fixture repo in that standard lints with no errors, and its graph matches a reviewed snapshot.
+    Status: idea
+  STANDARD-4  intent/features/standards.md:27
+    Opening a repo that follows no standard suggests one, previews what becomes a goal, feature, spec or check and what is missing, and applies it on a branch, writing only under `intent/`.
+    Done when: on a copy of the STANDARD-3 fixture with intent.toml removed, Plumb suggests that standard, and applying it changes only files under `intent/`, on a new branch.
+    Status: idea
+  STEER-1  intent/features/steer.md:18
+    A commit whose `Spec:` trailer names a spec with no `agreed` row older than that commit is reported by lint.
+    Done when: in a fixture repo, a commit naming a spec with no `agreed` row gives one warning at the trailer's spec, and adding an `agreed` row dated before the commit clears it.
+    Status: idea
+  STEER-2  intent/features/steer.md:21
+    `plumb diff A..B` lists the specs added, changed and retired, the status moves, and the new decisions and notes between two refs.
+    Done when: on this repo, the diff between two tagged versions matches a reviewed golden file, and the same refs always give byte-identical output.
+    Status: idea
+  STEER-3  intent/features/steer.md:24
+    The app shows a What changed view of the same diff, for the owner to read on a pull request before the code diff.
+    Done when: the view for two refs lists exactly the entries of `plumb diff` for those refs, in the same order.
+    Status: idea
+  STEER-4  intent/features/steer.md:28
+    One command reviews new specs before building: lint, plus clashes, a `Done when` that can't be checked, and the wrong feature or goal, as a short report.
+    Done when: on a fixture with one spec of each kind of problem, the report names each of them once, and a clean spec gets no entry.
+    Status: idea
+
+Decisions
+  DEC-LOGO  intent/decisions/logo.md:1
+    Plumb's logo
+    Choice: **C · P monogram.** The mark names the app and keeps the plumb line and bob. `design/brand/mark.svg` (and its light, wordmark and icon forms) is draft C; `scripts/brand.sh` made `Plumb.icns` and the social card from it.
+  DEC-WEBVIEW  intent/decisions/webview.md:1
+    Render designs inside Plumb with the system web view
+    Choice: **System web view through objc2-web-kit**, created only when a Preview tab opens, limited to `intent/designs/` with no network. "No web view" in the architecture now means no bundled engine. The specs are in PREVIEW.
+
+Notes
+  BRAND  intent/features/brand.md
+    + The logo drafts are the builder's to make (as SVG, in the app's quiet dark look), and the choice is the owner's, recorded as a decision with the drafts as its options. The icon follows Apple's macOS template: a rounded square with its own shape and shadow, since macOS doesn't reshape app icons. From macOS 26 an Icon Composer `.icon` file can sit next to the `.icns`; the `.icns` is enough for now.
+    + BRAND-3 uses the screenshot harness in `crates/plumb-app/src/shot.rs`, so the release workflow can remake the pictures later; whether it does is for Phase 1 (screenshots in CI).
+  PREVIEW  intent/features/preview.md
+    + This reverses a line in DESIGNS (Not doing: "Rendering HTML inside Plumb") and the architecture's "no web view" principle. DEC-WEBVIEW records why. The proposal is a WKWebView added as a child of Plumb's window and kept at the tab's bounds, through `objc2-web-kit` (the `objc2` crates are already in the tree) rather than `wry`, which brings more than macOS needs. A native view draws above GPUI's own layer, so PREVIEW-7 means hiding the view, or showing a still of it, while an overlay is open.
+    + Today, clicking a design in the project panel and in a link's hover card opens the browser (v1-scope "Project panel"). After PREVIEW-1 they open a Preview tab; the Designs card's double-click stays as it is, so the browser is one click away.
+  READ  intent/features/read.md
+    + READ-12 to READ-16 put selection in the rich text of plumb-ui, so the hover card and the Links tab can take it later; the text is laid out per block, so a selection is a start and an end in block order, and copying walks the blocks between them. READ-16 opens in the same menu as MENU-3 (already built; it isn't listed under Needs because MENU-3 ships in a later milestone than READ). Copy as Markdown uses the source range the parser already keeps for every block (RULE-ONE-ENGINE).
+  STANDARD  intent/features/standards.md
+    + Phase 4 of docs/roadmap.md. Which imported standard comes first (GitHub Spec Kit or Kiro's requirements) is still open decision 6 there, so STANDARD-3 doesn't name one yet. STANDARD-1 and STANDARD-2 make Plumb's own format the first standard, and STANDARD-3 adds the second.
+  STEER  intent/features/steer.md
+    + Phase 2 of docs/roadmap.md. The practice starts in Phase 0 by hand: the owner adds the `agreed` row when handing a spec over. These specs give it tools.
+  SHOWS-ITSELF  intent/goals/shows-itself.md
+    + This goal measures presence, not reach: it counts no stars, downloads or users. That keeps it inside the decision of 2026-12-11 in docs/roadmap.md (no adoption goal). The checklist is the specs of BRAND; each item counts once its check passes.

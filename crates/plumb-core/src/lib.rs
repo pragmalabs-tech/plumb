@@ -16,6 +16,7 @@
 
 pub mod brief;
 pub mod config;
+pub mod diff;
 pub mod file;
 pub mod fixes;
 pub mod foundation;

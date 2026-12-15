@@ -4,6 +4,10 @@ Every release of Plumb, newest first. Versions follow [semantic versioning](http
 
 ## Unreleased
 
+### Added
+
+- `plumb diff A..B` lists what changed in the intent between two versions in git: specs added, changed and retired, status moves, decisions and notes (STEER-2).
+
 ### Fixed
 
 - A spec with several ledger rows takes its status from the last one, not the first, so a spec agreed and then built shows as built (FORMAT-4).
