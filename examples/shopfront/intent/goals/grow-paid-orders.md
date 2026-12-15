@@ -4,6 +4,7 @@ metric: paid orders per week
 target: +15% by 2027-03-31
 now: +9%
 owner: hien
+mission: MISSION-PAID
 ---
 
 # Grow paid orders

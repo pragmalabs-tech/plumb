@@ -56,7 +56,12 @@ fn exit_codes() {
     std::fs::create_dir_all(dir.join("intent/goals")).unwrap();
     std::fs::write(
         dir.join("intent/goals/a.md"),
-        "---\nid: A\nmetric: m\ntarget: t\n---\n# A\n",
+        "---\nid: A\nmetric: m\ntarget: t\nmission: M\n---\n# A\n",
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join("intent/vision.md"),
+        "# V\n\nWhy.\n\n## Missions\n\n1. **M** One.\n",
     )
     .unwrap();
     let (code, out) = plumb(&["lint", &dir.display().to_string()]);
@@ -193,6 +198,48 @@ fn to_v01(dir: &Path) {
             .replace("data-spec=", "data-what=");
         std::fs::write(p, old).unwrap();
     }
+    without_vision(dir);
+}
+
+/// Takes the vision out of a copy of shopfront: the fixture as it was before format v0.3.
+fn without_vision(dir: &Path) {
+    let intent = dir.join("intent");
+    std::fs::remove_file(intent.join("vision.md")).unwrap();
+    let goals = ["goals", "why"].map(|d| intent.join(d));
+    for e in std::fs::read_dir(goals.iter().find(|d| d.is_dir()).unwrap()).unwrap() {
+        let p = e.unwrap().path();
+        let t = std::fs::read_to_string(&p).unwrap();
+        let kept: String = t
+            .split_inclusive('\n')
+            .filter(|l| !l.starts_with("mission:"))
+            .collect();
+        std::fs::write(&p, kept).unwrap();
+    }
+}
+
+/// The fixture's intent with every goal on the mission `plumb migrate` starts with, and
+/// without the vision, which migrate writes itself.
+fn fixture_after_migrate() -> Vec<(String, Vec<u8>)> {
+    snapshot(&repo("examples/shopfront/intent"))
+        .into_iter()
+        .filter(|(p, _)| p != "vision.md")
+        .map(|(p, b)| {
+            let Ok(t) = String::from_utf8(b.clone()) else {
+                return (p, b);
+            };
+            let t: String = t
+                .split_inclusive('\n')
+                .map(|l| {
+                    if l.starts_with("mission:") {
+                        "mission: MISSION-MAIN\n"
+                    } else {
+                        l
+                    }
+                })
+                .collect();
+            (p, t.into_bytes())
+        })
+        .collect()
 }
 
 /// NAMING-3, NAMING-4: an old-layout repo gets one issue, and `plumb migrate` turns it into
@@ -214,15 +261,14 @@ fn migrate_turns_the_old_layout_into_the_new_one() {
     let docs_before = snapshot(&dir.join("docs"));
     let (code, out) = plumb(&["migrate", &d]);
     assert_eq!(code, 0, "{out}");
-    assert_eq!(
-        snapshot(&dir.join("intent")),
-        snapshot(&repo("examples/shopfront/intent"))
-    );
+    let mut after = snapshot(&dir.join("intent"));
+    after.retain(|(p, _)| p != "vision.md");
+    assert_eq!(after, fixture_after_migrate());
     assert_eq!(snapshot(&dir.join("docs")), docs_before);
 
     let (code, out) = plumb(&["migrate", &d]);
     assert_eq!(code, 0);
-    assert!(out.contains("Already in the goals, features and specs layout."));
+    assert!(out.contains("already in the current format"));
     assert_eq!(plumb(&["lint", &d]).0, 1); // the fixture's own 2 errors
 }
 
@@ -358,4 +404,61 @@ fn diff_says_what_is_wrong_with_a_version() {
         assert_eq!(code, 2, "{out}");
         assert!(out.contains(says), "{out}");
     }
+}
+
+/// VISION-3: the 9 issues the fixture always had, plus one that says to run `plumb migrate`.
+#[test]
+fn no_vision_is_one_issue() {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("no-vision");
+    let _ = std::fs::remove_dir_all(&dir);
+    copy_dir(&repo("examples/shopfront"), &dir);
+    without_vision(&dir);
+    let (code, out) = plumb(&["lint", &dir.display().to_string()]);
+    assert_eq!(code, 1);
+    assert!(out.ends_with("10 issues: 3 errors, 7 warnings\n"), "{out}");
+    assert_eq!(out.matches("error  no-vision").count(), 1, "{out}");
+    assert!(out.contains("fix: Run `plumb migrate`"), "{out}");
+}
+
+/// VISION-4: migrate leaves the 9 issues plus `unwritten-vision`, touches only `intent/`, and
+/// a second run changes nothing.
+#[test]
+fn migrate_adds_a_vision() {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("migrate-vision");
+    let _ = std::fs::remove_dir_all(&dir);
+    copy_dir(&repo("examples/shopfront"), &dir);
+    without_vision(&dir);
+    let d = dir.display().to_string();
+    let outside = |dir: &Path| {
+        let mut s = snapshot(dir);
+        s.retain(|(p, _)| !p.starts_with("intent/"));
+        s
+    };
+    let before = outside(&dir);
+
+    let (code, out) = plumb(&["migrate", &d]);
+    assert_eq!(code, 0, "{out}");
+    assert!(out.contains("intent/vision.md"), "{out}");
+    let (_, lint) = plumb(&["lint", &d]);
+    assert!(
+        lint.ends_with("10 issues: 2 errors, 8 warnings\n"),
+        "{lint}"
+    );
+    assert!(lint.contains("warning  unwritten-vision"), "{lint}");
+    assert_eq!(outside(&dir), before);
+
+    let once = snapshot(&dir);
+    let (_, out) = plumb(&["migrate", &d]);
+    assert!(out.contains("Nothing to do"), "{out}");
+    assert_eq!(snapshot(&dir), once);
+}
+
+/// VISION-1: a mission lists the goals that serve it.
+#[test]
+fn show_a_mission_lists_its_goals() {
+    let (code, out) = plumb(&["show", "MISSION-PAID", &shopfront()]);
+    assert_eq!(code, 0, "{out}");
+    assert!(out.contains("Nothing stands between a full cart and a paid order."));
+    assert!(out.contains("serves    GROW-ORDERS"), "{out}");
+    assert!(out.contains("serves    FEWER-FAILED"), "{out}");
 }

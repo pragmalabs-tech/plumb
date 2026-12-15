@@ -30,8 +30,9 @@ Usage:
                                   a ready prompt for Claude for that issue
   plumb rehash  <RULE> [PATH]     record the current hash of a rule's source
   plumb next-id <PREFIX> [PATH]   the next free spec number
-  plumb migrate [PATH]            move intent from whys and whats to goals,
-                                  features and specs (only files in intent/)
+  plumb migrate [PATH]            bring an older repo to the current format:
+                                  goals, features, specs and a vision to fill
+                                  in (only files in intent/)
   plumb still   <CODE> <FILE> <IDS|-> [PATH]
                                   for a Claude Code Stop hook: asks Claude to
                                   keep going while that issue is still reported
@@ -349,7 +350,7 @@ fn run(cmd: Cmd) -> Result<ExitCode, String> {
             if m.is_empty() {
                 w(writeln!(
                     out,
-                    "Already in the goals, features and specs layout."
+                    "Nothing to do: already in the current format."
                 ))?;
                 return Ok(ExitCode::SUCCESS);
             }
@@ -360,11 +361,18 @@ fn run(cmd: Cmd) -> Result<ExitCode, String> {
                 m.moves.len(),
                 m.writes.len()
             ))?;
-            let toml = std::fs::read_to_string(path.join("intent.toml")).unwrap_or_default();
-            if toml.contains("orphan-goal") {
+            if m.writes.iter().any(|(p, _)| p.ends_with("/vision.md")) {
                 w(writeln!(
                     out,
-                    "intent.toml names orphan-goal: rename it to orphan-goal (plumb only changes files in intent/)."
+                    "Every goal is under one starting mission. Write your vision and missions in {}/vision.md.",
+                    ws.config().root
+                ))?;
+            }
+            let toml = std::fs::read_to_string(path.join("intent.toml")).unwrap_or_default();
+            if toml.contains("orphan-why") {
+                w(writeln!(
+                    out,
+                    "intent.toml names orphan-why: rename it to orphan-goal (plumb only changes files in intent/)."
                 ))?;
             }
             Ok(ExitCode::SUCCESS)
@@ -470,6 +478,7 @@ fn print_show(out: &mut impl Write, g: &Graph, n: &Node) -> std::io::Result<()> 
     let text = match &n.data {
         NodeData::Spec(w) => Some(w.text.as_str()),
         NodeData::Rule(r) => Some(r.text.as_str()),
+        NodeData::Mission(m) => Some(m.text.as_str()),
         _ => n.title.as_deref(),
     };
     if let Some(t) = text {

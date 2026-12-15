@@ -4,6 +4,7 @@ metric: share of specs built each month that were agreed by a person before thei
 target: 100% from 2027-01-01
 now: 0% (0 of 132 built specs were ever agreed; specs go from idea to built)
 owner: hien
+mission: MISSION-DECIDE
 ---
 
 # Steer the product by its specs

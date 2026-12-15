@@ -8,7 +8,10 @@ const STATUSES: &str = "# Statuses\n\n## Statuses\n\n- **idea** Proposed.\n- **a
 const GLOSSARY: &str = "# Glossary\n\n## How words\n\nWords about how.\n\n- Redis, cache, table\n";
 const JOURNEYS: &str = "# Journeys\n\n- **checkout** Cart to paid.\n";
 const RULES: &str = "# Rules\n\n## Rules\n\n- **RULE-VAT** Prices include VAT.\n";
-const WHY: &str = "---\nid: GROW\nmetric: orders\ntarget: +10%\n---\n\n# Grow\n";
+const VISION: &str =
+    "# Vision\n\nPeople buy with ease.\n\n## Missions\n\n1. **MISSION-PAID** Carts get paid.\n";
+const WHY: &str =
+    "---\nid: GROW\nmetric: orders\ntarget: +10%\nmission: MISSION-PAID\n---\n\n# Grow\n";
 const LEDGER_HEAD: &str = "# Ledger\n\n| Spec | Status | Since | Evidence |\n|---|---|---|---|\n";
 
 /// A clean repo, with the feature file's `## What` body and the ledger rows given.
@@ -34,6 +37,7 @@ fn repo(whats: &str, rows: &str, extra: &[(&str, &str)]) -> Vec<(String, String)
             "intent/_foundation/status.md".to_owned(),
             format!("{LEDGER_HEAD}{rows}"),
         ),
+        ("intent/vision.md".to_owned(), VISION.to_owned()),
         ("intent/goals/grow.md".to_owned(), WHY.to_owned()),
         ("intent/features/f.md".to_owned(), feature),
     ];
@@ -409,7 +413,7 @@ mod orphans {
     fn why_no_feature_serves() {
         let other = [(
             "intent/goals/lonely.md",
-            "---\nid: LONELY\nmetric: m\ntarget: t\n---\n# L\n",
+            "---\nid: LONELY\nmetric: m\ntarget: t\nmission: MISSION-PAID\n---\n# L\n",
         )];
         let whats = format!("{OK_WHAT}\nSee #LONELY.\n");
         let got = issues(&repo(&whats, "", &other));
@@ -855,4 +859,66 @@ fn last_ledger_row_wins() {
     assert_eq!(&*s.status, "built");
     assert_eq!(s.status_since.as_deref(), Some("2026-01-05"));
     assert_eq!(s.evidence, ["PR #3"]);
+}
+
+mod vision {
+    use super::*;
+
+    fn goal(id: &str, mission: &str) -> String {
+        format!("---\nid: {id}\nmetric: m\ntarget: t\n{mission}---\n\n# {id}\n")
+    }
+
+    /// VISION-2: a goal with no mission, and one naming a mission that doesn't exist, are one
+    /// error each; a mission no goal serves is one warning.
+    #[test]
+    fn goals_name_a_mission() {
+        let files = repo(OK_WHAT, "", &[]);
+        assert_eq!(issues(&files), vec![]);
+
+        let none = goal("GROW", "");
+        let files = repo(OK_WHAT, "", &[("intent/goals/grow.md", &none)]);
+        assert_eq!(
+            issues(&files),
+            vec![
+                (Code::NoMission, "intent/goals/grow.md".into(), 1, 1),
+                (Code::OrphanMission, "intent/vision.md".into(), 7, 1),
+            ]
+        );
+
+        let wrong = goal("GROW", "mission: MISSION-X\n");
+        let files = repo(OK_WHAT, "", &[("intent/goals/grow.md", &wrong)]);
+        assert_eq!(
+            issues(&files),
+            vec![
+                (Code::BrokenLink, "intent/goals/grow.md".into(), 5, 10),
+                (Code::OrphanMission, "intent/vision.md".into(), 7, 1),
+            ]
+        );
+    }
+
+    /// A goal isn't a mission, and two missions mean two goals.
+    #[test]
+    fn a_mission_is_one_mission() {
+        for m in ["mission: GROW\n", "mission: [MISSION-PAID, MISSION-B]\n"] {
+            let g = goal("GROW", m);
+            let files = repo(OK_WHAT, "", &[("intent/goals/grow.md", &g)]);
+            let found = issues(&files);
+            assert_eq!(found.len(), 2, "{m}: {found:?}");
+        }
+    }
+
+    #[test]
+    fn a_vision_nobody_wrote_is_a_warning() {
+        let marked = format!("{}\n\n{VISION}", crate::file::UNWRITTEN);
+        for v in [
+            marked.as_str(),
+            "## Missions\n\n1. **MISSION-PAID** Paid.\n",
+        ] {
+            let files = repo(OK_WHAT, "", &[("intent/vision.md", v)]);
+            assert_eq!(
+                issues(&files),
+                vec![(Code::UnwrittenVision, "intent/vision.md".into(), 1, 1)]
+            );
+        }
+    }
 }

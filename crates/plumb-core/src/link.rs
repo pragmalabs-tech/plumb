@@ -158,6 +158,12 @@ pub fn build(
         }
     }
     for p in doc_ids.keys() {
+        if nodes
+            .iter()
+            .any(|n| n.kind == NodeKind::Vision && *n.id == **p)
+        {
+            continue; // the vision's own node has this ID
+        }
         nodes.push(Node {
             kind: NodeKind::Doc,
             id: p.as_str().into(),
@@ -183,11 +189,12 @@ pub fn build(
             | NodeKind::Feature
             | NodeKind::Spec
             | NodeKind::Rule
-            | NodeKind::Decision => &mut index.ids,
+            | NodeKind::Decision
+            | NodeKind::Mission => &mut index.ids,
             NodeKind::Design => &mut index.designs,
             NodeKind::Component => &mut index.components,
             NodeKind::Journey => &mut index.journeys,
-            NodeKind::Doc => continue,
+            NodeKind::Doc | NodeKind::Vision => continue,
         };
         if let Some(&first) = map.get(&n.id) {
             if n.kind != NodeKind::Journey {
@@ -214,6 +221,14 @@ pub fn build(
     }
 
     // Resolve refs.
+    let has_vision = nodes.iter().any(|n| n.kind == NodeKind::Vision);
+    let is_mission = |id: &Id| {
+        index
+            .ids
+            .get(id)
+            .and_then(|&i| nodes.get(i))
+            .is_some_and(|n| n.kind == NodeKind::Mission)
+    };
     let mut edges = Vec::new();
     for f in files.values() {
         for r in &f.refs {
@@ -223,6 +238,7 @@ pub fn build(
                 }
                 Target::Design(d) => index.designs.contains_key(d).then(|| d.clone()),
                 Target::Journey(j) => index.journeys.contains_key(j).then(|| j.clone()),
+                Target::Mission(m) => is_mission(m).then(|| m.clone()),
                 Target::Component(c) => index.components.contains_key(c).then(|| c.clone()),
                 Target::Doc(Ok(p)) => doc_ids.contains_key(p).then(|| p.as_str().into()),
                 Target::Doc(Err(_)) => None,
@@ -236,7 +252,10 @@ pub fn build(
                     at: Some(r.pos),
                 }),
                 None => {
-                    if matches!(r.target, Target::SoftId(_)) {
+                    // With no vision there are no missions: `no-vision` says so once (VISION-3).
+                    if matches!(r.target, Target::SoftId(_))
+                        || (!has_vision && matches!(r.target, Target::Mission(_)))
+                    {
                         continue;
                     }
                     let message = broken_message(config, &r.written, &r.target);
@@ -306,7 +325,7 @@ fn broken_message(config: &Config, written: &str, target: &Target) -> String {
     match target {
         Target::Id(id) | Target::SoftId(id) => {
             format!(
-                "{written} points at nothing: no goal, feature, spec, rule or decision is called {id}."
+                "{written} points at nothing: no goal, feature, spec, rule, decision or mission is called {id}."
             )
         }
         Target::Design(d) => format!(
@@ -315,6 +334,12 @@ fn broken_message(config: &Config, written: &str, target: &Target) -> String {
         ),
         Target::Journey(j) => {
             format!("{written}: there is no journey called {j} in journeys.md.")
+        }
+        Target::Mission(m) => {
+            format!(
+                "{written}: there is no mission called {m} in {}/vision.md.",
+                config.root
+            )
         }
         Target::Component(c) => {
             let name = c

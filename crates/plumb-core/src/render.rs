@@ -543,9 +543,11 @@ pub fn render(
             continue;
         }
         let (to, label) = match &r.target {
-            Target::Id(id) | Target::Journey(id) | Target::Design(id) | Target::Component(id) => {
-                (node_link(graph, id), id.to_string())
-            }
+            Target::Id(id)
+            | Target::Journey(id)
+            | Target::Design(id)
+            | Target::Component(id)
+            | Target::Mission(id) => (node_link(graph, id), id.to_string()),
             Target::SoftId(id) => match node_link(graph, id) {
                 Some(to) => (Some(to), id.to_string()),
                 None => continue,

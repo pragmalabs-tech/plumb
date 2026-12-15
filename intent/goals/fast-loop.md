@@ -4,6 +4,7 @@ metric: minutes from opening a repo to a lint issue fixed and re-checked
 target: under 5 min on examples/shopfront by 2027-03-31
 now: not measured yet (the app can do the whole loop since M6; nobody has timed it)
 owner: hien
+mission: MISSION-DECIDE
 ---
 
 # Fix intent problems in minutes

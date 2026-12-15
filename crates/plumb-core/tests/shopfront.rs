@@ -120,3 +120,28 @@ fn never_panics_on_truncated_files() {
     }
     assert!(parsed > 1000);
 }
+
+/// VISION-1: the vision, three missions in the written order, and what we won't do.
+#[test]
+fn vision_is_read() {
+    let ws = Workspace::open(&shopfront()).unwrap();
+    let g = serde_json::to_value(ws.graph()).unwrap();
+    let node = |kind: &str| {
+        g["nodes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|n| n["kind"] == kind)
+            .cloned()
+            .collect::<Vec<_>>()
+    };
+    let v = &node("vision")[0];
+    assert!(v["summary"].as_str().unwrap().starts_with("Anyone can buy"));
+    assert_eq!(
+        v["missions"],
+        serde_json::json!(["MISSION-PAID", "MISSION-START", "MISSION-CALM"])
+    );
+    assert_eq!(v["not_doing"].as_array().unwrap().len(), 2);
+    let orders: Vec<_> = node("mission").iter().map(|m| m["order"].clone()).collect();
+    assert_eq!(orders, [1, 2, 3]);
+}

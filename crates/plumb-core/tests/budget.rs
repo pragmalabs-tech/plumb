@@ -17,11 +17,17 @@ fn repo(n_features: usize) -> Vec<(String, String)> {
             "# J\n\n- **checkout** Cart to paid.\n".to_owned(),
         ),
     ];
+    files.push((
+        "intent/vision.md".to_owned(),
+        "# V\n\nWhy.\n\n## Missions\n\n1. **M1** One.\n".to_owned(),
+    ));
     let whys = n_features / 4 + 1;
     for w in 0..whys {
         files.push((
             format!("intent/goals/w{w}.md"),
-            format!("---\nid: W{w}\nmetric: m\ntarget: t\n---\n\n# Why {w}\n\nA result.\n"),
+            format!(
+                "---\nid: W{w}\nmetric: m\ntarget: t\nmission: M1\n---\n\n# Why {w}\n\nA result.\n"
+            ),
         ));
     }
     for f in 0..n_features {
@@ -43,7 +49,7 @@ fn repo(n_features: usize) -> Vec<(String, String)> {
 
 #[test]
 fn incremental_update_of_500_files() {
-    let files = repo(398); // 398 features + 100 whys + 2 foundation files
+    let files = repo(398); // 398 features + 100 whys + 2 foundation files + the vision
     assert!(files.len() >= 500);
     let pairs: Vec<(&str, &str)> = files
         .iter()

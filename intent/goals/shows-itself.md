@@ -4,6 +4,7 @@ metric: items of the presence checklist in place, each with a check (logo, app i
 target: 7 of 7 by 2027-01-31
 now: 0 of 7 (no logo, Plumb.app has the blank icon, the README has no picture, 2026-12-11)
 owner: hien
+mission: MISSION-EASY
 ---
 
 # Plumb shows what it is at a glance

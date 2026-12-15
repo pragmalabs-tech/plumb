@@ -2,7 +2,7 @@
 
 # Intent rules for agents
 
-`intent/` holds this product's intent in the intent format: goals in `intent/goals/`, features and their specs in `intent/features/`, rules in `intent/_foundation/rules.md`, status in the ledger `intent/_foundation/status.md`. Plumb reads these files; `plumb` is its command line.
+`intent/` holds this product's intent in the intent format: the vision and its missions, in order of importance, in `intent/vision.md`, goals in `intent/goals/`, features and their specs in `intent/features/`, rules in `intent/_foundation/rules.md`, status in the ledger `intent/_foundation/status.md`. Plumb reads these files; `plumb` is its command line.
 
 ## When building a spec
 

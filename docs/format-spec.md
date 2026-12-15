@@ -1,4 +1,4 @@
-# Intent format, v0.2
+# Intent format, v0.3
 
 This is the contract between the files people and agents write, and the parser that reads them. The parser, the CLI, CI and the app all use one engine and must agree with this document. When code and this document disagree, fix one of them in the same change.
 
@@ -6,12 +6,13 @@ The worked example is `examples/shopfront/`. Its expected lint output is `exampl
 
 ## 1. Ideas in one paragraph
 
-A repo keeps its **intent** next to its code, in plain files under `intent/`. A **goal** is a result the business wants, with a number: the business idea. A **feature** file groups **specs** and says which goals it serves. A **spec** is one thing that should be true for a user, with a **Done when** check: the product spec. **Rules** apply across features. **Designs** are plain HTML files that show the states of a spec. **Status** (idea → agreed → built → live) is never typed next to a spec; it lives in one ledger, and every change needs evidence. Links can be written from one side only; the parser computes the reverse.
+A repo keeps its **intent** next to its code, in plain files under `intent/`. The **vision** says what the product is for, with its **missions** in order of importance. A **goal** is a result the business wants, with a number: the business idea. It serves one mission. A **feature** file groups **specs** and says which goals it serves. A **spec** is one thing that should be true for a user, with a **Done when** check: the product spec. **Rules** apply across features. **Designs** are plain HTML files that show the states of a spec. **Status** (idea → agreed → built → live) is never typed next to a spec; it lives in one ledger, and every change needs evidence. Links can be written from one side only; the parser computes the reverse.
 
 ## 2. Folder layout
 
 ```
 intent/
+  vision.md         the vision, its missions in order, and what we won't do
   _foundation/
     statuses.md     the status list and what evidence each needs
     status.md       the ledger (one table)
@@ -44,6 +45,7 @@ Goal file:
 | `id` | yes | `UPPER-KEBAB`, unique across the repo |
 | `metric` | yes | what is measured |
 | `target` | yes | target value and date, free text |
+| `mission` | yes | the one mission this goal serves, from `vision.md` |
 | `now` | no | current value, free text |
 | `owner` | no | person |
 
@@ -69,6 +71,19 @@ Unknown keys are kept in the model and ignored by lint.
 
 A decision's body has three `##` sections: `## Question` (prose), `## Options` (a list, one option per top-level item) and `## Choice` (prose: the option chosen and why). A decision with no `## Choice`, or an empty one, is **open**. Specs point at a decision with `Decided by:`; a decision never lists its specs, the parser computes them.
 
+Vision file (`vision.md`, no frontmatter): the first paragraph after the title is the vision. `## Missions` is a list, most important first, where each item starts with a bold `UPPER-KEBAB` ID (`MISSION-` by convention). `## Not doing` lists what the product won't do.
+
+```markdown
+# Shopfront
+
+Anyone can buy what they came for in minutes, and trusts us with the next order.
+
+## Missions
+
+1. **MISSION-PAID** Nothing stands between a full cart and a paid order.
+2. **MISSION-START** A new customer is shopping within a minute.
+```
+
 ### 3.2 Document shape
 
 - The first `# Heading` is the title.
@@ -79,7 +94,8 @@ A decision's body has three `##` sections: `## Question` (prose), `## Options` (
 |---|---|---|
 | `## Purpose` | feature | prose, why this feature exists |
 | `## Specs` | feature | the list of specs |
-| `## Not doing` | feature | explicit non-goals, prose or list |
+| `## Missions` | vision | the list of missions, in order |
+| `## Not doing` | feature, vision | explicit non-goals, prose or list |
 | `## Notes` | any | free text; how-words and bare IDs are allowed here |
 | `## Retired` | feature | specs that are no longer true on purpose |
 | `## Problem` | goal | prose |
@@ -230,7 +246,7 @@ A list of bold lowercase names. `journey:` in frontmatter and lowercase hashtags
 }
 ```
 
-Edge kinds: `serves` (feature → goal), `contains` (feature → spec), `clashes`, `needs`, `follows`, `design` (spec → design), `shows` (design state → spec), `applies` (design state → rule), `uses` (design → component), `mentions` (any hashtag), `links` (Markdown link to a file), `source` (rule → doc), `decided` (spec → decision).
+Edge kinds: `serves` (feature → goal, goal → mission), `contains` (feature → spec), `clashes`, `needs`, `follows`, `design` (spec → design), `shows` (design state → spec), `applies` (design state → rule), `uses` (design → component), `mentions` (any hashtag), `links` (Markdown link to a file), `source` (rule → doc), `decided` (spec → decision).
 
 Lines and columns are 1-based, and columns count characters, not bytes. Every node and edge that came from text has a position.
 
@@ -256,6 +272,10 @@ Each issue has a stable `code`, a severity, a position, a one-sentence message t
 | `needs-later` | warning | A spec `Needs` a spec whose milestone comes after its own |
 | `unfollowed-rule` | warning, **off by default** | A rule that no spec `Follows` and no design applies |
 | `open-decision` | warning | A decision with no `## Choice` yet. The message counts the specs that name it in `Decided by:` |
+| `no-vision` | error | The repo has goals or features and no `vision.md`. Reported once, at the first goal |
+| `unwritten-vision` | warning | `vision.md` still has the `<!-- intent: unwritten -->` line that `plumb migrate` writes, or has no text under its title |
+| `no-mission` | error | A goal has no `mission:`, or names more than one |
+| `orphan-mission` | warning | A mission that no goal serves |
 | `old-layout` | error | The intent folder is in the v0.1 layout (`why/`, `what/`). It replaces every other issue (§11.22) |
 
 To silence one issue, put `<!-- intent: ignore <code> -->` on the line above it (in Markdown or HTML). Ignored issues are still listed in JSON, with `"ignored": true`.
@@ -330,3 +350,4 @@ These close gaps found by checking the spec against `examples/shopfront`. Each o
 22. **Goals, features and specs** (NAMING-1, decided by hien on 2026-12-10). Format v0.2 renames the v0.1 words so they read as a business idea and a product spec: `why/` → `goals/`, `what/` → `features/`, frontmatter `why:` → `goals:`, `## What` → `## Specs`, a feature's `## Why` → `## Purpose`, `data-what` → `data-spec`, the ledger column `What` → `Spec`, the commit trailer `What:` → `Spec:`, and `orphan-why` → `orphan-goal`. Only one layout is read. When any Markdown file sits directly in `why/` or `what/`, the first one gets a single `old-layout` error at 1:1 and every other issue is dropped, since nothing in such a repo is read. `plumb migrate` makes every rename above, changes only files under the intent folder, refuses to run when a new path is already taken, and finds nothing to do on a second run. It doesn't change `intent.toml`; it says so when that file names `orphan-why`.
 23. **Docs folders** (DOCS-1, DOCS-2). `docs` in `intent.toml` lists folders of docs, `["docs"]` by default. Tools may list their Markdown files and show them next to the intent; the parser reads a doc only when a link or a rule's `Source:` points at it, as before. A doc shown in Read gets its hashtags and relative links resolved like an intent file, but defines nothing and is never linted. A rule's `Source:` link points at the line of the heading its fragment names.
 24. **Decisions** (DECIDE-1..3). A Markdown file directly in `decisions/` is a decision (§3.1). Its ID shares the ID space of goals, features, specs and rules, so `Decided by:`, hashtags and `duplicate-id` work the same way. `## Options` items are kept as written, first line only. `## Choice` counts as missing when it has no text, so an empty heading is still open. An open decision is a warning, not an error: work can go on while a question waits, but it stays in Issues until someone chooses.
+25. **Vision and missions** (VISION-1..5, format v0.3). `vision.md` sits directly in the intent folder. Its node has the kind `vision` and its path as the ID, so it never takes an ID from a feature; missions have the kind `mission`, an `order` from 1, and share the ID space of goals and specs. `mission:` must name a mission: a goal's ID there is a `broken-link`. With no `vision.md`, only `no-vision` is reported, not each goal's missing or unknown mission. `plumb migrate` adds a `vision.md` marked `<!-- intent: unwritten -->` with one mission, `MISSION-MAIN`, and gives every goal without a mission that one. A `vision.md` that exists is never changed.

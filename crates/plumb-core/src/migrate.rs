@@ -1,5 +1,5 @@
 //! `plumb migrate`: from the v0.1 layout (whys and whats) to goals, features and specs
-//! (format-spec §11.22, NAMING-3). Pure: it returns the moves and rewrites, and the caller
+//! (format-spec §11.22, NAMING-3), and a starting vision for a repo without one (VISION-4). Pure: it returns the moves and rewrites, and the caller
 //! applies them. Only files under the intent folder are touched, and a second run finds
 //! nothing to do.
 
@@ -26,6 +26,10 @@ impl Migration {
 pub fn plan<'a>(root: &str, files: impl IntoIterator<Item = (&'a str, &'a str)>) -> Migration {
     let files: Vec<(&str, &str)> = files.into_iter().collect();
     let mut m = Migration::default();
+    let vision = format!("{root}/vision.md");
+    // Any file there counts, so a vision someone wrote is never replaced.
+    let needs_vision = !files.iter().any(|(p, _)| *p == vision);
+    let mut has_intent = false;
     for &(path, text) in &files {
         let Some(rel) = path.strip_prefix(root).and_then(|r| r.strip_prefix('/')) else {
             continue;
@@ -46,12 +50,47 @@ pub fn plan<'a>(root: &str, files: impl IntoIterator<Item = (&'a str, &'a str)>)
             }
             m.moves.push((path.into(), new_path.as_str().into()));
         }
-        let new_text = rewrite(text, kind);
+        has_intent |= new_path.starts_with(&format!("{root}/goals/"))
+            || new_path.starts_with(&format!("{root}/features/"));
+        let mut new_text = rewrite(text, kind);
+        if needs_vision && new_path.starts_with(&format!("{root}/goals/")) {
+            new_text = with_mission(&new_text);
+        }
         if new_text != text {
             m.writes.push((new_path.as_str().into(), new_text));
         }
     }
+    if needs_vision && has_intent {
+        m.writes.push((vision.as_str().into(), starting_vision()));
+    }
     m
+}
+
+const FIRST_MISSION: &str = "MISSION-MAIN";
+
+fn starting_vision() -> String {
+    format!(
+        "{}\n\n# Vision\n\nWhat is this product for, and who is it for? Write it here in a sentence or two, then remove the first line.\n\n## Missions\n\n1. **{FIRST_MISSION}** The most important thing to get right. Rename it, add the others below in order, and change `mission:` in each goal to match.\n\n## Not doing\n",
+        crate::file::UNWRITTEN
+    )
+}
+
+/// The goal with `mission:` as the last frontmatter key, unless it already names one.
+fn with_mission(text: &str) -> String {
+    let mut at = 0;
+    for (n, line) in text.split_inclusive('\n').enumerate() {
+        let body = line.trim_end_matches(['\n', '\r']);
+        if n == 0 && body != "---" || body.starts_with("mission:") {
+            break;
+        }
+        if n > 0 && body == "---" {
+            let end = line.get(body.len()..).unwrap_or("\n");
+            let (head, tail) = text.split_at(at);
+            return format!("{head}mission: {FIRST_MISSION}{end}{tail}");
+        }
+        at += line.len();
+    }
+    text.to_owned()
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -169,8 +208,12 @@ mod tests {
                 "---\nid: F\ngoals: [W]\nmilestone: M1\n---\n\n# F\n\nOne line.\n\n## Purpose\n\nBecause.\n\n```md\n## What\n```\n\n## Specs\n\n- **F-1** A thing. See [w](../goals/w.md).\n  - Done when: it works.\n<!-- intent: ignore orphan-goal -->\n"
             )
         );
-        // A goal's own text has nothing to rename.
-        assert_eq!(text("intent/goals/w.md"), None);
+        // A goal's own text has nothing to rename; it gets the starting mission (VISION-4).
+        assert_eq!(
+            text("intent/goals/w.md").map(|t| t.lines().nth(4)),
+            Some(Some("mission: MISSION-MAIN"))
+        );
+        assert!(text("intent/vision.md").is_some_and(|t| t.starts_with(crate::file::UNWRITTEN)));
         assert_eq!(
             text("intent/_foundation/status.md").map(|t| t.lines().nth(2)),
             Some(Some("| Spec | Status | Since | Evidence |"))
@@ -215,6 +258,8 @@ mod tests {
                 .map_or(t, |(_, t)| t);
             after.push((to.to_owned(), text.to_owned()));
         }
+        let vision = m.writes.iter().find(|(w, _)| &**w == "intent/vision.md");
+        after.push(("intent/vision.md".to_owned(), vision.unwrap().1.clone()));
         let again = plan(
             "intent",
             after.iter().map(|(p, t)| (p.as_str(), t.as_str())),

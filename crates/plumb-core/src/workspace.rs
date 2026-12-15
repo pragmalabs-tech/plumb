@@ -470,10 +470,16 @@ mod tests {
 
     #[test]
     fn update_reparses_one_file() {
-        let mut ws = Workspace::in_memory(&[(
-            "intent/goals/a.md",
-            "---\nid: A\nmetric: m\ntarget: t\n---\n# A\n",
-        )]);
+        let mut ws = Workspace::in_memory(&[
+            (
+                "intent/goals/a.md",
+                "---\nid: A\nmetric: m\ntarget: t\nmission: M\n---\n# A\n",
+            ),
+            (
+                "intent/vision.md",
+                "# V\n\nWhy.\n\n## Missions\n\n1. **M** One.\n",
+            ),
+        ]);
         assert_eq!(ws.graph().issues.len(), 1); // orphan-goal
         ws.update(
             "intent/features/f.md",

@@ -31,6 +31,10 @@ pub enum NodeKind {
     Doc,
     /// A decision record in `decisions/` (DECIDE-1).
     Decision,
+    /// The product's vision, `vision.md` (VISION-1). Its ID is the file's path.
+    Vision,
+    /// One mission in the vision. Goals name the one they serve (VISION-2).
+    Mission,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -59,6 +63,8 @@ pub enum NodeData {
     Design(DesignData),
     Component(ComponentData),
     Decision(DecisionData),
+    Vision(VisionData),
+    Mission(MissionData),
     /// Journeys and docs carry nothing beyond the common fields.
     None(Empty),
 }
@@ -87,8 +93,29 @@ impl DecisionData {
     }
 }
 
+/// The vision itself is the node's `summary`: the first paragraph after the title.
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+pub struct VisionData {
+    /// In the written order, the most important first.
+    pub missions: Vec<Id>,
+    pub not_doing: Vec<String>,
+    /// Made by `plumb migrate` and not yet written by a person (VISION-4).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub unwritten: bool,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+pub struct MissionData {
+    pub text: String,
+    /// 1 is the most important.
+    pub order: u32,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 pub struct GoalData {
+    /// The mission this goal serves.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mission: Option<Id>,
     /// `metric`, `target`, `now`, `owner` and any unknown frontmatter keys.
     pub fields: BTreeMap<String, String>,
 }
@@ -159,7 +186,7 @@ pub struct ComponentData {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum EdgeKind {
-    /// feature → why
+    /// feature → goal, and goal → mission
     Serves,
     /// feature → what
     Contains,
@@ -225,10 +252,14 @@ pub enum Code {
     UnfollowedRule,
     OldLayout,
     OpenDecision,
+    NoVision,
+    UnwrittenVision,
+    NoMission,
+    OrphanMission,
 }
 
 impl Code {
-    pub const ALL: [Code; 17] = [
+    pub const ALL: [Code; 21] = [
         Code::Parse,
         Code::DuplicateId,
         Code::BrokenLink,
@@ -246,6 +277,10 @@ impl Code {
         Code::UnfollowedRule,
         Code::OldLayout,
         Code::OpenDecision,
+        Code::NoVision,
+        Code::UnwrittenVision,
+        Code::NoMission,
+        Code::OrphanMission,
     ];
 
     pub fn as_str(self) -> &'static str {
@@ -267,6 +302,10 @@ impl Code {
             Code::UnfollowedRule => "unfollowed-rule",
             Code::OldLayout => "old-layout",
             Code::OpenDecision => "open-decision",
+            Code::NoVision => "no-vision",
+            Code::UnwrittenVision => "unwritten-vision",
+            Code::NoMission => "no-mission",
+            Code::OrphanMission => "orphan-mission",
         }
     }
 
@@ -286,7 +325,9 @@ impl Code {
             | Code::BrokenLink
             | Code::Clash
             | Code::UnknownStatus
-            | Code::OldLayout => Severity::Error,
+            | Code::OldLayout
+            | Code::NoVision
+            | Code::NoMission => Severity::Error,
             _ => Severity::Warning,
         }
     }
@@ -377,7 +418,9 @@ mod tests {
                 "broken-link",
                 "clash",
                 "unknown-status",
-                "old-layout"
+                "old-layout",
+                "no-vision",
+                "no-mission"
             ]
         );
     }

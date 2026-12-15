@@ -4,6 +4,7 @@ metric: failed payments
 target: under 2% by 2027-02-28
 now: 3.1%
 owner: hien
+mission: MISSION-PAID
 ---
 
 # Fewer failed payments

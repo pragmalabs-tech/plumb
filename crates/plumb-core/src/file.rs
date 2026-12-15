@@ -13,12 +13,13 @@ use crate::ids::{self, TagKind};
 use crate::md::{self, FrontValue, Md};
 use crate::model::{
     Code, ComponentData, DecisionData, DesignData, DesignState, EdgeKind, FeatureData, GoalData,
-    Id, Issue, Node, NodeData, NodeKind, RelPath, SpecData,
+    Id, Issue, MissionData, Node, NodeData, NodeKind, RelPath, SpecData, VisionData,
 };
 use crate::text::{LineIndex, Pos};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FileKind {
+    Vision,
     Goal,
     Feature,
     Decision,
@@ -41,6 +42,7 @@ impl FileKind {
         };
         let parts: Vec<&str> = rel.split('/').collect();
         match parts.as_slice() {
+            ["vision.md"] => FileKind::Vision,
             ["_foundation", "statuses.md"] => FileKind::Statuses,
             ["_foundation", "status.md"] => FileKind::Ledger,
             ["_foundation", "rules.md"] => FileKind::Rules,
@@ -65,6 +67,8 @@ pub enum Target {
     SoftId(Id),
     Design(Id),
     Journey(Id),
+    /// Must resolve to a mission in `vision.md`.
+    Mission(Id),
     Component(Id),
     /// A file, as a repo-relative path. `Err` holds a link that leaves the repo.
     Doc(Result<String, String>),
@@ -203,6 +207,7 @@ pub fn parse_file(path: &str, text: &str, config: &Config) -> FileModel {
         _ => {
             let md = Md::parse(text);
             match kind {
+                FileKind::Vision => vision(text, &md, &ix, &mut file),
                 FileKind::Goal => goal(text, &md, &ix, &mut file),
                 FileKind::Feature => feature(text, &md, &ix, &mut file),
                 FileKind::Decision => decision(text, &md, &ix, &mut file),
@@ -356,6 +361,17 @@ fn goal(text: &str, md: &Md, ix: &LineIndex, file: &mut FileModel) {
     let Some((id, _)) = front.scalar("id") else {
         return;
     };
+    // A list is two missions, so it is two goals: treated as naming none (VISION-2).
+    let mission = front.scalar("mission").filter(|(m, _)| !m.is_empty());
+    if let Some((m, pos)) = mission {
+        file.refs.push(Ref {
+            from: id.into(),
+            kind: EdgeKind::Serves,
+            target: Target::Mission(m.into()),
+            pos,
+            written: format!("mission: {m}"),
+        });
+    }
     file.nodes.push(Node {
         kind: NodeKind::Goal,
         id: id.into(),
@@ -364,9 +380,66 @@ fn goal(text: &str, md: &Md, ix: &LineIndex, file: &mut FileModel) {
         file: file.path.clone(),
         span: whole(text, ix),
         data: NodeData::Goal(GoalData {
-            fields: other_fields(front, &["id"]),
+            mission: mission.map(|(m, _)| m.into()),
+            fields: other_fields(front, &["id", "mission"]),
         }),
     });
+}
+
+/// The line `plumb migrate` puts in a vision nobody has written yet (VISION-4).
+pub const UNWRITTEN: &str = "<!-- intent: unwritten -->";
+
+/// `vision.md` (VISION-1): the vision is the paragraph after the title, `## Missions` lists
+/// bold IDs with the most important first, and `## Not doing` what the product won't do.
+fn vision(text: &str, md: &Md, ix: &LineIndex, file: &mut FileModel) {
+    let mut missions: Vec<Node> = Vec::new();
+    for item in md.items_in("missions") {
+        let (line, at) = md::item_line(text, item);
+        let Some((label, label_at, rest, _)) = md::bold_label(&line, at) else {
+            continue;
+        };
+        if !ids::is_upper_kebab(&label) {
+            file.issue(
+                Code::Parse,
+                ix.pos(label_at),
+                format!(
+                    "**{label}** isn't a valid mission ID. Use UPPER-KEBAB, like MISSION-TRUST."
+                ),
+                vec![],
+            );
+            continue;
+        }
+        missions.push(Node {
+            kind: NodeKind::Mission,
+            id: label.as_str().into(),
+            title: None,
+            summary: None,
+            file: file.path.clone(),
+            span: Some(ix.span(item.range.clone())),
+            data: NodeData::Mission(MissionData {
+                text: rest,
+                order: u32::try_from(missions.len() + 1).unwrap_or(u32::MAX),
+            }),
+        });
+    }
+    let not_doing = md
+        .items_in("not doing")
+        .map(|i| md::item_line(text, i).0)
+        .collect();
+    file.nodes.push(Node {
+        kind: NodeKind::Vision,
+        id: file.path.clone(),
+        title: md.title().map(|h| h.text.clone()),
+        summary: md.summary.clone(),
+        file: file.path.clone(),
+        span: whole(text, ix),
+        data: NodeData::Vision(VisionData {
+            missions: missions.iter().map(|n| n.id.clone()).collect(),
+            not_doing,
+            unwritten: text.contains(UNWRITTEN) || md.summary.is_none(),
+        }),
+    });
+    file.nodes.extend(missions);
 }
 
 /// A decision record (format-spec §2): `id`, `decided_by` and `date` in the frontmatter,

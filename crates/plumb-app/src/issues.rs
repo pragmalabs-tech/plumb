@@ -254,6 +254,10 @@ fn code_title(c: Code) -> &'static str {
         Code::UnfollowedRule => "Rules nothing follows",
         Code::OldLayout => "Old layout",
         Code::OpenDecision => "Open decisions",
+        Code::NoVision => "No vision",
+        Code::UnwrittenVision => "Vision not written yet",
+        Code::NoMission => "Goals with no mission",
+        Code::OrphanMission => "Missions with no goal",
     }
 }
 

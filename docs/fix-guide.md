@@ -368,3 +368,80 @@ Read it and the specs that name it in Decided by:. Compare the options in a shor
 Files: {{files}}
 {{rules}}
 ```
+
+## no-vision
+
+**Means:** the repo has goals or features but no `vision.md`, so nothing says where the product is going or which goals matter most.
+
+**Fix:** Run `plumb migrate`, then write the vision and missions in `vision.md`.
+
+Ways to fix:
+1. Run `plumb migrate`. It adds a starting `vision.md` and puts every goal under one mission. Nothing outside the intent folder changes.
+2. Write the vision, list the missions with the most important first, and point each goal at one.
+
+Never: invent the vision. It is the owner's to write.
+
+```text
+{{message}}
+Run `plumb migrate`. Then read the goals and propose a vision in one or two sentences and two to four missions in order, with the goals each one covers. Ask me to agree before you write them.
+Files: {{files}}
+{{rules}}
+```
+
+## unwritten-vision
+
+**Means:** `vision.md` is still the starting text that `plumb migrate` wrote, or it has no text under its title.
+
+**Fix:** Write the vision and missions in `vision.md`, then remove the `intent: unwritten` line.
+
+Ways to fix:
+1. Write one or two sentences that say what the product is for, list the missions in order, and point each goal at one.
+
+Never: remove the line and leave the starting text.
+
+```text
+{{message}}
+Read the goals and features. Propose a vision in one or two sentences, two to four missions in order with the goals each one covers, and what the product won't do. Ask me to agree before you write them.
+Files: {{files}}
+{{rules}}
+```
+
+## no-mission
+
+**Means:** a goal doesn't name the mission it serves, so nothing says how much it matters.
+
+**Fix:** Add `mission:` to the goal's frontmatter with the one mission it serves.
+
+Ways to fix:
+1. Name the mission from `vision.md` that the goal moves forward.
+2. If it serves two, split it into two goals.
+3. If it serves none, ask the owner whether to drop the goal or change the vision.
+
+Never: add a mission only to hold this goal.
+
+```text
+{{id}} names no mission.
+Read vision.md and the goal. Say which mission it serves and why, or that it fits none, and ask me before you edit.
+Files: {{files}}
+{{rules}}
+```
+
+## orphan-mission
+
+**Means:** no goal serves this mission, so nothing measures it.
+
+**Fix:** Add a goal with a number for this mission, or drop the mission.
+
+Ways to fix:
+1. Write a goal with a metric and a target that shows the mission is being met.
+2. Point an existing goal at it, if that goal fits it better.
+3. Remove the mission if it no longer matters.
+
+Never: point a goal at it that doesn't move it.
+
+```text
+No goal serves {{id}}.
+Read vision.md and the goals. Propose one goal with a metric that can be measured, or say why the mission should go, and ask me to choose. Leave the target for me to set.
+Files: {{files}}
+{{rules}}
+```

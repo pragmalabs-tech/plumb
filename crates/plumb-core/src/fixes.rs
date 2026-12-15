@@ -185,7 +185,7 @@ pub fn agent_rules(root: &str) -> String {
 
 # Intent rules for agents
 
-`{root}/` holds this product's intent in the intent format: goals in `{root}/goals/`, features and their specs in `{root}/features/`, rules in `{root}/_foundation/rules.md`, status in the ledger `{root}/_foundation/status.md`. Plumb reads these files; `plumb` is its command line.
+`{root}/` holds this product's intent in the intent format: the vision and its missions, in order of importance, in `{root}/vision.md`, goals in `{root}/goals/`, features and their specs in `{root}/features/`, rules in `{root}/_foundation/rules.md`, status in the ledger `{root}/_foundation/status.md`. Plumb reads these files; `plumb` is its command line.
 
 ## When building a spec
 

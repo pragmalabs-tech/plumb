@@ -19,6 +19,7 @@ pub fn run(ctx: &Ctx) -> Vec<Issue> {
     orphan_design(ctx, &mut out);
     orphan_goal(ctx, &mut out);
     open_decision(ctx, &mut out);
+    vision(ctx, &mut out);
     source_changed(ctx, &mut out);
     ledger(ctx, &mut out);
     retired_linked(ctx, &mut out);
@@ -239,6 +240,77 @@ fn orphan_goal(ctx: &Ctx, out: &mut Vec<Issue>) {
                 &n.file,
                 FILE_START,
                 format!("No feature lists {} in its goals:.", n.id),
+                vec![n.id.clone()],
+            ));
+        }
+    }
+}
+
+/// VISION-2, VISION-3, VISION-4: there is a vision a person wrote, every goal names one of its
+/// missions, and every mission has a goal.
+fn vision(ctx: &Ctx, out: &mut Vec<Issue>) {
+    let root = &ctx.config.root;
+    let Some(v) = ctx.nodes.iter().find(|n| n.kind == NodeKind::Vision) else {
+        // Reported once, at the first goal or feature, whatever else is missing because of it.
+        if let Some(f) = ctx
+            .files
+            .values()
+            .filter(|f| matches!(f.kind, FileKind::Goal | FileKind::Feature))
+            .min_by_key(|f| (f.kind != FileKind::Goal, f.path.clone()))
+        {
+            out.push(issue(
+                Code::NoVision,
+                &f.path,
+                FILE_START,
+                format!("This repo has no {root}/vision.md, so nothing says which goals matter most. Run `plumb migrate` to add one."),
+                vec![],
+            ));
+        }
+        return;
+    };
+    if let NodeData::Vision(d) = &v.data
+        && d.unwritten
+    {
+        out.push(issue(
+            Code::UnwrittenVision,
+            &v.file,
+            FILE_START,
+            "The vision isn't written yet. Write what the product is for and its missions, then remove the `intent: unwritten` line.".into(),
+            vec![],
+        ));
+    }
+    for n in ctx.nodes {
+        if let NodeData::Goal(g) = &n.data
+            && g.mission.is_none()
+        {
+            out.push(issue(
+                Code::NoMission,
+                &n.file,
+                FILE_START,
+                format!(
+                    "{} names no mission. Add `mission:` with the one mission it serves.",
+                    n.id
+                ),
+                vec![n.id.clone()],
+            ));
+        }
+    }
+    let served: HashSet<&Id> = ctx
+        .edges
+        .iter()
+        .filter(|e| e.kind == EdgeKind::Serves)
+        .map(|e| &e.to)
+        .collect();
+    for n in ctx.nodes.iter().filter(|n| n.kind == NodeKind::Mission) {
+        if !served.contains(&n.id) {
+            out.push(issue(
+                Code::OrphanMission,
+                &n.file,
+                n.span.map_or(FILE_START, |s| s.pos()),
+                format!(
+                    "No goal serves {}. Add a goal with `mission: {}`, or drop the mission.",
+                    n.id, n.id
+                ),
                 vec![n.id.clone()],
             ));
         }

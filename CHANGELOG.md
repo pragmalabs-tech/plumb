@@ -4,12 +4,17 @@ Every release of Plumb, newest first. Versions follow [semantic versioning](http
 
 ## Unreleased
 
+### Changed
+
+- **Intent format v0.3.** A repo has a vision, `intent/vision.md`, with its missions in order, and every goal names the one it serves with `mission:`. Run `plumb migrate` on an older repo: it adds a starting vision and changes only files in `intent/` (VISION-1..5). New lint codes: `no-vision`, `unwritten-vision`, `no-mission`, `orphan-mission`.
+
 ### Added
 
 - `plumb diff A..B` lists what changed in the intent between two versions in git: specs added, changed and retired, status moves, decisions and notes (STEER-2).
 
 ### Fixed
 
+- `plumb migrate` again says when `intent.toml` still names `orphan-why`.
 - A spec with several ledger rows takes its status from the last one, not the first, so a spec agreed and then built shows as built (FORMAT-4).
 
 ## [0.2.2] - 2026-12-12

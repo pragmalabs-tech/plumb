@@ -607,9 +607,10 @@
       "span": {
         "line": 1,
         "col": 1,
-        "end_line": 12,
+        "end_line": 13,
         "end_col": 1
       },
+      "mission": "MISSION-START",
       "fields": {
         "metric": "median time to a usable account",
         "now": "2m 40s",
@@ -626,9 +627,10 @@
       "span": {
         "line": 1,
         "col": 1,
-        "end_line": 16,
+        "end_line": 17,
         "end_col": 1
       },
+      "mission": "MISSION-PAID",
       "fields": {
         "metric": "failed payments",
         "now": "3.1%",
@@ -645,9 +647,10 @@
       "span": {
         "line": 1,
         "col": 1,
-        "end_line": 12,
+        "end_line": 13,
         "end_col": 1
       },
+      "mission": "MISSION-CALM",
       "fields": {
         "metric": "support tickets per 1,000 orders",
         "now": "12",
@@ -664,15 +667,77 @@
       "span": {
         "line": 1,
         "col": 1,
-        "end_line": 16,
+        "end_line": 17,
         "end_col": 1
       },
+      "mission": "MISSION-PAID",
       "fields": {
         "metric": "paid orders per week",
         "now": "+9%",
         "owner": "hien",
         "target": "+15% by 2027-03-31"
       }
+    },
+    {
+      "kind": "vision",
+      "id": "intent/vision.md",
+      "title": "Shopfront",
+      "summary": "Anyone can buy what they came for in minutes, and trusts us with the next order.",
+      "file": "intent/vision.md",
+      "span": {
+        "line": 1,
+        "col": 1,
+        "end_line": 15,
+        "end_col": 1
+      },
+      "missions": [
+        "MISSION-PAID",
+        "MISSION-START",
+        "MISSION-CALM"
+      ],
+      "not_doing": [
+        "Selling other shops' goods.",
+        "Our own delivery service."
+      ]
+    },
+    {
+      "kind": "mission",
+      "id": "MISSION-PAID",
+      "file": "intent/vision.md",
+      "span": {
+        "line": 7,
+        "col": 1,
+        "end_line": 8,
+        "end_col": 1
+      },
+      "text": "Nothing stands between a full cart and a paid order.",
+      "order": 1
+    },
+    {
+      "kind": "mission",
+      "id": "MISSION-START",
+      "file": "intent/vision.md",
+      "span": {
+        "line": 8,
+        "col": 1,
+        "end_line": 9,
+        "end_col": 1
+      },
+      "text": "A new customer is shopping within a minute.",
+      "order": 2
+    },
+    {
+      "kind": "mission",
+      "id": "MISSION-CALM",
+      "file": "intent/vision.md",
+      "span": {
+        "line": 9,
+        "col": 1,
+        "end_line": 11,
+        "end_col": 1
+      },
+      "text": "Customers solve common problems without writing to us.",
+      "order": 3
     }
   ],
   "edges": [
@@ -1083,6 +1148,38 @@
       "file": "intent/features/sign-in-google.md",
       "line": 22,
       "col": 1
+    },
+    {
+      "from": "FASTER-SIGNUP",
+      "to": "MISSION-START",
+      "kind": "serves",
+      "file": "intent/goals/faster-signup.md",
+      "line": 7,
+      "col": 10
+    },
+    {
+      "from": "FEWER-FAILED",
+      "to": "MISSION-PAID",
+      "kind": "serves",
+      "file": "intent/goals/fewer-failed-payments.md",
+      "line": 7,
+      "col": 10
+    },
+    {
+      "from": "FEWER-TICKETS",
+      "to": "MISSION-CALM",
+      "kind": "serves",
+      "file": "intent/goals/fewer-support-tickets.md",
+      "line": 7,
+      "col": 10
+    },
+    {
+      "from": "GROW-ORDERS",
+      "to": "MISSION-PAID",
+      "kind": "serves",
+      "file": "intent/goals/grow-paid-orders.md",
+      "line": 7,
+      "col": 10
     }
   ],
   "issues": [
