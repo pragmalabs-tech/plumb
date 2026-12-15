@@ -193,3 +193,6 @@ Plumb's own ledger. Until the GitHub Action exists, whoever lands the work adds 
 | VISION-3 | built | 2026-12-15 | commit 55e22f0 |
 | VISION-4 | built | 2026-12-15 | commit 55e22f0 |
 | VISION-5 | built | 2026-12-15 | commit 55e22f0 |
+| CHECKED-1 | built | 2026-12-15 | commit b54ab53 |
+| CHECKED-2 | built | 2026-12-15 | commit b54ab53 |
+| CHECKED-3 | built | 2026-12-15 | commit b54ab53 |
