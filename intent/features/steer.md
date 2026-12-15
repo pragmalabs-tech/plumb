@@ -20,6 +20,7 @@ When the builder writes a spec and builds it in one go, the spec describes what 
   - Follows: RULE-DETERMINISTIC
 - **STEER-2** `plumb diff A..B` lists the specs added, changed and retired, the status moves, and the new decisions and notes between two refs.
   - Done when: on this repo, the diff between two tagged versions matches a reviewed golden file, and the same refs always give byte-identical output.
+  - Checked by: test diff_matches_golden
   - Follows: RULE-DETERMINISTIC, RULE-ONE-ENGINE
 - **STEER-3** The app shows a What changed view of the same diff, for the owner to read on a pull request before the code diff.
   - Done when: the view for two refs lists exactly the entries of `plumb diff` for those refs, in the same order.
