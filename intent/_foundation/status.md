@@ -199,3 +199,5 @@ Plumb's own ledger. Until the GitHub Action exists, whoever lands the work adds 
 | STAGES-1 | built | 2026-12-15 | commit 7ffb8dc |
 | STAGES-2 | built | 2026-12-15 | commit 7ffb8dc |
 | STAGES-3 | built | 2026-12-15 | commit 7ffb8dc |
+| INBOX-1 | built | 2026-12-15 | commit fcbe82a |
+| INBOX-2 | built | 2026-12-15 | commit fcbe82a |
