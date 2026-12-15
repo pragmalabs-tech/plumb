@@ -166,7 +166,7 @@ A `## Statuses` list of bold names with an `Evidence:` sub-item. Default set: `i
 
 The first GFM table with the columns `Spec | Status | Since | Evidence`.
 
-- One row per spec that is past `idea`. A spec with no row is `idea`.
+- A row for each step past `idea`: `agreed`, then `built`. The last row for a spec is its status; earlier rows keep when each step happened. A spec with no row is `idea`.
 - `Since` is an ISO date.
 - Evidence forms in v1: `review PR #N`, `PR #N`, `commit SHA`, `deploy #N`. Several are allowed, separated by commas.
 - Status comes only from here. The parser never reads a status written next to a spec.

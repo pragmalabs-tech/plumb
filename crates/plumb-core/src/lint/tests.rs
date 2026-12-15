@@ -837,3 +837,22 @@ mod decisions {
         assert_eq!(codes(&files), vec![Code::BrokenLink]);
     }
 }
+
+/// FORMAT-4: rows are added as a spec moves on; the last one is its status.
+#[test]
+fn last_ledger_row_wins() {
+    let rows =
+        "| F-1 | agreed | 2026-01-01 | review PR #2 |\n| F-1 | built | 2026-01-05 | PR #3 |\n";
+    let files = repo(OK_WHAT, rows, &[]);
+    let pairs: Vec<(&str, &str)> = files
+        .iter()
+        .map(|(p, t)| (p.as_str(), t.as_str()))
+        .collect();
+    let ws = Workspace::in_memory(&pairs);
+    let Some(crate::model::NodeData::Spec(s)) = ws.graph().node("F-1").map(|n| &n.data) else {
+        panic!("no F-1")
+    };
+    assert_eq!(&*s.status, "built");
+    assert_eq!(s.status_since.as_deref(), Some("2026-01-05"));
+    assert_eq!(s.evidence, ["PR #3"]);
+}

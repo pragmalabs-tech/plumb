@@ -4,6 +4,10 @@ Every release of Plumb, newest first. Versions follow [semantic versioning](http
 
 ## Unreleased
 
+### Fixed
+
+- A spec with several ledger rows takes its status from the last one, not the first, so a spec agreed and then built shows as built (FORMAT-4).
+
 ## [0.2.2] - 2026-12-12
 
 ### Added

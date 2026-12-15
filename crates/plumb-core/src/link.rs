@@ -123,7 +123,8 @@ pub fn build(
         .collect();
     let mut row_of: HashMap<&str, &LedgerRow> = HashMap::new();
     for (_, row) in &ledger {
-        row_of.entry(&row.id).or_insert(row);
+        // Rows are added as a spec moves on, so the last one is where it stands (FORMAT-4).
+        row_of.insert(&row.id, row);
     }
 
     // Status of each what: from the ledger only (format-spec §5.2, §11.7).
