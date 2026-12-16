@@ -48,10 +48,11 @@ fn wish(two: &str) -> String {
     feature("WISH", "", &specs)
 }
 
-/// Two ideas, and SHOP, which is merged: LATER needs it and can be built, and OTHER-2 is linked to
-/// one of its specs.
+/// Two ideas, and SHOP, which is merged. LATER and NEXT need it and can be built. OTHER isn't agreed,
+/// and its specs are linked to SHOP's: one needs SHOP-1, one clashes with SHOP-2, and the third
+/// isn't linked. NEXT-1 names SHOP-1 in its sentence.
 fn product(name: &str) -> (PathBuf, Store, Acts) {
-    let files: [(&str, String); 10] = [
+    let files: [(&str, String); 11] = [
         (
             IDEA,
             "---\nid: IDEA-WISH\ndate: 2026-01-01\n---\n\nA wish list: “for later”.\n".into(),
@@ -70,8 +71,16 @@ fn product(name: &str) -> (PathBuf, Store, Acts) {
             feature(
                 "OTHER",
                 "",
-                &[("It is calm.", ""), ("It shows it.", "  - Clashes: SHOP-2\n")],
+                &[
+                    ("It is calm.", "  - Needs: SHOP-1\n"),
+                    ("It shows it.", "  - Clashes: SHOP-2\n"),
+                    ("It is small.", ""),
+                ],
             ),
+        ),
+        (
+            "intent/features/next.md",
+            feature("NEXT", "needs: [SHOP]\n", &[("It follows #SHOP-1 at once.", "")]),
         ),
         (
             "intent/vision.md",
@@ -88,7 +97,7 @@ fn product(name: &str) -> (PathBuf, Store, Acts) {
         ),
         (
             LEDGER,
-            "# L\n\n| Spec | Status | Since | Evidence |\n|---|---|---|---|\n| SHOP-1 | built | 2026-01-01 | PR #1 |\n| SHOP-2 | built | 2026-01-01 | PR #1 |\n| LATER-1 | agreed | 2026-01-01 | review PR #1 |\n".into(),
+            "# L\n\n| Spec | Status | Since | Evidence |\n|---|---|---|---|\n| SHOP-1 | built | 2026-01-01 | PR #1 |\n| SHOP-2 | built | 2026-01-01 | PR #1 |\n| LATER-1 | agreed | 2026-01-01 | review PR #1 |\n| NEXT-1 | agreed | 2026-01-01 | review PR #1 |\n".into(),
         ),
         ("shop.ts", "buy();\n".into()),
     ];
@@ -588,13 +597,15 @@ fn reopening_shows_what_depends(cx: &mut TestAppContext) {
     let (main, ledger) = (head(&root), text(&root, LEDGER));
     assert_eq!(stage(&store, "SHOP"), Stage::Done);
     assert_eq!(stage(&store, "LATER"), Stage::Ready);
+    assert_eq!(stage(&store, "NEXT"), Stage::Ready);
     let (app, cx) = opened(&root, "SHOP", cx);
 
-    // Before anything happens, what depends on it.
+    // Before anything happens, what depends on it: every feature that needs it, also OTHER, where
+    // only a spec does, and every spec that is linked to one of its specs, whichever way.
     let lines = [
         "says: What is merged stays as it is until you accept the new version.",
-        "says: These features need it: LATER. The ones not started yet will wait.",
-        "says: These specs are linked to its specs: OTHER-2.",
+        "says: These features need it: LATER, NEXT, OTHER. The ones not started yet will wait.",
+        "says: These specs are linked to its specs: NEXT-1, OTHER-1, OTHER-2.",
     ];
     no(cx, "if-you-change");
     types(cx, "Pay in parts");
@@ -625,6 +636,7 @@ fn reopening_shows_what_depends(cx: &mut TestAppContext) {
     same();
     assert_eq!(stage(&store, "SHOP"), Stage::Discussion);
     assert_eq!(stage(&store, "LATER"), Stage::Decided, "it waits");
+    assert_eq!(stage(&store, "NEXT"), Stage::Decided, "it waits");
 
     // The owner can still leave it as it was.
     click(cx, "leave");
@@ -633,6 +645,7 @@ fn reopening_shows_what_depends(cx: &mut TestAppContext) {
     assert_eq!(text(&root, SHOP), was);
     assert_eq!(stage(&store, "SHOP"), Stage::Done);
     assert_eq!(stage(&store, "LATER"), Stage::Ready);
+    assert_eq!(stage(&store, "NEXT"), Stage::Ready);
 
     // Or agree the new version. The one that changed is to be built again, what is merged is
     // still there, and the other spec stays built.
@@ -655,5 +668,6 @@ fn reopening_shows_what_depends(cx: &mut TestAppContext) {
     assert_eq!(changed.trim(), format!("{LEDGER}\n{SHOP}"));
     assert_eq!(stage(&store, "SHOP"), Stage::Ready);
     assert_eq!(stage(&store, "LATER"), Stage::Decided);
+    assert_eq!(stage(&store, "NEXT"), Stage::Decided);
     app.read_with(cx, |app, _| assert!(app.page.refused.is_none()));
 }
