@@ -5,9 +5,10 @@ use std::rc::Rc;
 
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    AnyElement, App, Bounds, ClickEvent, Div, ElementId, FontWeight, Hsla, InteractiveElement,
-    IntoElement, ParentElement, PathBuilder, Pixels, Point, RenderOnce, SharedString, Stateful,
-    StatefulInteractiveElement, Styled, Window, canvas, div, fill, point, px, size as area,
+    AnyElement, App, Bounds, ClickEvent, Div, ElementId, FontWeight, Hsla, IndentAdjustment,
+    InteractiveElement, IntoElement, LineFragment, ParentElement, PathBuilder, Pixels, Point,
+    RenderOnce, SharedString, Stateful, StatefulInteractiveElement, Styled, Window, canvas, div,
+    fill, font, point, px, size as area,
 };
 
 use crate::OnClick;
@@ -40,6 +41,19 @@ pub fn lines_in(width: f32, name: &str, serif: bool, text: Option<&str>) -> usiz
     let size = if serif { SERIF_SIZE } else { NAME_SIZE };
     let text = text.map_or(0, |s| wrapped(s, room, TEXT_SIZE).min(TEXT_LINES));
     1 + wrapped(name, room, size) + text
+}
+
+/// How many lines a box of this width has for its ID and all of its name in the serif, measured in
+/// the font itself, so none is to spare.
+pub fn serif_lines(width: f32, name: &str, cx: &App) -> usize {
+    let mut f = font(theme(cx).prose_font.clone());
+    f.weight = FontWeight::SEMIBOLD;
+    // A pixel less, because letters are placed on whole pixels at some zooms.
+    let room = px(width - 4. - 2. * SIDE - 1.);
+    let mut wrapper = cx.text_system().line_wrapper(f, px(SERIF_SIZE));
+    let text = [LineFragment::text(name)];
+    let turns = wrapper.wrap_line(&text, room, IndentAdjustment::default());
+    2 + turns.count()
 }
 
 /// How tall a box with this many lines is at zoom 1.

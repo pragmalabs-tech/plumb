@@ -15,6 +15,8 @@ pub mod color {
     pub const BG_HOVER_ROW: Rgb = 0x252A36;
     pub const BORDER: Rgb = 0x2E3138;
     pub const BORDER_STRONG: Rgb = 0x383B43;
+    /// Around something to choose or type in.
+    pub const BORDER_FIELD: Rgb = 0x4A4E58;
     pub const TEXT: Rgb = 0xE3E5E8;
     pub const TEXT_MUTED: Rgb = 0x9DA3AE;
     pub const TEXT_FAINT: Rgb = 0x6B7280;
@@ -23,6 +25,8 @@ pub mod color {
     pub const LINK_UNDERLINE: Rgb = 0x6B7FAF;
     pub const ID: Rgb = 0xF2B28A;
     pub const WARN: Rgb = 0xE8925A;
+    /// Small words that call the person, on a card.
+    pub const WARN_TEXT: Rgb = 0xF0A878;
     /// Names on a coloured box.
     pub const TEXT_STRONG: Rgb = 0xF1F2F4;
     /// Text beside a name, such as a spec's title.
@@ -115,7 +119,7 @@ pub mod size {
     pub const STATUS_BAR: f32 = 24.;
     pub const PROJECT_PANEL: f32 = 240.;
     /// Narrower than this and the board scrolls sideways.
-    pub const BOARD_COLUMN_MIN: f32 = 136.;
+    pub const BOARD_COLUMN_MIN: f32 = 164.;
     pub const DOCK_MIN: f32 = 300.;
     /// The dock can take up to this share of the window (SHELL-10).
     pub const DOCK_MAX_SHARE: f32 = 0.5;

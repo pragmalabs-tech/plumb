@@ -150,6 +150,12 @@ fn project_matches_the_model(cx: &mut TestAppContext) {
         let letters = px(name.chars().count() as f32 * size * 0.6 * z);
         let lines = (inside.size.height / px(22. * z)).round();
         assert!(inside.size.width * lines >= letters, "{id} is cut off");
+        // A mission is as tall as in the design, with no line to spare (LOOK-1).
+        if let NodeData::Mission(_) = n.data {
+            let tall = ((1. + lines) * 22. + 20.).max(88.) * z;
+            let is = f32::from(outside.size.height);
+            assert!((is - tall).abs() < 1., "{id} is {is}, not {tall}");
+        }
         want.push(id.clone());
     }
     assert_eq!(want.len(), 1 + 3 + 4 + 4);
@@ -542,10 +548,10 @@ fn a_goals_page_leaves_the_graph_in_view(cx: &mut TestAppContext) {
     let (app, cx) = project(&root, cx);
     let outlined = |cx: &mut VisualTestContext| app.read_with(cx, |app, _| app.overview.outlined());
     let legend = |cx: &mut VisualTestContext| {
-        // Each letter is 0.6 of the size wide here, which is more than on the screen.
-        let says = "Lines on the right: what is still waiting for what";
+        // "Lines on the right: what is still waiting for what" is 285 px wide in the design. The
+        // letters here are wider than on the screen, so only the room counts.
         let room = at(cx, "legend-says").unwrap().size.width;
-        assert!(room >= px(says.len() as f32 * 13. * 0.6), "it's cut off");
+        assert!(room >= px(285.), "it's cut off");
     };
     legend(cx);
     let zoom = |cx: &mut VisualTestContext| app.read_with(cx, |app, _| app.overview.zoom());

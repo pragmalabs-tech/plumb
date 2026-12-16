@@ -58,13 +58,16 @@ pub fn turn_tone(t: Turn) -> Tone {
     }
 }
 
-/// The colour of a column of the board, which has its older colours until LOOK-1.
-pub fn stage_tone(s: Stage) -> Tone {
-    match turn(s, false) {
-        Turn::Yours => Tone::Warn,
-        Turn::Agents => Tone::Built,
-        Turn::Waiting => Tone::Idea,
-        Turn::Done => Tone::Live,
+/// Who has what is in a stage, in the words of a column of the board.
+pub fn who(s: Stage) -> &'static str {
+    match s {
+        Stage::Idea => "Nobody yet",
+        Stage::Discussion | Stage::Accept => "You",
+        Stage::Decided => "Master holds it",
+        Stage::Ready => "Builder can pick it",
+        Stage::Executing => "Builder",
+        Stage::Checking => "Validator",
+        Stage::Done => "Merged",
     }
 }
 

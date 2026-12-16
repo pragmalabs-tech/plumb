@@ -437,8 +437,7 @@ impl Plumb {
             (View::Tree, _) => Some("Selected"),
             (View::Issues, _) => Some("Fix with Claude"),
             (View::Designs, _) => Some("Design"),
-            (View::Project | View::Board, _) => None,
-            (View::Agents, _) => Some("Set up"),
+            (View::Project | View::Board | View::Agents, _) => None,
         };
         // Where the terminal's tab is.
         let terminal = usize::from(panel.is_some());
@@ -457,8 +456,7 @@ impl Plumb {
                 (View::Tree, _) => self.render_selected_panel(window, cx).into_any_element(),
                 (View::Issues, _) => self.render_fix_panel(window, cx).into_any_element(),
                 (View::Designs, _) => self.render_design_panel(window, cx),
-                (View::Project | View::Board, _) => div().into_any_element(),
-                (View::Agents, _) => self.render_agent_panel(cx),
+                (View::Project | View::Board | View::Agents, _) => div().into_any_element(),
             },
             DockTab::Terminal => self.render_terminals(window, cx).into_any_element(),
         };
@@ -509,8 +507,8 @@ impl Plumb {
             .child(div().flex().flex_col().flex_1().min_h_0().child(body))
     }
 
-    /// Whether the dock is on screen. Project and Board have no panel of their own, and need the
-    /// room, so there only the terminal opens it.
+    /// Whether the dock is on screen. Project, Board and Agents have no panel of their own, and
+    /// need the room, so there only the terminal opens it.
     pub fn dock_shows(&self) -> bool {
         self.dock_open && (self.view.has_panel() || self.dock_tab == DockTab::Terminal)
     }

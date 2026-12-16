@@ -1,46 +1,49 @@
-//! A board: columns side by side, each with a heading, a count and its cards. The caller says
+//! A board: columns side by side, each with a heading, a count, who has it and its cards. The caller says
 //! what the columns are and which card is where; nothing here can move one.
 
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    AnyElement, App, ClickEvent, ElementId, FontWeight, InteractiveElement, IntoElement,
+    AnyElement, App, ClickEvent, Div, ElementId, FontWeight, InteractiveElement, IntoElement,
     ParentElement, RenderOnce, SharedString, StatefulInteractiveElement, Styled, Window, div, px,
+    relative,
 };
 
 use std::rc::Rc;
 
 use crate::OnClick;
-use crate::pill::Pill;
-use crate::text::id_label;
-use crate::theme::theme;
-use crate::tokens::{Tone, size};
+use crate::text::mono;
+use crate::theme::{c, theme};
+use crate::tokens::{Hue, Tone, size};
 
 /// One card: an ID, a title, and a line that says what goes on.
 #[derive(IntoElement)]
 pub struct Card {
     id: SharedString,
+    hue: Hue,
     title: SharedString,
     says: SharedString,
-    warn: bool,
+    call: bool,
 }
 
 impl Card {
     pub fn new(
         id: impl Into<SharedString>,
+        hue: Hue,
         title: impl Into<SharedString>,
         says: impl Into<SharedString>,
     ) -> Self {
         Card {
             id: id.into(),
+            hue,
             title: title.into(),
             says: says.into(),
-            warn: false,
+            call: false,
         }
     }
 
-    /// The person has to do something: the line and the border stand out.
-    pub fn warn(mut self, warn: bool) -> Self {
-        self.warn = warn;
+    /// It's the person's turn: the line and the border stand out.
+    pub fn call(mut self, call: bool) -> Self {
+        self.call = call;
         self
     }
 }
@@ -54,30 +57,37 @@ impl RenderOnce for Card {
             .flex_none()
             .flex()
             .flex_col()
-            .gap(px(2.))
-            .px(px(8.))
-            .py(px(7.))
-            .bg(t.bg_panel)
+            .gap(px(5.))
+            .p(px(10.))
+            .bg(t.bg_chrome)
             .border_1()
-            .border_color(if self.warn { t.warn } else { t.border })
+            .border_color(if self.call { t.warn } else { t.border_strong })
             .rounded(px(size::BUTTON_RADIUS))
-            .child(id_label(self.id.clone(), cx).text_size(px(11.)).truncate())
-            .child(div().line_clamp(2).child(self.title))
+            .text_size(px(13.5))
+            .line_height(relative(1.4))
+            .child(mono(self.id.clone(), cx).text_color(t.hue(self.hue).1))
+            .child(
+                div()
+                    .font_weight(FontWeight::MEDIUM)
+                    .line_clamp(3)
+                    .child(self.title),
+            )
             .child(
                 div()
                     // With its words, so a test can tell that they are shown.
                     .debug_selector(move || format!("{}: {says}", self.id))
-                    .text_size(px(12.))
-                    .text_color(if self.warn { t.warn } else { t.text_muted })
+                    .text_size(px(12.5))
+                    .text_color(if self.call { t.warn_text } else { t.text_aside })
                     .child(self.says),
             )
     }
 }
 
-/// A column: its heading and count stay, and its cards scroll.
+/// A column: its heading, with who has what is in it, stays; its cards scroll.
 #[derive(IntoElement)]
 pub struct Column {
     label: SharedString,
+    who: SharedString,
     tone: Tone,
     count: usize,
     cards: Vec<AnyElement>,
@@ -85,9 +95,15 @@ pub struct Column {
 }
 
 impl Column {
-    pub fn new(label: impl Into<SharedString>, tone: Tone, count: usize) -> Self {
+    pub fn new(
+        label: impl Into<SharedString>,
+        who: impl Into<SharedString>,
+        tone: Tone,
+        count: usize,
+    ) -> Self {
         Column {
             label: label.into(),
+            who: who.into(),
             tone,
             count,
             cards: Vec::new(),
@@ -129,18 +145,25 @@ impl RenderOnce for Column {
             .gap(px(8.))
             .child(
                 div()
-                    .flex()
                     .flex_none()
-                    .items_center()
-                    .gap(px(6.))
-                    .child(Pill::new(self.label.clone(), self.tone))
+                    .px(px(4.))
+                    .pb(px(8.))
+                    .border_b_3()
+                    .border_color(c(self.tone.dot()))
+                    .line_height(relative(1.5))
                     .child(
                         div()
                             .debug_selector(move || count)
-                            .text_size(px(12.))
-                            .font_weight(FontWeight::MEDIUM)
-                            .text_color(t.text_muted)
-                            .child(self.count.to_string()),
+                            .text_size(px(14.))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child(format!("{} {}", self.label, self.count)),
+                    )
+                    .child(
+                        div()
+                            .text_size(px(12.5))
+                            .text_color(t.text_quiet)
+                            .truncate()
+                            .child(self.who),
                     ),
             )
             .child(
@@ -151,7 +174,7 @@ impl RenderOnce for Column {
                     .overflow_y_scroll()
                     .flex()
                     .flex_col()
-                    .gap(px(6.))
+                    .gap(px(8.))
                     .children(self.cards)
                     .when_some(self.more, |d, (label, f)| {
                         d.child(
@@ -159,11 +182,16 @@ impl RenderOnce for Column {
                                 .id(ElementId::Name(more_name.clone().into()))
                                 .debug_selector(move || more_name)
                                 .flex_none()
-                                .px(px(8.))
-                                .py(px(3.))
+                                .min_h(px(40.))
+                                .px(px(10.))
+                                .flex()
+                                .items_center()
+                                .border_1()
+                                .border_dashed()
+                                .border_color(t.holds)
                                 .rounded(px(size::BUTTON_RADIUS))
-                                .text_size(px(12.))
-                                .text_color(t.text_muted)
+                                .text_size(px(13.5))
+                                .font_weight(FontWeight::MEDIUM)
                                 .cursor_pointer()
                                 .hover(move |s| s.bg(hover))
                                 .child(label)
@@ -172,4 +200,83 @@ impl RenderOnce for Column {
                     }),
             )
     }
+}
+
+/// The line over a board: who speaks, and what they say.
+pub fn says(who: impl Into<SharedString>, words: impl Into<SharedString>, cx: &App) -> Div {
+    let t = theme(cx);
+    div()
+        .flex_none()
+        .flex()
+        .items_baseline()
+        .gap(px(12.))
+        .px(px(14.))
+        .py(px(10.))
+        .rounded(px(size::BUTTON_RADIUS))
+        .bg(t.bg_chrome)
+        .text_size(px(14.))
+        .line_height(relative(1.5))
+        .child(
+            div()
+                .flex_none()
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(t.link)
+                .child(who.into()),
+        )
+        .child(div().flex_1().min_w_0().child(words.into()))
+}
+
+/// One thing an agent has in hand, in a list as wide as the page: an ID, a title, and what goes
+/// on under them.
+pub fn work(
+    id: impl Into<SharedString>,
+    hue: Hue,
+    title: impl Into<SharedString>,
+    says: impl Into<SharedString>,
+    good: bool,
+    cx: &App,
+) -> Div {
+    let t = theme(cx);
+    let (id, says) = (id.into(), says.into());
+    let name = format!("work-{id}: {says}");
+    div()
+        // With its words, so a test can tell that they are shown.
+        .debug_selector(move || name)
+        .flex_none()
+        .flex()
+        .flex_col()
+        .gap(px(2.))
+        .px(px(12.))
+        .py(px(10.))
+        .border_1()
+        .border_color(t.border_strong)
+        .rounded(px(size::BUTTON_RADIUS))
+        .bg(t.bg_panel)
+        .text_size(px(14.))
+        // The height that Inter's own lines have, as the design leaves them.
+        .line_height(relative(1.19))
+        .child(
+            div()
+                .flex()
+                .items_baseline()
+                .gap(px(14.))
+                .child(
+                    mono(id, cx)
+                        .flex_none()
+                        .text_size(px(12.5))
+                        .text_color(t.hue(hue).1),
+                )
+                .child(
+                    div()
+                        .min_w_0()
+                        .truncate()
+                        .font_weight(FontWeight::MEDIUM)
+                        .child(title.into()),
+                ),
+        )
+        .child(
+            div()
+                .text_color(if good { t.proven } else { t.text_soft })
+                .child(says),
+        )
 }
