@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 use std::fs::File;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Command, ExitStatus, Stdio};
 use std::time::{Duration, Instant};
 
@@ -45,6 +45,9 @@ pub struct Proof {
     pub outcome: Outcome,
     /// What shows it: the line that says the test passed, or the end of the output.
     pub shows: String,
+    /// The picture a `shot` took (SHOTS-1).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub picture: Option<PathBuf>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -73,10 +76,12 @@ impl Checked {
     }
 }
 
-/// Runs the checks of each spec in `repo`, in the order given. None when `seconds` ran out.
+/// Runs the checks of each spec in `repo`, in the order given, and puts the pictures they take
+/// in `pictures`. None when `seconds` ran out.
 pub fn run(
     repo: &Path,
     how: &Checks,
+    pictures: &Path,
     specs: &[(String, Vec<Check>)],
     seconds: Option<u64>,
     step: &mut dyn FnMut(&str),
@@ -91,7 +96,7 @@ pub fn run(
             let name = c.to_string();
             if !known.contains_key(&name) {
                 step(&name);
-                let Some(p) = one(repo, how, c, until)? else {
+                let Some(p) = one(repo, how, pictures, c, until)? else {
                     return Ok(None);
                 };
                 known.insert(name.clone(), p);
@@ -110,6 +115,7 @@ pub fn run(
 fn one(
     repo: &Path,
     how: &Checks,
+    pictures: &Path,
     c: &Check,
     until: Option<Instant>,
 ) -> Result<Option<Proof>, String> {
@@ -118,6 +124,7 @@ fn one(
             check: c.to_string(),
             outcome,
             shows,
+            picture: None,
         }))
     };
     let named = |line: &Option<String>| line.as_ref().map(|l| l.replace("{name}", &c.value));
@@ -127,21 +134,50 @@ fn one(
         CheckKind::Test => named(&how.test),
         CheckKind::Shot => named(&how.shot),
     };
+    let picture = pictures.join(format!("{}.png", c.value));
+    let line = line.map(|l| {
+        let quoted = format!("'{}'", picture.display().to_string().replace('\'', "'\\''"));
+        l.replace("{picture}", &quoted)
+    });
     let Some(line) = line else {
         let key = c.to_string();
         let key = key.split(' ').next().unwrap_or_default();
         return proof(
             Outcome::Failed,
             format!(
-                "intent.toml doesn't say how to run it: add `{key} = \"… {{name}}\"` under [checks]"
+                "intent.toml doesn't say how to run it: add `{key} = \"… {{name}}{}\"` under [checks]",
+                if c.kind == CheckKind::Shot {
+                    " {picture}"
+                } else {
+                    ""
+                }
             ),
         );
     };
+    if c.kind == CheckKind::Shot {
+        // An old picture must never pass for a new one.
+        let _ = std::fs::remove_file(&picture);
+        std::fs::create_dir_all(pictures).map_err(|e| format!("{}: {e}", pictures.display()))?;
+    }
     let Some((status, text)) = shell(repo, &line, until)? else {
         return Ok(None);
     };
     if !status.success() {
         return proof(Outcome::Failed, format!("{line}\n{}", tail(&text, 25)));
+    }
+    if c.kind == CheckKind::Shot {
+        if !picture.metadata().is_ok_and(|m| m.len() > 0) {
+            return proof(
+                Outcome::NotFound,
+                format!("{line}\ntook no picture. {}", tail(&text, 5)),
+            );
+        }
+        return Ok(Some(Proof {
+            check: c.to_string(),
+            outcome: Outcome::Passed,
+            shows: picture.display().to_string(),
+            picture: Some(picture),
+        }));
     }
     if c.kind != CheckKind::Test {
         return proof(Outcome::Passed, line);

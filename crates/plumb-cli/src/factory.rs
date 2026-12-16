@@ -288,7 +288,9 @@ pub fn check(out: &mut dyn Write, id: Option<&str>, path: &Path) -> Result<bool,
         }
     }
     let how = &ws.config().checks;
-    let all = plumb_run::check::run(path, how, &specs, None, &mut |_| {})?.unwrap_or_default();
+    let pictures = std::env::temp_dir().join("plumb-pictures");
+    let all =
+        plumb_run::check::run(path, how, &pictures, &specs, None, &mut |_| {})?.unwrap_or_default();
     let wide = all.iter().map(|r| r.spec.len()).max().unwrap_or(0);
     for r in &all {
         line(out, &format!("{:wide$}  {}", r.spec, r.outcome().as_str()))?;

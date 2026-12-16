@@ -1117,3 +1117,121 @@ fn words_arrive_unchanged() {
     assert_eq!(f.plumb(&["accept", "READY", "--yes"]).0, 0);
     assert_eq!(kept(), words);
 }
+
+/// SHOTS-1. The app itself is opened only when `plumb check` asks for this test (PLUMB_SHOTS):
+/// it needs a screen, and an ordinary `cargo test` shouldn't put a window in front of anyone.
+#[test]
+fn a_shot_is_taken() {
+    let f = Factory::new("shots");
+    let spec = f.read("intent/features/READY.md");
+    let spec = spec
+        .replace("command grep -q hello hello.txt", "shot front")
+        .replace("command grep -q bye bye.txt", "shot nowhere");
+    f.write("intent/features/READY.md", &spec);
+    assert!(f.plumb(&["check", "READY-1"]).1.contains("add `shot = "));
+    f.write(
+        "intent.toml",
+        "[checks]\nshot = \"sh shot.sh {name} {picture}\"\n",
+    );
+    f.write(
+        "shot.sh",
+        "[ $1 = front ] && echo a picture > \"$2\"; echo looked for $1\n",
+    );
+    let check = |id: &str| {
+        let out = f
+            .command(&["check", id])
+            .env("TMPDIR", &f.dir)
+            .output()
+            .unwrap();
+        String::from_utf8(out.stdout).unwrap()
+    };
+    let picture = f.dir.join("plumb-pictures/front.png");
+    assert!(check("READY-1").contains(&format!(
+        "READY-1  passed\n    shot front\n      {}\n",
+        picture.display()
+    )));
+    assert_eq!(std::fs::read_to_string(&picture).unwrap(), "a picture\n");
+    let out = check("READY-2");
+    assert!(
+        out.contains("READY-2  failed (not found)") && out.contains("looked for nowhere"),
+        "{out}"
+    );
+    // Yesterday's picture doesn't pass for today's.
+    f.write("shot.sh", "exit 0\n");
+    assert!(check("READY-1").contains("failed (not found)"));
+
+    if std::env::var_os("PLUMB_SHOTS").is_none() {
+        return;
+    }
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let home = PathBuf::from(std::env::var_os("HOME").unwrap());
+    let own = home.join("Library/Application Support/Plumb/state.json");
+    let before = std::fs::read(&own).ok();
+    let shot = |name: &str, to: &str| {
+        let to = f.dir.join(to);
+        let out = Command::new(root.join("scripts/shot.sh"))
+            .arg(name)
+            .arg(&to)
+            .output()
+            .unwrap();
+        let said = [out.stdout, out.stderr].concat();
+        assert!(out.status.success(), "{}", String::from_utf8_lossy(&said));
+        std::fs::read(&to).ok()
+    };
+    let first = shot("read", "1.png").unwrap();
+    assert!(first.starts_with(b"\x89PNG") && first.len() > 50_000);
+    assert!(
+        Some(&first) == shot("read", "2.png").as_ref(),
+        "two runs differ"
+    );
+    assert!(
+        Some(&first) != shot("issues", "3.png").as_ref(),
+        "the steps did nothing"
+    );
+    assert_eq!(shot("no-such-steps", "4.png"), None);
+    assert_eq!(
+        std::fs::read(&own).ok(),
+        before,
+        "the person's own layout changed"
+    );
+}
+
+/// SHOTS-2.
+#[test]
+fn validator_sees_the_picture() {
+    let f = Factory::new("picture");
+    let spec = f.read("intent/features/READY.md");
+    f.write(
+        "intent/features/READY.md",
+        &spec.replace("command grep -q hello hello.txt", "shot front"),
+    );
+    f.write(
+        "intent.toml",
+        "[checks]\nshot = \"cp front.txt {picture}\"\n",
+    );
+    f.git(&["add", "-A"]);
+    f.git(&["commit", "-qm", "Check it by a picture"]);
+    let build = |shows: &str| format!("echo {shows} > front.txt; {BUILDS}");
+    // The Validator goes by what is in the picture, and nothing else.
+    let looks = "if grep -q hello pictures/front.png; then judge true Yes.; else\n\
+                 judge false 'The picture shows something else.'; fi\n";
+    f.plays(1, &build("goodbye"));
+    f.plays("v1", looks);
+    f.plays(2, &build("hello"));
+    f.plays("v2", looks);
+    let (code, out) = f.plumb(&["run"]);
+    assert_eq!(code, 0, "{out}");
+    assert!(
+        f.given("prompt", "v1")
+            .contains("→ shot front: passed. The picture is `pictures/front.png`.")
+    );
+    assert!(f.given("prompt", 2).contains(
+        "READY-1\n  The checks pass but don't prove it: The picture shows something else."
+    ));
+    let (_, out) = f.plumb(&["accept", "READY"]);
+    let kept = out
+        .lines()
+        .find(|l| l.ends_with("pictures/front.png"))
+        .unwrap();
+    assert_eq!(std::fs::read_to_string(kept.trim()).unwrap(), "hello\n");
+}

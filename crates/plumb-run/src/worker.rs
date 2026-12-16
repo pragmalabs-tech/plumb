@@ -98,7 +98,8 @@ fn check(store: &Store, run: &mut Run) -> Result<(), String> {
     let used = run.worked.saturating_sub(run.limit_from);
     let left = validator.seconds.saturating_sub(used);
     let how = &base.config().checks;
-    let results = check::run(&copy, how, &checks, Some(left), &mut |c| {
+    let pictures = store.dir(run).join("pictures");
+    let results = check::run(&copy, how, &pictures, &checks, Some(left), &mut |c| {
         run.step = c.to_owned();
         run.heard = now();
         let _ = store.save(run);
@@ -119,6 +120,15 @@ fn check(store: &Store, run: &mut Run) -> Result<(), String> {
     if !judge.is_empty() && !results.iter().any(|r| r.outcome().failed()) {
         let desk = store.copy(&format!(".check-{}", run.feature));
         git::export(&copy, &run.base, &desk)?;
+        // Where the prompt says they are (SHOTS-2).
+        for p in results.iter().flat_map(|r| &r.proofs) {
+            if let Some((from, name)) = p.picture.as_ref().and_then(|f| Some((f, f.file_name()?))) {
+                let to = desk.join("pictures");
+                std::fs::create_dir_all(&to)
+                    .and_then(|()| std::fs::copy(from, to.join(name)))
+                    .map_err(|e| format!("{}: {e}", from.display()))?;
+            }
+        }
         let end = ask(
             store,
             run,

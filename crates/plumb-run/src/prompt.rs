@@ -171,7 +171,11 @@ pub fn validator(specs: &[(&Node, &str)], results: &[Checked], agent: &Agent) ->
         p += &format!("{text}\n");
         for r in results.iter().filter(|r| *r.spec == *n.id) {
             for k in &r.proofs {
-                p += &format!("  → {}: {}. {}\n", k.check, k.outcome.as_str(), k.shows);
+                let shows = match k.picture.as_ref().and_then(|f| f.file_name()) {
+                    Some(f) => format!("The picture is `pictures/{}`.", f.to_string_lossy()),
+                    None => k.shows.clone(),
+                };
+                p += &format!("  → {}: {}. {shows}\n", k.check, k.outcome.as_str());
             }
         }
         p.push('\n');
@@ -180,6 +184,7 @@ pub fn validator(specs: &[(&Node, &str)], results: &[Checked], agent: &Agent) ->
 
 - Find each check in `repo/` and read it, and the code it runs. Don't trust a name.
 - It proves the spec when it would fail if any part of the `Done when` were untrue. A check that passes whatever the code does, that tests a stand-in instead of the real thing, or that leaves out part of the `Done when`, doesn't.
+- A `shot` only says that a picture was taken. Open each picture with Read and look at it: it proves the spec when you can see in it what the `Done when` says should be seen. Text cut off, things on top of each other or an empty screen don't prove it. How the picture was set up is in `repo/`, so see that it shows the real app and not a made-up screen.
 - Where a person checks (`hand:`), judge only the other checks.
 - Judge nothing else: not style, not how it was built, not what you would have done.
 - `why` is one or two plain sentences for the owner. When it isn't proven, say what is missing and what would prove it.

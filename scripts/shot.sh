@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Takes one picture of the running app: the steps in crates/plumb-app/shots/NAME.steps, played
+# on a copy of examples/shopfront (SHOTS-1). `plumb check` runs it for `Checked by: shot NAME`.
+# Two runs give the same pixels, and the person's own tabs and layout are never read or changed.
+#
+# NAME.steps has one step on a line (see crates/plumb-app/src/shot.rs); # starts a comment.
+# NAME.sh, when there is one, prepares the copy first. It runs inside it, with PLUMB_STATE_DIR
+# set to the state the app will open with, so it can make runs or change files.
+#
+# Usage: scripts/shot.sh NAME OUT.png
+set -euo pipefail
+
+name=$1 out=$2
+root=$(cd "$(dirname "$0")/.." && pwd)
+shots="$root/crates/plumb-app/shots"
+if [ ! -f "$shots/$name.steps" ]; then
+    # No picture and no error: `plumb check` calls that "not found".
+    echo "no steps are saved as crates/plumb-app/shots/$name.steps"
+    exit 0
+fi
+
+# A copy outside any git repo: no branch in the title bar, nothing written to the fixture.
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+cp -R "$root/examples/shopfront" "$work/shopfront"
+mkdir "$work/state" "$work/run"
+export PLUMB_STATE_DIR="$work/state"
+if [ -f "$shots/$name.sh" ]; then
+    (cd "$work/shopfront" && bash "$shots/$name.sh")
+fi
+
+cargo build -q -p plumb-app --features shot --manifest-path "$root/Cargo.toml"
+app="${CARGO_TARGET_DIR:-$root/target}/debug/plumb-app"
+steps=$(sed -e 's/#.*//' "$shots/$name.steps" | grep -v '^[[:space:]]*$' | paste -sd'|' -)
+
+play=("$app" "$work/shopfront")
+if [ "$(uname)" = Darwin ]; then
+    # macOS draws nothing behind the lock screen, so the picture would be of an old frame.
+    while ioreg -n Root -d1 | grep -q '"CGSSessionScreenIsLocked"=Yes'; do sleep 5; done
+    play=(caffeinate -dimu "${play[@]}")
+fi
+PLUMB_STILL=1 PLUMB_SHOT="$work/run" \
+    PLUMB_STEPS="ready | $steps | move 1100 12 | wait 500 | shot $name | quit" \
+    "${play[@]}" >"$work/log" 2>&1 || { cat "$work/log"; exit 1; }
+if ! cp "$work/run/$name.png" "$out"; then
+    cat "$work/log"
+    exit 1
+fi

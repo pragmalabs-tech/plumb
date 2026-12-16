@@ -7,8 +7,10 @@ built = "PR #N or commit SHA"
 agreed = "review PR #N or commit SHA"
 
 [checks]
-test = "cargo test --workspace {name}"
+# PLUMB_SHOTS lets a test open the app, which an ordinary `cargo test` must not do.
+test = "PLUMB_SHOTS=1 cargo test --workspace {name}"
 test_passed = "{name} ... ok"
+shot = "scripts/shot.sh {name} {picture}"
 
 [lint]
 # Every rule here should constrain something.

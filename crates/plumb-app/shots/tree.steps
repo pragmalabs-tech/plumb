@@ -1,0 +1,4 @@
+open intent/features/checkout.md
+view tree
+select CHECKOUT-5
+wait 800
