@@ -150,7 +150,7 @@ One graph: the vision, its missions in order, their goals, and the features that
 | Node | Click chooses it. Double-click, or Enter when it's chosen, opens its file in Read |
 | A chosen feature | Lines go to each feature it needs, around the left, and from each one that needs it, around the right. No other lines show, and the rest steps back. The bar above names them. A needed feature that is behind "… more" takes the place of one that isn't joined to it |
 | Click on the background, Esc | Chooses nothing, so the lines are again what holds what, and what waits for what |
-| … 14 more | Ends a goal with more than 6 features, and says how many are in each stage: the 6 are yours first, then an agent's, waiting and done. Click, or Enter when it's chosen, opens the list of all of them beside the graph |
+| … 14 more | Ends a goal with more than 6 features, and says how many are in each stage: the 6 are yours first, then an agent's, waiting and done. Click, or Enter when it's chosen, opens the list of all of them beside the graph. The goal has the white border then, and the graph makes room so that it, its mission and the vision are in view |
 | List: search | Keeps the features whose ID, title or stage has the words. Enter opens the chosen one, or the first |
 | List: a stage | Keeps the features in that stage. All shows every stage |
 | List: a feature | Click, ↑ or ↓ chooses it in the graph. Double-click opens its file in Read |

@@ -22,12 +22,18 @@ use crate::app::{Goto, Plumb};
 use crate::present::{FEATURE, GOAL, MISSION, Turn, VISION, turn_tone};
 use whole::{COLUMNS, Key, Layout, PAD, Rect, SHOWN, WIDTH, Way, What, Whole};
 
-const HEADER_H: f32 = 66.;
+/// The legend and the buttons on one line, or with the words about the lines under them when the
+/// graph is narrower than this.
+const HEADER_H: (f32, f32) = (66., 94.);
+const ONE_LINE: f32 = 920.;
 /// The headings of the columns, at zoom 1.
 const HEADS_H: f32 = 32.;
 /// The page beside the graph: this much of the room for both, in these limits.
-const SIDE_SHARE: f32 = 0.45;
+const SIDE_SHARE: f32 = 0.35;
 const SIDE_W: (f32, f32) = (380., 540.);
+/// This much of the graph stays in view beside a goal's page, as in the design: up to its goals,
+/// and enough of its features to read their IDs and "… 14 more".
+const WITH_PAGE: f32 = 924.;
 const LIST_ROW_H: f32 = 47.;
 const ZOOM: (f32, f32) = (0.25, 2.);
 /// It opens as wide as the view, at this zoom or larger so that it can be read.
@@ -38,6 +44,8 @@ struct List {
     goal: Option<Id>,
     input: Entity<InputState>,
     stage: Option<Stage>,
+    /// The graph's zoom before and after it made room for this, once it has.
+    zoom: Option<(f32, f32)>,
     scroll: UniformListScrollHandle,
     _sub: Subscription,
 }
@@ -58,6 +66,8 @@ pub struct Overview {
     zoom: Option<f32>,
     /// The size it's drawn in.
     room: (f32, f32),
+    /// How tall the legend above it is.
+    header_h: f32,
     /// Brings what is chosen into view with the next frame.
     reveal: bool,
     drag: Option<Drag>,
@@ -81,6 +91,14 @@ impl Overview {
 
     fn zoom(&self) -> f32 {
         self.zoom.unwrap_or(1.)
+    }
+
+    /// A place in the window as one in the graph's view.
+    fn in_graph(&self, p: Point<Pixels>) -> (f32, f32) {
+        (
+            f32::from(p.x) - crate::shell::PROJECT_PANEL_W,
+            f32::from(p.y) - size::TITLE_BAR - self.header_h,
+        )
     }
 
     /// Zooms around a point of the view, which stays where it is.
@@ -125,6 +143,17 @@ impl Overview {
             one(self.at.0, self.room.0, PAD, r.x, r.w),
             one(self.at.1, self.room.1, HEADS_H * z + 8., r.y, r.h),
         );
+    }
+
+    /// What has the white border: what is chosen, but a goal while the page with its list is open
+    /// and the keys are still on its "… more".
+    fn outlined(&self) -> Option<Key> {
+        match (&self.chosen, &self.list) {
+            (Some(Key::More(Some(goal))), Some(l)) if l.goal.as_ref() == Some(goal) => {
+                Some(Key::Node(goal.clone()))
+            }
+            (chosen, _) => chosen.clone(),
+        }
     }
 
     fn choose(&mut self, key: Option<Key>, reveal: bool) {
@@ -228,10 +257,13 @@ impl Plumb {
         self.overview.take_focus = false;
         // The list takes room from the graph, which keeps the row that opened it in view.
         self.overview.choose(Some(Key::More(goal.clone())), true);
+        // From one list to another there is room already.
+        let made_room = self.overview.list.as_ref().and_then(|l| l.zoom);
         self.overview.list = Some(List {
             goal,
             input,
             stage: None,
+            zoom: made_room,
             scroll: UniformListScrollHandle::new(),
             _sub: sub,
         });
@@ -246,8 +278,16 @@ impl Plumb {
     }
 
     fn close_list(&mut self, cx: &mut Context<Self>) {
-        self.overview.list = None;
+        let list = self.overview.list.take();
+        // As large as before, unless it was zoomed since.
+        if let Some((was, is)) = list.and_then(|l| l.zoom)
+            && self.overview.zoom() == is
+        {
+            self.overview.zoom_to(was, (0., 0.));
+        }
         self.overview.take_focus = true;
+        // The keys go on from what is chosen.
+        self.overview.reveal = true;
         cx.notify();
     }
 
@@ -415,19 +455,43 @@ impl Plumb {
         let side = side.or_else(|| self.render_order(&whole, cx));
         let side_w = (wide * SIDE_SHARE).clamp(SIDE_W.0, SIDE_W.1);
         let side_w = if side.is_some() { side_w } else { 0. };
-        let above = size::TITLE_BAR + HEADER_H + size::STATUS_BAR;
+        let room_w = (wide - side_w).max(1.);
+        let header_h = if room_w < ONE_LINE {
+            HEADER_H.1
+        } else {
+            HEADER_H.0
+        };
+        let above = size::TITLE_BAR + header_h + size::STATUS_BAR;
         let o = &mut self.overview;
-        o.room = (
-            (wide - side_w).max(1.),
-            (f32::from(window_size.height) - above).max(1.),
-        );
+        if o.zoom.is_some() {
+            // What is under the mouse stays there, so a double-click on the vision is one.
+            o.at.1 -= header_h - o.header_h;
+        }
+        o.header_h = header_h;
+        o.room = (room_w, (f32::from(window_size.height) - above).max(1.));
         if o.zoom.is_none() {
             o.zoom = Some((o.room.0 / WIDTH).clamp(READABLE, 1.));
         }
+        if o.list.as_ref().is_some_and(|l| l.zoom.is_none()) {
+            let was = o.zoom();
+            o.zoom_to((o.room.0 / WITH_PAGE).max(READABLE).min(was), (0., 0.));
+            let is = o.zoom();
+            if let Some(l) = &mut o.list {
+                l.zoom = Some((was, is));
+            }
+        }
         if std::mem::take(&mut o.reveal)
-            && let Some(at) = o.chosen.as_ref().and_then(|k| lay.at(k))
+            && let Some(at) = o.outlined().and_then(|k| lay.at(&k))
         {
-            o.bring_in(lay.spots[at].rect);
+            // With a goal's page open, what the goal is under too, as far as there is room.
+            let up = |i: &usize| lay.spots[*i].parent;
+            let with_page = o.outlined() != o.chosen;
+            let all = std::iter::successors(Some(at), up);
+            let mut all: Vec<usize> = all.take(if with_page { 3 } else { 1 }).collect();
+            all.reverse();
+            for i in all {
+                o.bring_in(lay.spots[i].rect);
+            }
         }
         o.keep_in(lay.height);
         let focus = o.focus.get_or_insert_with(|| cx.focus_handle()).clone();
@@ -483,7 +547,8 @@ impl Plumb {
                             )
                             .on_pinch(cx.listener(|this, e: &PinchEvent, _, cx| {
                                 let o = &mut this.overview;
-                                o.zoom_to(o.zoom() * (1. + e.delta), in_graph(e.position));
+                                let at = o.in_graph(e.position);
+                                o.zoom_to(o.zoom() * (1. + e.delta), at);
                                 cx.notify();
                             }))
                             .on_mouse_down(
@@ -524,7 +589,8 @@ impl Plumb {
         let o = &mut self.overview;
         if e.modifiers.platform {
             let by = (f32::from(by.y) * 0.005).exp();
-            o.zoom_to(o.zoom() * by, in_graph(e.position));
+            let at = o.in_graph(e.position);
+            o.zoom_to(o.zoom() * by, at);
         } else {
             o.at = (o.at.0 + f32::from(by.x), o.at.1 + f32::from(by.y));
         }
@@ -552,6 +618,7 @@ impl Plumb {
         let o = &self.overview;
         let (z, at, room) = (o.zoom(), o.at, o.room);
         let chosen = o.chosen.as_ref();
+        let outlined = o.outlined();
         let joined = whole.joined(chosen);
         let place = |(x, y): (f32, f32)| (at.0 + x * z, at.1 + y * z);
         let seen = |y1: f32, y2: f32| y1.min(y2) < room.1 && y1.max(y2) > 0.;
@@ -575,7 +642,7 @@ impl Plumb {
             if !seen(y, y + h) || x > room.0 || x + w < 0. {
                 continue;
             }
-            let is_chosen = s.key.is_some() && s.key.as_ref() == chosen;
+            let is_chosen = s.key.is_some() && s.key == outlined;
             let mut node = match s.what {
                 What::Vision => match &whole.vision {
                     Some(v) => Node::new(v.id.to_string(), v.title.clone(), VISION)
@@ -775,18 +842,23 @@ impl Plumb {
             _ => div().child("Lines on the right: what is still waiting for what"),
         };
         let button = |id: &'static str, label: &'static str| Button::new(id, label).tall(34.);
-        div()
+        let one_line = o.header_h == HEADER_H.0;
+        let says = div()
+            .debug_selector(|| "legend-says".into())
+            .min_w_0()
+            .child(says.truncate());
+        let (beside, under) = if one_line {
+            (says.flex_1(), None)
+        } else {
+            (div().flex_1(), Some(says.w_full()))
+        };
+        let first = div()
             .flex()
-            .flex_none()
+            .w_full()
             .items_center()
             .gap(px(22.))
-            .h(px(HEADER_H))
-            .overflow_hidden()
-            .px(px(PAD))
-            .text_size(px(13.))
-            .text_color(t.text_soft)
             .children(Turn::ALL.map(|turn| legend(turn.as_str(), turn_tone(turn))))
-            .child(says.flex_1().min_w_0().truncate())
+            .child(beside)
             .child(
                 div()
                     .flex()
@@ -812,7 +884,21 @@ impl Plumb {
                             this.fit_graph(cx)
                         })),
                     ),
-            )
+            );
+        div()
+            .flex()
+            .flex_none()
+            .flex_col()
+            .justify_center()
+            .gap(px(8.))
+            .h(px(o.header_h))
+            .overflow_hidden()
+            .px(px(PAD))
+            .text_size(px(13.))
+            .line_height(px(20.))
+            .text_color(t.text_soft)
+            .child(first)
+            .children(under)
             .into_any_element()
     }
 
@@ -1086,14 +1172,6 @@ fn subhead(text: impl Into<SharedString>) -> Div {
         .text_size(px(16.))
         .font_weight(FontWeight::SEMIBOLD)
         .child(text.into())
-}
-
-/// A place in the window as one in the graph's view.
-fn in_graph(p: Point<Pixels>) -> (f32, f32) {
-    (
-        f32::from(p.x) - crate::shell::PROJECT_PANEL_W,
-        f32::from(p.y) - size::TITLE_BAR - HEADER_H,
-    )
 }
 
 #[cfg(test)]

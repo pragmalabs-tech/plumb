@@ -528,6 +528,61 @@ fn long_lists_are_shortened(cx: &mut TestAppContext) {
     assert!(at(cx, "feature-list").is_none());
 }
 
+/// PROJECT-4, with the files and the window of its picture: the goal's page opens beside the graph
+/// as in `design/factory/project-more.png`.
+#[gpui_kit::test]
+fn a_goals_page_leaves_the_graph_in_view(cx: &mut TestAppContext) {
+    let root = repo("project-more", &shop_files());
+    let more = concat!(env!("CARGO_MANIFEST_DIR"), "/shots/project-more.sh");
+    let made = std::process::Command::new("bash")
+        .arg(more)
+        .current_dir(&root)
+        .status();
+    assert!(made.unwrap().success());
+    let (app, cx) = project(&root, cx);
+    let outlined = |cx: &mut VisualTestContext| app.read_with(cx, |app, _| app.overview.outlined());
+    let legend = |cx: &mut VisualTestContext| {
+        // Each letter is 0.6 of the size wide here, which is more than on the screen.
+        let says = "Lines on the right: what is still waiting for what";
+        let room = at(cx, "legend-says").unwrap().size.width;
+        assert!(room >= px(says.len() as f32 * 13. * 0.6), "it's cut off");
+    };
+    legend(cx);
+    let zoom = |cx: &mut VisualTestContext| app.read_with(cx, |app, _| app.overview.zoom());
+    let before = zoom(cx);
+
+    app.update_in(cx, |app, w, cx| {
+        app.open_list(Some("GROW-ORDERS".into()), w, cx)
+    });
+    settle(cx);
+    // The goal has the white border, and its "… more" hasn't.
+    assert_eq!(outlined(cx), node("GROW-ORDERS"));
+    // It and what it's under are all in view.
+    let graph = at(cx, "graph").unwrap();
+    for id in ["intent/vision.md", "MISSION-PAID", "GROW-ORDERS"] {
+        let b = at(cx, &format!("node-{id}")).unwrap_or_else(|| panic!("no {id}"));
+        assert!(
+            graph.contains(&b.origin) && graph.contains(&b.bottom_right()),
+            "{id}"
+        );
+    }
+    // So are the starts of its features, with how many more there are.
+    let more = at(cx, "… 14 more").unwrap();
+    assert!(graph.contains(&more.origin) && graph.contains(&more.bottom_right()));
+    legend(cx);
+
+    // A feature chosen in the list has the border, and then the row that opened it.
+    click(cx, "list-CHECKOUT");
+    assert_eq!(outlined(cx), node("CHECKOUT"));
+    keys(cx, "escape");
+    assert!(at(cx, "feature-list").is_none());
+    assert!((zoom(cx) - before).abs() < 0.001);
+    app.update(cx, |app, _| {
+        app.overview.chosen = Some(Key::More(Some("GROW-ORDERS".into())))
+    });
+    assert_eq!(outlined(cx), Some(Key::More(Some("GROW-ORDERS".into()))));
+}
+
 /// 500 features: 120 of them under one goal, the rest in fours, so that most are shown at once.
 fn many() -> Vec<(String, String)> {
     let mut ledger = "# L\n\n| Spec | Status | Since | Evidence |\n|---|---|---|---|\n".to_owned();

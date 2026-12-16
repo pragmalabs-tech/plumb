@@ -44,6 +44,9 @@ The shop in them is made up. Show what the files and runs say, and leave out wha
 | "Executing" in orange when an agent asks | "Executing · asks you" | Colour is never the only sign (PROJECT-2) |
 | 2 specs, then "… 3 more specs" | The same, but all 3 when there are 3 | The line takes as much room as the third spec |
 | The text size stays | It opens just small enough for its whole width, about 94% in a window of 1440 | The file list takes 240 px |
+| The page beside the graph is 540 px wide | 35% of the room beside the file list: 420 px in a window of 1440 | With the file list there, 540 px would cover the goal whose page it is |
+| The words about the lines are beside the legend | Under it, when a page is open | There is no room beside it, again for the file list |
+| The graph stays where it is when a page opens | It moves and gets smaller only as far as needed to show what the design shows: the vision, the mission and the goal whole, and the starts of the features. It's as before when the page closes | A window is lower than the design's 1400 px, and the file list takes 240 px of its width |
 | The headings move with the graph | They stay at the top | A long graph has parents far from its first feature |
 | − and + | Also Fit | It shows all of it again (`docs/v1-scope.md`) |
 | A chosen feature opens its page | Its file opens with a double-click; what it isn't joined to steps back | The page is PAGE's, and the lines are PROJECT-3's |
