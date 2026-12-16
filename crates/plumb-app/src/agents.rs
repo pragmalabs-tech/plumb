@@ -423,7 +423,7 @@ fn doing(d: &Doing) -> String {
 mod tests {
     // By name: all of gpui's would bring its own `test` with it.
     use super::{LOOK, Plumb, View, facts, open};
-    use gpui_kit::{Entity, Modifiers, TestAppContext, VisualTestContext};
+    use gpui_kit::{Entity, Modifiers, TestAppContext, VisualTestContext, px};
     use plumb_run::{Phase, Question, Run, State};
     use std::path::{Path, PathBuf};
 
@@ -619,7 +619,20 @@ mod tests {
     fn skills_are_per_agent(cx: &mut TestAppContext) {
         let root = repo("skills");
         let (app, cx) = app(&root, cx);
-        assert!(cx.debug_bounds("skill-release").is_some());
+        // Each skill is on the Set up tab, with what it does written in its row.
+        for (skill, about) in [
+            ("skill-release", "skill-release: Cut a release."),
+            ("skill-wording", "skill-wording: Plain words."),
+        ] {
+            let row = cx
+                .debug_bounds(skill)
+                .unwrap_or_else(|| panic!("no {skill}"));
+            let words = cx
+                .debug_bounds(about)
+                .unwrap_or_else(|| panic!("the tab doesn't show “{about}”"));
+            assert!(words.size.height > px(0.), "“{about}” is empty");
+            assert!(row.contains(&words.center()), "“{about}” isn't in its row");
+        }
         assert_eq!(shown(&app, cx, 0, "Skills"), NONE);
         click(cx, "skill-wording");
         assert_eq!(last_change(&root), ["+skills: [wording]"]);

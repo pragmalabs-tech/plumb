@@ -56,6 +56,7 @@ impl RenderOnce for Check {
         let t = theme(cx);
         let hover = t.bg_hover_row;
         let id = self.id.clone();
+        let note_id = self.id.clone();
         let mark = div()
             .flex_none()
             .size(px(14.))
@@ -94,7 +95,17 @@ impl RenderOnce for Check {
                     .text_color(if self.on { t.text } else { t.text_muted })
                     .child(self.label)
                     .when_some(self.note, |d, n| {
-                        d.child(div().text_size(px(12.)).text_color(t.text_faint).child(n))
+                        d.child(
+                            div()
+                                // With its words, so a test can tell that they are shown.
+                                .debug_selector({
+                                    let n = n.clone();
+                                    move || format!("{note_id}: {n}")
+                                })
+                                .text_size(px(12.))
+                                .text_color(t.text_faint)
+                                .child(n),
+                        )
                     }),
             )
             .when_some(self.on_click, |d, f| {
