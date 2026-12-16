@@ -241,3 +241,58 @@ fn next_is_ordered() {
     );
     assert_eq!(to_text(&next(ws(&features, &rows).graph())), text);
 }
+
+/// SHAPE-5: what is discussed isn't built, and neither is what needs it.
+#[test]
+fn a_talk_holds_what_needs_it() {
+    let w = ws(
+        &[
+            ("BASE", feature("BASE", "goals: [G-ONE]", &[("BASE-1", "")])),
+            (
+                "NEXT",
+                feature("NEXT", "goals: [G-ONE]\nneeds: [BASE]", &[("NEXT-1", "")]),
+            ),
+            (
+                "FAR",
+                feature(
+                    "FAR",
+                    "goals: [G-ONE]",
+                    &[
+                        ("FAR-1", "  - Clashes: BASE-1\n"),
+                        ("FAR-2", "  - Needs: BASE-1\n"),
+                    ],
+                ),
+            ),
+            (
+                "ALONE",
+                feature("ALONE", "goals: [G-ONE]", &[("ALONE-1", "")]),
+            ),
+        ],
+        &[
+            ("BASE-1", "built", "2026-01-01"),
+            ("NEXT-1", "agreed", "2026-01-01"),
+            ("ALONE-1", "agreed", "2026-01-01"),
+        ],
+    );
+    let ids = |all: &[Id]| all.iter().map(|i| i.to_string()).collect::<Vec<_>>();
+    let on = depends(w.graph(), "BASE");
+    assert_eq!(ids(&on.features), ["FAR", "NEXT"]);
+    assert_eq!(ids(&on.specs), ["FAR-1", "FAR-2"]);
+    assert_eq!(depends(w.graph(), "ALONE"), Depends::default());
+
+    let mut g = w.graph().clone();
+    with_talks(&mut g, &BTreeSet::from(["BASE".to_owned()]));
+    let stage = |id: &str| match &g.node(id).unwrap().data {
+        NodeData::Feature(f) => (f.stage, f.waits_for.clone()),
+        _ => panic!("no feature {id}"),
+    };
+    let wait = |why: &str| {
+        vec![Wait {
+            id: "BASE".into(),
+            why: why.into(),
+        }]
+    };
+    assert_eq!(stage("BASE"), (Stage::Discussion, wait("being discussed")));
+    assert_eq!(stage("ALONE").0, Stage::Ready);
+    assert_eq!(stage("NEXT"), (Stage::Decided, wait("not done")));
+}
