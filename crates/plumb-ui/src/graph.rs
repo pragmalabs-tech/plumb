@@ -19,6 +19,45 @@ use crate::tokens::{Tone, size};
 /// Under this zoom words can't be read, so a box shows only its colour.
 pub const WORDS: f32 = 0.4;
 
+/// The text under a card's title ends in "…" after this many lines. The title itself is always
+/// whole.
+const TEXT_LINES: usize = 6;
+
+/// How tall a card of this width is at zoom 1 with all of its title, for who places the boxes.
+pub fn card_height(width: f32, title: &str, text: Option<&str>, note: bool) -> f32 {
+    // Without the border and the padding, as `render` has them.
+    let room = width - 2. - 20.;
+    let title = 2. + 17. * wrapped(title, room, 13.) as f32;
+    let text = text.map_or(0., |s| {
+        2. + 16. * wrapped(s, room, 12.).min(TEXT_LINES) as f32
+    });
+    let note = if note { 2. + 14. } else { 0. };
+    2. + 14. + 16. + title + text + note
+}
+
+/// How many lines a text takes at most. Letters are counted a little wider than the interface
+/// font has them, so a card can have a line to spare and never one too few.
+fn wrapped(text: &str, room: f32, size: f32) -> usize {
+    let wide = |c: char| size * if (c as u32) < 0x2000 { 0.6 } else { 1.2 };
+    let (mut lines, mut at) = (1, 0.);
+    for word in text.split_inclusive(' ') {
+        let w: f32 = word.chars().map(wide).sum();
+        if at > 0. && at + w > room {
+            lines += 1;
+            at = 0.;
+        }
+        // A word longer than a line goes on to the next.
+        for c in word.chars() {
+            if at > 0. && at + wide(c) > room {
+                lines += 1;
+                at = 0.;
+            }
+            at += wide(c);
+        }
+    }
+    lines
+}
+
 /// One box, as large as its parent: an ID and a title on one line, or with `card` under each
 /// other with room for more.
 #[derive(IntoElement)]
@@ -233,7 +272,6 @@ impl RenderOnce for Node {
                             div()
                                 .flex_none()
                                 .debug_selector(move || called)
-                                .line_clamp(2)
                                 .text_size(px(13. * z))
                                 .line_height(px(17. * z))
                                 .font_weight(FontWeight::MEDIUM)
@@ -242,7 +280,8 @@ impl RenderOnce for Node {
                         .children(self.text.map(|s| {
                             div()
                                 .flex_none()
-                                .line_clamp(4)
+                                .line_clamp(TEXT_LINES)
+                                .text_ellipsis()
                                 .text_size(px(12. * z))
                                 .line_height(px(16. * z))
                                 .text_color(t.text_muted)

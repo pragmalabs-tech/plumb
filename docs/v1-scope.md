@@ -143,7 +143,7 @@ The prompts come from `docs/fix-guide.md`, one section per issue code. The engin
 
 ### Project view (M17, PROJECT-1 to PROJECT-6)
 
-One graph: the vision, its missions in order, their goals, and the features that serve them, each once, under the first goal it serves. What serves nothing hangs at the end. Goals and missions say how many of their features are done. Each feature has its stage, the one `plumb show` gives, in words and in the colour of whose turn it is: yours (Discussion, Accept, and anything that asks you), an agent's (Ready, Executing, Checking), waiting (Idea, Decided) or done. It's read from the same files as Board, as often.
+One graph: the vision, its missions in order, their goals, and the features that serve them, each once, under the first goal it serves. What serves nothing hangs at the end. Goals and missions say how many of their features are done, and their boxes are as tall as their whole name needs. Each feature has its stage, the one `plumb show` gives, in words and in the colour of whose turn it is: yours (Discussion, Accept, and anything that asks you), an agent's (Ready, Executing, Checking), waiting (Idea, Decided) or done. It's read from the same files as Board, as often.
 
 | Control | Result |
 |---|---|

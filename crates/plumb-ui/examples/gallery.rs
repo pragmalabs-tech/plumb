@@ -369,6 +369,7 @@ impl Render for Gallery {
                     )
                     .child(section("Graph", cx).child({
                         use graph::{Line, Node};
+                        const PAID: &str = "Every cart ends in a paid order, whatever goes wrong.";
                         let at = |x: f32, y: f32, w: f32, h: f32, n: Node| {
                             let place = div().absolute().left(px(x)).top(px(y));
                             place.w(px(w)).h(px(h)).child(n)
@@ -405,8 +406,8 @@ impl Render for Gallery {
                                 0.,
                                 0.,
                                 180.,
-                                76.,
-                                Node::new("MISSION-PAID", "Every cart ends in a paid order.")
+                                graph::card_height(180., PAID, None, true),
+                                Node::new("MISSION-PAID", PAID)
                                     .card()
                                     .lead("1")
                                     .note("1 of 4 done"),

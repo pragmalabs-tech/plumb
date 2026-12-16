@@ -7,7 +7,7 @@ use gpui_kit::SharedString;
 use plumb_core::Graph;
 use plumb_core::model::{Id, NodeData, Stage};
 use plumb_run::board::Column;
-use plumb_ui::graph::Line;
+use plumb_ui::graph::{Line, card_height};
 
 use crate::present::{Turn, turn};
 
@@ -19,8 +19,6 @@ pub const SHOWN: usize = 6;
 const COLUMNS: [(f32, f32); 4] = [(16., 160.), (212., 200.), (448., 200.), (696., 420.)];
 pub const WIDTH: f32 = 1192.;
 pub const PAD: f32 = 16.;
-const VISION_H: f32 = 134.;
-const CARD_H: f32 = 84.;
 const ROW_H: f32 = 30.;
 const ROW_GAP: f32 = 6.;
 const GOAL_GAP: f32 = 16.;
@@ -374,19 +372,25 @@ impl Layout {
         };
         let mut y = PAD;
         let node = |id: &Option<Id>| id.clone().map(Key::Node);
+        // A card is as tall as its name needs.
+        let tall = |column: usize, name: &str| card_height(COLUMNS[column].1, name, None, true);
+        let mut vision_h = 0.;
         let vision = w.vision.as_ref().map(|v| {
             let key = Some(Key::Node(v.id.clone()));
-            put(key, What::Vision, 0, y, VISION_H, None)
+            vision_h = card_height(COLUMNS[0].1, &v.title, Some(&v.says), false);
+            put(key, What::Vision, 0, y, vision_h, None)
         });
         for (m, mission) in w.missions.iter().enumerate() {
             let top = y;
             // What serves nothing hangs under nothing.
             let under = vision.filter(|_| mission.id.is_some());
-            let parent = put(node(&mission.id), What::Mission(m), 1, y, CARD_H, under);
+            let mission_h = tall(1, &mission.text);
+            let parent = put(node(&mission.id), What::Mission(m), 1, y, mission_h, under);
             for (k, goal) in mission.goals.iter().enumerate() {
                 let top = y;
                 let under = mission.id.is_some().then_some(parent);
-                let parent = put(node(&goal.id), What::Goal(m, k), 2, y, CARD_H, under);
+                let goal_h = tall(2, &goal.title);
+                let parent = put(node(&goal.id), What::Goal(m, k), 2, y, goal_h, under);
                 let under = goal.id.is_some().then_some(parent);
                 for f in w.shown(goal, &joined) {
                     let key = Some(Key::Node(w.features[f].id.clone()));
@@ -398,11 +402,11 @@ impl Layout {
                     put(key, What::More(m, k), 3, y, ROW_H, under);
                     y += ROW_H + ROW_GAP;
                 }
-                y = (y - ROW_GAP).max(top + CARD_H) + GOAL_GAP;
+                y = (y - ROW_GAP).max(top + goal_h) + GOAL_GAP;
             }
-            y = (y - GOAL_GAP).max(top + CARD_H) + MISSION_GAP;
+            y = (y - GOAL_GAP).max(top + mission_h) + MISSION_GAP;
         }
-        out.height = (y - MISSION_GAP).max(PAD + VISION_H) + PAD;
+        out.height = (y - MISSION_GAP).max(PAD + vision_h) + PAD;
         out
     }
 

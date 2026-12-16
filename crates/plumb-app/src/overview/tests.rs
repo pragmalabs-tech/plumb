@@ -124,6 +124,7 @@ fn project_matches_the_model(cx: &mut TestAppContext) {
     let g = ws.graph();
     let w = whole(&app, cx);
     let lay = Layout::new(&w, None);
+    let z = app.read_with(cx, |app, _| app.overview.zoom());
 
     // All that there is, each once.
     let mut want: Vec<Id> = Vec::new();
@@ -138,8 +139,16 @@ fn project_matches_the_model(cx: &mut TestAppContext) {
         let id = &n.id;
         let outside = at(cx, &format!("node-{id}")).unwrap_or_else(|| panic!("no {id}"));
         let inside = at(cx, &format!("{id} is {name}")).unwrap_or_else(|| panic!("no {name}"));
-        assert!(outside.contains(&inside.center()), "{id}");
-        assert!(inside.size.height > px(0.), "{id}");
+        assert!(outside.contains(&inside.origin), "{id}");
+        assert!(outside.contains(&inside.bottom_right()), "{id}");
+        // The whole name: there is room for every letter, which here are all 0.6 of the size
+        // wide. Cut off after two lines, MISSION-CALM has too little.
+        let letters = px(name.chars().count() as f32 * 13. * 0.6 * z);
+        let lines = match n.data {
+            NodeData::Feature(_) => 1.,
+            _ => (inside.size.height / px(17. * z)).round(),
+        };
+        assert!(inside.size.width * lines >= letters, "{id} is cut off");
         want.push(id.clone());
     }
     assert_eq!(want.len(), 1 + 3 + 4 + 4);
@@ -155,6 +164,13 @@ fn project_matches_the_model(cx: &mut TestAppContext) {
     are.sort();
     want.sort();
     assert_eq!(are, want);
+    // No box covers another.
+    for (i, a) in lay.spots.iter().enumerate() {
+        for b in lay.spots.iter().skip(i + 1) {
+            let apart = a.rect.y + a.rect.h <= b.rect.y || b.rect.y + b.rect.h <= a.rect.y;
+            assert!(a.column != b.column || apart, "{:?} {:?}", a.key, b.key);
+        }
+    }
 
     // The missions are in the vision's order, and each thing is under the first it serves.
     let top = |cx: &mut VisualTestContext, id: &str| at(cx, &format!("node-{id}")).unwrap().top();
