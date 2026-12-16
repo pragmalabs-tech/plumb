@@ -1,0 +1,6 @@
+# A feature to accept: the picture its check took, what only a person can check, and each spec with
+# its result, its proof and the Validator's words (PAGE-4, PAGE-6).
+view board
+wait 1500
+feature ACCOUNT
+wait 1200

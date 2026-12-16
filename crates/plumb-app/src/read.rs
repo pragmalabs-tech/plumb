@@ -19,7 +19,7 @@ use crate::present;
 /// Link indices above this are problems (`index - PROBLEM`).
 const PROBLEM: usize = 1 << 20;
 
-fn ui_spans(b: &Block, doc: &Doc, range: std::ops::Range<usize>) -> Vec<Span> {
+pub(crate) fn ui_spans(b: &Block, doc: &Doc, range: std::ops::Range<usize>) -> Vec<Span> {
     b.spans
         .iter()
         .filter_map(|s| {
@@ -239,7 +239,7 @@ impl Plumb {
             .into_any_element()
     }
 
-    fn block_el(
+    pub(crate) fn block_el(
         &self,
         path: &str,
         bi: usize,

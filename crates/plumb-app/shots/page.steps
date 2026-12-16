@@ -1,0 +1,6 @@
+# A card opens the feature's page beside the board: what the Builder does on it now, what it needs
+# and unlocks, why it exists, and its spec with its `Done when` and how it's checked (PAGE-1, PAGE-6).
+view board
+wait 1500
+feature TRACK
+wait 1200

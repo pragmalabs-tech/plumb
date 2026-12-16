@@ -1,0 +1,6 @@
+# The Builder's question on the page, with what it suggests and room for another answer (PAGE-3,
+# PAGE-6).
+view board
+wait 1500
+feature SIGNUP
+wait 1200

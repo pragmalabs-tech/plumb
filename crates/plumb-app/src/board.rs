@@ -2,7 +2,8 @@
 //! says what happens now (BOARD-1..3).
 //!
 //! `plumb-run` works the board out from the same files as `plumb show`. This looks again twice a
-//! second, so a card moves by itself; nothing a person does here moves one.
+//! second, so a card moves by itself; nothing a person does here moves one. A click on a feature's
+//! card opens its page beside the board (PAGE-1).
 
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -12,12 +13,13 @@ use std::time::Duration;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use plumb_core::Graph;
-use plumb_core::model::Stage;
-use plumb_run::Store;
+use plumb_core::model::{Id, Stage};
 use plumb_run::board::{self, Card, Column};
+use plumb_run::{Run, Store};
 use plumb_ui::{board as ui, theme};
 
 use crate::app::Plumb;
+use crate::page;
 use crate::present::{FEATURE, Turn, turn, turn_tone, who};
 
 /// How often it looks at the runs while it's on screen. A card has to move within a second.
@@ -49,6 +51,12 @@ impl Board {
     /// The repo's runs. None in a folder that has none.
     pub fn store(&self) -> Option<Arc<Store>> {
         self.store.clone()
+    }
+
+    /// A feature's card.
+    pub fn card(&self, id: &str) -> Option<&Card> {
+        let mut all = self.columns.iter().flatten().flat_map(|c| &c.cards);
+        all.find(|c| &*c.id == id)
     }
 
     pub fn unread(&self) -> Option<String> {
@@ -112,24 +120,44 @@ pub fn hold(c: &Card) -> String {
     first.unwrap_or_default() + words.as_str()
 }
 
-type Seen = (Option<Arc<Store>>, Result<Vec<Column>, String>);
+/// Whether a run's worker is there.
+fn is_live(s: &Store, r: &Run) -> bool {
+    // Only a run that says it's going can have a worker, and asking costs a process. A test's
+    // runs have none, so there the clock says it.
+    r.is_going()
+        && if cfg!(test) {
+            r.since.is_some()
+        } else {
+            s.is_live(r)
+        }
+}
 
-fn look(root: &Path, store: Option<Arc<Store>>, g: &Graph) -> Seen {
+/// The runs, the columns, and what the open page shows of its run.
+type Seen = (
+    Option<Arc<Store>>,
+    Result<Vec<Column>, String>,
+    Option<page::Seen>,
+);
+
+fn look(
+    root: &Path,
+    store: Option<Arc<Store>>,
+    g: &Graph,
+    open: Option<&Id>,
+    had: Option<&page::Seen>,
+) -> Seen {
     // A folder that isn't the top of a git repo has no runs, as in `plumb show`.
     let store = store.or_else(|| crate::agents::open(root).ok().map(Arc::new));
     let s = store.as_deref();
-    let live = |r: &plumb_run::Run| {
-        // Only a run that says it's going can have a worker, and asking costs a process. A
-        // test's runs have none, so there the clock says it.
-        r.is_going()
-            && if cfg!(test) {
-                r.since.is_some()
-            } else {
-                s.is_some_and(|s| s.is_live(r))
-            }
-    };
+    let live = |r: &Run| s.is_some_and(|s| is_live(s, r));
     let columns = board::board(g.clone(), s, live);
-    (store, columns)
+    let page = open.zip(s).map(|(id, s)| page::look(s, id, live, had));
+    // A page that can't be read says why where the board does.
+    let (columns, page) = match page.transpose() {
+        Ok(page) => (columns, page),
+        Err(e) => (Err(e), None),
+    };
+    (store, columns, page)
 }
 
 impl Plumb {
@@ -148,14 +176,15 @@ impl Plumb {
                             g
                         }
                     };
-                    Some((p.root.clone(), b.store.clone(), graph))
+                    let page = (this.page.open.clone(), this.page.seen());
+                    Some((p.root.clone(), b.store.clone(), graph, page))
                 });
-                let Ok(Some((root, store, graph))) = asked else {
+                let Ok(Some((root, store, graph, (id, had)))) = asked else {
                     return;
                 };
                 let seen = cx
                     .background_executor()
-                    .spawn(async move { look(&root, store, &graph) })
+                    .spawn(async move { look(&root, store, &graph, id.as_ref(), had.as_deref()) })
                     .await;
                 let open = this.update(cx, |this, cx| {
                     this.board_seen(seen, cx);
@@ -169,7 +198,8 @@ impl Plumb {
         }));
     }
 
-    fn board_seen(&mut self, (store, columns): Seen, cx: &mut Context<Self>) {
+    fn board_seen(&mut self, (store, columns, page): Seen, cx: &mut Context<Self>) {
+        self.page_seen(page, cx);
         let b = &mut self.board;
         b.store = store;
         let (columns, unread) = match columns {
@@ -185,7 +215,26 @@ impl Plumb {
         }
     }
 
-    pub fn render_board(&mut self, cx: &mut Context<Self>) -> AnyElement {
+    pub fn render_board(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        let page = self.render_page(window, cx);
+        let board = self.render_change(cx);
+        let board = board.unwrap_or_else(|| self.render_columns(cx));
+        let beside = if self.dock_shows() {
+            self.dock_w(window)
+        } else {
+            0.
+        };
+        let wide = f32::from(window.viewport_size().width) - beside;
+        div()
+            .flex_1()
+            .min_h_0()
+            .flex()
+            .child(board)
+            .children(page.map(|p| page::panel(page::width(wide), p, cx)))
+            .into_any_element()
+    }
+
+    fn render_columns(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let t = theme(cx).clone();
         let b = &self.board;
         let Some(columns) = &b.columns else {
@@ -214,6 +263,11 @@ impl Plumb {
             .children(c.cards.iter().take(shown).map(|c| {
                 ui::Card::new(c.id.to_string(), FEATURE, c.title.clone(), c.says.clone())
                     .call(turn(stage, c.asks) == Turn::Yours)
+                    .chosen(self.page.open.as_ref() == Some(&c.id))
+                    .when(self.is_feature(&c.id, cx), |card| {
+                        let id = c.id.clone();
+                        card.on_click(cx.listener(move |this, _, w, cx| this.open_page(&id, w, cx)))
+                    })
             }))
             .when(long, |col| {
                 let label = if whole {
@@ -234,6 +288,7 @@ impl Plumb {
         });
         div()
             .flex_1()
+            .min_w_0()
             .min_h_0()
             .flex()
             .flex_col()

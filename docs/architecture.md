@@ -52,7 +52,9 @@ flowchart LR
 
 ### plumb-run
 
-`plumb run` picks a feature, makes the copy and starts a **worker** (`plumb run-worker`, its own process group), then only watches it. The worker starts `claude -p`, reads its event stream and writes `run.json` after each step, so `plumb runs`, `plumb stop` and later the app need nothing but that file.
+`plumb run` picks a feature, makes the copy and starts a **worker** (`plumb run-worker`, its own process group), then only watches it. The worker starts `claude -p`, reads its event stream and writes `run.json` after each step, so `plumb runs`, `plumb stop` and the app need nothing but that folder. Every step is also kept, one on a line, in `steps.jsonl`.
+
+The app starts a worker too, from a feature's page (`owner.rs` has what both call). The program that runs it is then the app itself: `plumb-app run-worker RUN REPO` does the work and opens no window, because `Plumb.app` has no CLI in it. An app opened from the Finder has only the system's PATH, so when `claude` isn't on it, that worker asks the person's own shell for theirs once.
 
 - **The copy is a clone, not a worktree.** A worktree shares branches and the stash with the owner's checkout, so a careless command in it could move `main`. The clone's remote is removed, so nothing in it can push.
 - **Runs are kept in** `~/Library/Application Support/Plumb/runs/` and copies in `~/.plumb/builds/`, because many build tools fail in a path with a space. `PLUMB_STATE_DIR` moves both.
@@ -198,7 +200,7 @@ A small design system. It takes plain data and callbacks, so any GPUI app could 
 | `text` | `caption()`, `mono()`, `prose()` text styles | everything |
 | `pill` | `Pill { tone }`, tones `idea/agreed/built/live/neutral/warn`, and `call/busy/rest/good` for whose turn it is; `strong` for the factory's screens; `legend` is a dot with words | status pills, inlays, tree, hover |
 | `id_label` | mono ID in the `id` colour | everywhere an ID shows |
-| `button` | 24 px button, 4 px radius, `Primary/Default/Ghost/Outline`; `tall` for the factory's screens | hover card, Fix tab, chips |
+| `button` | 24 px button, 4 px radius, `Primary/Default/Ghost/Outline`; `tall` for the factory's screens, with larger words from 38 px | hover card, Fix tab, chips, a feature's page |
 | `segmented` | `Rendered | Source`, the view switcher (with disabled "later" items) | title bar, breadcrumb |
 | `tab_strip` | 32 px tabs with close and an active underline | main tabs, dock tabs, terminal tabs |
 | `row` | list and tree rows: selected, hover, 2 px accent bar, trailing badge | project panel, issues, links tab |
@@ -206,11 +208,12 @@ A small design system. It takes plain data and callbacks, so any GPUI app could 
 | `code` | syntax colours for a piece of code, from the tree-sitter highlighter and theme Source uses, cached per text | code blocks in Read |
 | `diagram` | a flowchart from plain nodes and edges: layers by longest path, ordered to cross less, loops routed outside | Mermaid in Read |
 | `graph` | a box in its kind's colour (`Hue`) with an ID, a state, a name and parts at any zoom; the dashed box for the rest; and the lines between boxes: what holds what, and arrows around the side of a column | Project |
-| `panel` | the top of a page beside a view: ID, state, name, file, close | Project |
+| `panel` | the top of a page beside a view: ID, state, name, file, Source, close | Project, a feature's page |
+| `page` | the parts of that page: the box that asks the person, a choice in it, a line that says how something went, and a fact | a feature's page |
 | `hover_card` | 300 ms delayed card, the only shadow in the app | Read, Source, Tree |
-| `check` | something that is on or off, with a note under it | Agents |
+| `check` | something that is on or off, with a note under it | Agents, a feature's page |
 | `select` | a field with one choice out of several; a press says where to open a `menu` with them | Agents |
-| `board` | a column with who has it, its cards, the line over them, and one piece of work as wide as a page | Board, Agents |
+| `board` | a column with who has it, its cards, which can be chosen, the line over them, and one piece of work as wide as a page | Board, Agents |
 | `chip` | removable chip | Fix tab context, terminal context chip |
 | `split` | resizable panels with min/max (dock 300 px to half the window) | shell |
 | `bars` | 36 px title bar and 24 px status bar layouts | shell |

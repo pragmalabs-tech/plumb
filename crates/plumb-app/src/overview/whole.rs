@@ -285,6 +285,11 @@ impl Whole {
         out
     }
 
+    pub fn feature(&self, id: &str) -> Option<&Feature> {
+        let (ix, ..) = self.home.get(id)?;
+        self.features.get(*ix)
+    }
+
     pub fn needs(&self, id: &str) -> impl Iterator<Item = &Id> {
         self.needs.get(id).into_iter().flatten()
     }

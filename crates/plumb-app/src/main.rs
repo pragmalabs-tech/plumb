@@ -8,6 +8,7 @@ mod designs;
 mod issues;
 mod menus;
 mod overview;
+mod page;
 mod panel;
 mod present;
 mod preview;
@@ -87,7 +88,64 @@ fn style_components(cx: &mut App) {
     c.highlight_theme = std::sync::Arc::new(ht);
 }
 
+/// `plumb-app run-worker RUN REPO`: the background process of a build that was started from a
+/// feature's page. It isn't for people, as in the CLI.
+fn worker() -> Option<Result<(), String>> {
+    let mut args = std::env::args_os().skip(1);
+    if args.next()? != "run-worker" {
+        return None;
+    }
+    let (name, repo) = (args.next()?, PathBuf::from(args.next()?));
+    if let Some(path) = shell_path() {
+        use std::os::unix::process::CommandExt;
+        let me = std::env::current_exe();
+        // The same process goes on, with the same number, so that the run still knows it.
+        let failed = me.map(|me| {
+            let mut again = std::process::Command::new(me);
+            again.args(std::env::args_os().skip(1));
+            again.env("PATH", path).env(ASKED, "1").exec()
+        });
+        return Some(Err(format!("the worker can't start: {failed:?}")));
+    }
+    let store = plumb_run::Store::open(&repo);
+    Some(store.and_then(|s| plumb_run::work(&s, &name.to_string_lossy())))
+}
+
+/// Set once the shell was asked for its PATH.
+const ASKED: &str = "PLUMB_PATH_ASKED";
+
+/// The PATH of the person's own shell, when `claude` isn't on this one's. An app opened from the
+/// Finder has only the system's folders.
+fn shell_path() -> Option<String> {
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    let known = std::env::split_paths(&path).any(|d| d.join("claude").is_file());
+    if known || std::env::var_os(ASKED).is_some() {
+        return None;
+    }
+    let shell = std::env::var_os("SHELL")?;
+    let out = std::process::Command::new(shell)
+        .args(["-lic", "echo; echo \"PLUMB_PATH=$PATH\""])
+        .stdin(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .output()
+        .ok()?;
+    // What the shell's own files print comes first.
+    let said = String::from_utf8_lossy(&out.stdout).into_owned();
+    let path = said
+        .lines()
+        .rev()
+        .find_map(|l| l.strip_prefix("PLUMB_PATH="));
+    path.map(str::to_owned)
+}
+
 fn main() {
+    if let Some(done) = worker() {
+        if let Err(e) = done {
+            eprintln!("{e}");
+            std::process::exit(1);
+        }
+        return;
+    }
     let started = Instant::now();
     let root = start_root();
     gpui_kit::application()

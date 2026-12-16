@@ -310,7 +310,7 @@ impl Plumb {
             View::Issues => self.render_issues(window, cx).into_any_element(),
             View::Designs => self.render_designs(window, cx),
             View::Project => self.render_project(window, cx),
-            View::Board => self.render_board(cx),
+            View::Board => self.render_board(window, cx),
             View::Agents => self.render_agents(cx),
         };
         div()
