@@ -226,3 +226,5 @@ Plumb's own ledger. Until the GitHub Action exists, whoever lands the work adds 
 | VERIFY-2 | built | 2026-12-16 | commit fe2d69a |
 | VERIFY-3 | built | 2026-12-16 | commit fe2d69a |
 | VERIFY-4 | built | 2026-12-16 | commit fe2d69a |
+| ACCEPT-1 | built | 2026-12-16 | commit 47e1295 |
+| ACCEPT-2 | built | 2026-12-16 | commit 47e1295 |
