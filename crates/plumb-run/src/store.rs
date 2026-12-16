@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use plumb_core::model::Stage;
+use plumb_core::{Graph, stage};
 use serde::{Deserialize, Serialize};
 
 use crate::check::Checked;
@@ -21,6 +22,8 @@ pub fn now() -> u64 {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Phase {
+    /// The Master looks at what is ready. Nothing is begun yet (MASTER-1).
+    Master,
     Build,
     /// The checks, then the Validator.
     Check,
@@ -53,6 +56,11 @@ pub enum State {
     },
     /// Nothing more for an agent to do: the owner is next.
     Waiting,
+    /// The Master holds it, so nothing was begun. `then` is the run that went ahead instead.
+    Held {
+        why: String,
+        then: Option<String>,
+    },
     /// Accepted: merged into `main` as this commit (ACCEPT-1).
     Merged {
         commit: String,
@@ -72,6 +80,9 @@ pub struct Run {
     pub title: String,
     /// 1 for the feature's first run.
     pub n: u32,
+    /// The owner asked for this feature, so no other is built instead.
+    #[serde(default)]
+    pub named: bool,
     pub phase: Phase,
     pub state: State,
     /// What the agent is doing now.
@@ -111,8 +122,13 @@ impl Run {
         format!("plumb/{}", self.feature)
     }
 
+    /// False while the Master looks, and for what it held: there is no work to go on with.
+    pub fn is_begun(&self) -> bool {
+        self.phase != Phase::Master
+    }
+
     pub fn is_open(&self) -> bool {
-        !matches!(self.state, State::Merged { .. })
+        self.is_begun() && !matches!(self.state, State::Merged { .. })
     }
 
     pub fn seconds(&self) -> u64 {
@@ -125,6 +141,15 @@ impl Run {
         self.since = None;
         self.state = state;
     }
+}
+
+/// A feature the Master held, and whether the owner has lifted that.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Hold {
+    pub why: String,
+    /// The owner's word is the last: the Master isn't asked about this feature again until it's
+    /// accepted.
+    pub lifted: bool,
 }
 
 /// The runs of one repo.
@@ -193,26 +218,47 @@ impl Store {
         serde_json::from_str(&text).map_err(|e| format!("{}: {e}", p.display()))
     }
 
-    /// Written beside and moved into place, so a crash never leaves half a record.
     pub fn save(&self, run: &Run) -> Result<(), String> {
-        let d = self.dir(run);
-        let (tmp, p) = (d.join("run.json.new"), d.join("run.json"));
-        std::fs::create_dir_all(&d)
-            .and_then(|()| std::fs::write(&tmp, serde_json::to_vec_pretty(run)?))
-            .and_then(|()| std::fs::rename(&tmp, &p))
-            .map_err(|e| format!("{}: {e}", p.display()))
+        write(&self.dir(run), "run.json", run)
     }
 
-    /// The run of a feature that isn't merged.
+    /// The newest run of a feature.
+    pub fn last(&self, feature: &str) -> Option<Run> {
+        self.all().into_iter().rev().find(|r| r.feature == feature)
+    }
+
+    /// The run of a feature that has begun and isn't merged.
     pub fn of(&self, feature: &str) -> Option<Run> {
-        let mine = self.all().into_iter().rev().find(|r| r.feature == feature);
-        mine.filter(Run::is_open)
+        self.last(feature).filter(Run::is_open)
+    }
+
+    /// Every hold, lifted ones too. One that can't be read is an error, never "nothing is held".
+    pub fn holds(&self) -> Result<BTreeMap<String, Hold>, String> {
+        let p = self.runs.join("holds.json");
+        let text = match std::fs::read_to_string(&p) {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(BTreeMap::new()),
+            t => t.map_err(|e| format!("{}: {e}", p.display()))?,
+        };
+        serde_json::from_str(&text).map_err(|e| format!("{}: {e}", p.display()))
+    }
+
+    /// Call it with the lock held.
+    pub fn save_holds(&self, holds: &BTreeMap<String, Hold>) -> Result<(), String> {
+        write(&self.runs, "holds.json", holds)
+    }
+
+    /// Puts what the Master holds over what the files say, then the open runs.
+    pub fn overlay(&self, g: &mut Graph) -> Result<(), String> {
+        let holds = self.holds()?.into_iter().filter(|(_, h)| !h.lifted);
+        stage::with_holds(g, &holds.map(|(id, h)| (id, h.why)).collect());
+        stage::with_runs(g, &self.stages());
+        Ok(())
     }
 
     /// The stage of every feature with an open run, for `stage::with_runs` (VERIFY-4).
     pub fn stages(&self) -> BTreeMap<String, Stage> {
         let at = |r: &Run| match r.phase {
-            Phase::Build => Stage::Executing,
+            Phase::Master | Phase::Build => Stage::Executing,
             Phase::Check => Stage::Checking,
             Phase::Accept => Stage::Accept,
         };
@@ -234,6 +280,15 @@ impl Store {
             .iter()
             .any(|(p, s)| proc::started(*p).as_ref() == Some(s))
     }
+}
+
+/// Written beside and moved into place, so a crash never leaves half a record.
+fn write(dir: &Path, name: &str, what: &impl Serialize) -> Result<(), String> {
+    let (tmp, p) = (dir.join(format!("{name}.new")), dir.join(name));
+    std::fs::create_dir_all(dir)
+        .and_then(|()| std::fs::write(&tmp, serde_json::to_vec_pretty(what)?))
+        .and_then(|()| std::fs::rename(&tmp, &p))
+        .map_err(|e| format!("{}: {e}", p.display()))
 }
 
 /// The folders for runs and for copies. A copy isn't next to the runs on a Mac, because many

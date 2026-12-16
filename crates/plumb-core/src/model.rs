@@ -237,7 +237,8 @@ impl Stage {
     }
 }
 
-/// One thing a feature waits for: a feature or spec it needs, or its own spec with an error.
+/// One thing a feature waits for: a feature or spec it needs, its own spec with an error, or the
+/// Master's hold (`stage::MASTER`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Wait {
     pub id: Id,

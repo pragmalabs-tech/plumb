@@ -29,6 +29,14 @@ pub fn start(store: &Store, feature: Option<&str>, plumb: &Path) -> Result<Start
             r.feature, r.feature
         ));
     }
+    // While the Master looks nothing is begun, so a look that ended early starts over, from
+    // `main` as it is now.
+    for r in &runs {
+        if !r.is_begun() && !matches!(r.state, State::Held { .. }) {
+            proc::end(&mut store.processes(r));
+            let _ = std::fs::remove_dir_all(store.dir(r));
+        }
+    }
     let begun = match feature {
         Some(f) => store.of(f),
         None => runs.into_iter().rev().find(broke_off),
@@ -50,25 +58,8 @@ pub fn start(store: &Store, feature: Option<&str>, plumb: &Path) -> Result<Start
             return Err(e);
         }
     };
-    let mut run = Run {
-        n: 1 + store.all().iter().filter(|r| r.feature == id).count() as u32,
-        feature: id,
-        title,
-        phase: Phase::Build,
-        state: State::Working,
-        step: "Starting".into(),
-        base: git::sha(&new, "HEAD")?,
-        started: now(),
-        worked: 0,
-        since: None,
-        heard: now(),
-        limit_from: 0,
-        session: None,
-        tell: Vec::new(),
-        tries: Vec::new(),
-        words: Vec::new(),
-        checked: String::new(),
-    };
+    let mut run = first_run(store, id, title, git::sha(&new, "HEAD")?)?;
+    run.named = feature.is_some();
     git::text(&new, &["checkout", "-q", "-b", &run.branch()])?;
     let copy = store.copy(&run.feature);
     let _ = std::fs::remove_dir_all(&copy);
@@ -81,8 +72,42 @@ pub fn start(store: &Store, feature: Option<&str>, plumb: &Path) -> Result<Start
     })
 }
 
+/// A run that is about to start. The Master looks first, unless the owner lifted its hold.
+pub(crate) fn first_run(
+    store: &Store,
+    feature: String,
+    title: String,
+    base: String,
+) -> Result<Run, String> {
+    let lifted = store.holds()?.get(&feature).is_some_and(|h| h.lifted);
+    Ok(Run {
+        n: 1 + store.all().iter().filter(|r| r.feature == feature).count() as u32,
+        feature,
+        title,
+        named: false,
+        phase: if lifted { Phase::Build } else { Phase::Master },
+        state: State::Working,
+        step: "Starting".into(),
+        base,
+        started: now(),
+        worked: 0,
+        since: None,
+        heard: now(),
+        limit_from: 0,
+        session: None,
+        tell: Vec::new(),
+        tries: Vec::new(),
+        words: Vec::new(),
+        checked: String::new(),
+    })
+}
+
 /// The worker ended in the middle of its work: a crash, or a restart of the Mac.
 fn broke_off(r: &Run) -> bool {
+    r.is_open() && is_going(r)
+}
+
+fn is_going(r: &Run) -> bool {
     matches!(r.state, State::Working | State::Paused { .. })
 }
 
@@ -93,15 +118,17 @@ fn choose(
     main: &str,
 ) -> Result<(String, String), String> {
     let ws = Workspace::open(copy).map_err(|e| e.to_string())?;
-    let g = ws.graph();
+    let mut g = ws.graph().clone();
+    store.overlay(&mut g)?;
+    let g = &g;
     if let Some(i) = g.issues.iter().find(|i| i.code == Code::BadAgent) {
         return Err(format!("{}:{}: {}", i.file, i.pos.line, i.message));
     }
     let next = plumb_core::stage::next(g);
     let Some(id) = feature else {
-        // One that has begun and waits for the owner isn't begun again.
-        let first = next.ready.iter().find(|r| store.of(&r.id).is_none());
-        return first
+        return next
+            .ready
+            .first()
             .map(|r| (r.id.to_string(), r.title.clone()))
             .ok_or_else(|| {
                 format!("Nothing is ready to build, as {main} is committed. `plumb next` says why.")
@@ -120,6 +147,9 @@ fn choose(
     );
     for w in &f.waits_for {
         why += &format!("\n  {}: {}", w.id, w.why);
+        if &*w.id == plumb_core::stage::MASTER {
+            why += &format!("\n`plumb lift {id}` lifts the hold.");
+        }
     }
     Err(why)
 }
@@ -144,6 +174,7 @@ fn go_on(store: &Store, mut run: Run, plumb: &Path) -> Result<Started, String> {
             ));
         }
         State::Merged { .. } => return Err(format!("{id} is accepted.")),
+        State::Held { why, .. } => return Err(format!("The Master holds {id}: {why}")),
         State::Stopped => "The owner stopped you, and now wants you to go on.",
         State::TimeUp => "Your time ran out. The owner has given you the same time again.",
         State::Broke { .. } | State::Working | State::Paused { .. } => {
@@ -197,7 +228,7 @@ fn send(store: &Store, run: &mut Run, plumb: &Path) -> Result<Child, String> {
 pub fn stop(store: &Store, feature: Option<&str>) -> Result<Run, String> {
     let _lock = store.lock()?;
     let run = match feature {
-        Some(f) => store.of(f).ok_or(format!("{f} has no run"))?,
+        Some(f) => store.last(f).ok_or(format!("{f} has no run"))?,
         None => store
             .all()
             .into_iter()
@@ -205,20 +236,35 @@ pub fn stop(store: &Store, feature: Option<&str>) -> Result<Run, String> {
             .find(|r| store.is_live(r))
             .ok_or("nothing is running")?,
     };
-    if !store.is_live(&run) && !broke_off(&run) {
+    if !store.is_live(&run) && !is_going(&run) {
         return Err(format!("{} isn't running", run.feature));
     }
     proc::end(&mut store.processes(&run));
     // Read again: the worker may have written while it was being stopped.
     let mut run = store.load(&run.name())?;
-    if !broke_off(&run) {
+    if !is_going(&run) {
         return Err(format!("{} had just finished its work", run.feature));
     }
     let worked = run.since.map_or(0, |s| run.heard.saturating_sub(s));
     run.rest(State::Stopped, worked);
-    git::publish(&store.repo, &store.copy(&run.feature), &run.branch())?;
+    if run.is_begun() {
+        git::publish(&store.repo, &store.copy(&run.feature), &run.branch())?;
+    }
     store.save(&run)?;
     Ok(run)
+}
+
+/// Lifts the Master's hold on a feature, and gives the reason it had (MASTER-1).
+pub fn lift(store: &Store, feature: &str) -> Result<String, String> {
+    let _lock = store.lock()?;
+    let mut holds = store.holds()?;
+    let Some(h) = holds.get_mut(feature).filter(|h| !h.lifted) else {
+        return Err(format!("the Master doesn't hold {feature}"));
+    };
+    h.lifted = true;
+    let why = h.why.clone();
+    store.save_holds(&holds)?;
+    Ok(why)
 }
 
 /// Writes the owner's answer into the spec on `main`, then lets the build go on from there
@@ -370,6 +416,13 @@ pub fn accept(store: &Store, feature: &str) -> Result<Run, String> {
     };
     // Saved before the ledger: from here on it's merged, whatever happens next.
     store.save(&run)?;
+    // What was said about this version of the feature doesn't count for a later one.
+    // A failure here must not keep the merge out of the ledger.
+    if let Ok(mut holds) = store.holds()
+        && holds.remove(feature).is_some()
+    {
+        let _ = store.save_holds(&holds);
+    }
 
     let day = git::text(repo, &["show", "-s", "--format=%cs", "HEAD"])?;
     let rows: String = ids

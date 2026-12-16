@@ -8,11 +8,13 @@ use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
 /// Keeps what it was given, says which tools it has as Claude Code does, then plays `N.sh` for
-/// the Builder's Nth call and `vN.sh` for the Validator's, who finds everything proven when
-/// there is no script.
+/// the Builder's Nth call, `vN.sh` for the Validator's and `mN.sh` for the Master's. With no
+/// script the Validator finds everything proven, and the Master clears every feature, also the one
+/// that isn't ready.
 const FAKE: &str = r#"#!/bin/sh
 cat > "$FAKE/prompt.$$"
 who=""; grep -q 'You are the Validator' "$FAKE/prompt.$$" && who=v
+grep -q 'You are the Master' "$FAKE/prompt.$$" && who=m
 n=$(( $(cat "$FAKE/count$who" 2>/dev/null || echo 0) + 1 )); echo $n > "$FAKE/count$who"
 n=$who$n
 mv "$FAKE/prompt.$$" "$FAKE/prompt.$n"
@@ -29,6 +31,10 @@ judge() {
   list=$(sed -n 's/^- \*\*\([A-Z]*-[0-9]*\)\*\*.*/{"id":"\1","proven":'$1',"why":"'"$2"'"}/p' "$FAKE/prompt.$n" | paste -sd, -)
   answer '{"specs":['"$list"']}'
 }
+clear() { echo '{"id":"'$1'","clear":true,"why":"Nothing is in its way."}'; }
+hold() { echo '{"id":"'$1'","clear":false,"why":"'"$2"'"}'; }
+master() { answer '{"features":['"$(printf '%s\n' "$@" | paste -sd, -)"']}'; }
+if [ $who = m ] && [ ! -f "$FAKE/$n.sh" ]; then master "$(clear READY)" "$(clear HELD)" "$(clear LATER)"; exit; fi
 if [ -n "$who" ] && [ ! -f "$FAKE/$n.sh" ]; then judge true "It would fail otherwise."; exit; fi
 . "$FAKE/$n.sh"
 "#;
@@ -777,6 +783,159 @@ fn stages_follow_the_run() {
     assert!(run.wait().unwrap().success());
     assert_eq!((stage(), listed()), ("Accept".into(), false));
     assert!(f.plumb(&["next"]).1.contains("HELD  Decided"));
+}
+
+/// MASTER-1.
+#[test]
+fn master_is_only_stricter() {
+    let looks = |f: &Factory| {
+        let n = std::fs::read_to_string(f.dir.join("fake/countm")).unwrap_or_default();
+        n.trim().parse::<u32>().unwrap_or(0)
+    };
+
+    // It holds the first ready feature and clears one whose needs aren't done.
+    let f = Factory::new("master");
+    let why = "It changes the same page as LATER, which makes it pointless.";
+    f.plays(
+        "m1",
+        &format!(
+            "echo x > notes.txt; echo x > left.txt\n\
+             master \"$(hold READY '{why}')\" \"$(clear HELD)\" \"$(clear LATER)\"\n"
+        ),
+    );
+    f.plays(
+        1,
+        &format!("git status --porcelain > \"$FAKE/left\"; echo >> \"$FAKE/left\"; {BUILDS}"),
+    );
+    let held = format!(
+        "  READY  Decided  The READY one\n     the Master: {why}\n     `plumb lift READY` lifts the hold\n"
+    );
+    let needs = "  HELD  Decided  The HELD one\n     READY: not done\n";
+    let before = f.plumb(&["next"]).1;
+    assert!(before.contains("1. READY") && before.contains(needs));
+
+    let (code, out) = f.plumb(&["run"]);
+    assert_eq!(code, 0, "{out}");
+    assert!(out.contains("READY  Held by the Master"), "{out}");
+    assert!(out.contains(why) && out.contains("LATER starts"), "{out}");
+    assert_eq!((looks(&f), f.calls()), (1, 1));
+    assert!(f.given("prompt", 1).contains("Build the feature LATER"));
+    assert_eq!(f.wait_for("left"), "\n", "what the Master left is gone");
+    assert_eq!(
+        f.git(&["branch", "--format=%(refname:short)"]),
+        "main\nplumb/LATER\n"
+    );
+    // It was shown what is ready, in order, and can only read.
+    let asked = f.given("prompt", "m1");
+    assert!(
+        asked.contains("1. READY, “The READY one”: `intent/features/READY.md`\n2. LATER,"),
+        "{asked}"
+    );
+    assert!(asked.contains("- HELD, Decided: `intent/features/HELD.md`\n  READY: not done"));
+    assert!(f.given("args", "m1").contains("--tools\nRead,Glob,Grep\n"));
+
+    let next = f.plumb(&["next"]).1;
+    assert_eq!(
+        next,
+        format!("Nothing is ready to build.\n\nWaiting\n{needs}{held}")
+    );
+    let show = f.plumb(&["show", "READY"]).1;
+    assert!(
+        show.contains(&format!("Stage: Decided\n  waits for the Master: {why}")),
+        "{show}"
+    );
+
+    // Nothing starts what is held or waits, and the Master isn't even asked.
+    for (args, says) in [
+        (&["run"][..], "Nothing is ready to build"),
+        (&["run", "READY"], why),
+        (&["run", "HELD"], "READY: not done"),
+        (&["lift", "HELD"], "the Master doesn't hold HELD"),
+        (&["send-back", "READY", "Do it"], "READY has no run"),
+    ] {
+        let (code, out) = f.plumb(args);
+        assert!(code == 2 && out.contains(says), "{args:?}: {out}");
+    }
+    assert_eq!((looks(&f), f.calls()), (1, 1));
+    assert_eq!(f.plumb(&["next"]).1, next);
+
+    // The owner lifts it, and their word is the last.
+    let (code, out) = f.plumb(&["lift", "READY"]);
+    assert!(
+        code == 0 && out.contains("READY is no longer held"),
+        "{out}"
+    );
+    assert!(f.plumb(&["lift", "READY"]).1.contains("doesn't hold READY"));
+    assert_eq!(
+        f.plumb(&["next"]).1,
+        format!(
+            "Ready to build, in order\n  1. READY  The READY one\n     \
+             mission 1, M-ONE · unblocks 1 feature · agreed 2026-01-01\n\nWaiting\n{needs}"
+        )
+    );
+    f.plays(2, BUILDS);
+    let (code, out) = f.plumb(&["run"]);
+    assert!(code == 0 && out.starts_with("READY starts"), "{out}");
+    assert_eq!((looks(&f), f.calls()), (1, 2));
+
+    // A Master that clears everything changes nothing for what waits: not when it has answered,
+    // and not for a run that names it.
+    let f = Factory::new("master-clears");
+    f.plays(
+        1,
+        &format!(
+            "echo here > \"$FAKE/begun\"; until [ -f \"$FAKE/go\" ]; do sleep 0.05; done; {BUILDS}"
+        ),
+    );
+    let mut run = f.start(&["run"]);
+    f.wait_for("begun");
+    assert_eq!(looks(&f), 1);
+    let next = f.plumb(&["next"]).1;
+    assert!(next.contains("1. LATER") && next.contains(needs), "{next}");
+    std::fs::write(f.dir.join("fake/go"), "").unwrap();
+    assert!(run.wait().unwrap().success());
+    let (code, out) = f.plumb(&["run", "HELD"]);
+    assert!(
+        code == 2 && out.contains("it's in Decided.\n  READY: not done"),
+        "{out}"
+    );
+    assert_eq!(f.calls(), 1);
+
+    // It can't hold what isn't ready either, and a named feature that it holds isn't swapped for
+    // another.
+    let f = Factory::new("master-named");
+    f.plays(
+        "m1",
+        "master \"$(hold HELD No.)\" \"$(clear READY)\" \"$(hold LATER Wait.)\"\n",
+    );
+    let (code, out) = f.plumb(&["run", "LATER"]);
+    assert_eq!((code, f.calls()), (1, 0), "{out}");
+    assert!(out.contains("LATER  Held by the Master"), "{out}");
+    let next = f.plumb(&["next"]).1;
+    assert!(next.contains("1. READY") && next.contains(needs), "{next}");
+    assert!(next.contains("the Master: Wait."), "{next}");
+
+    // Stopped while it looks, nothing was begun: the next run asks again, and can't skip it.
+    let f = Factory::new("master-stop");
+    f.plays("m1", "echo $$ > \"$FAKE/self\"; exec sleep 300\n");
+    let mut run = f.start(&["run"]);
+    let pid = f.wait_for("self");
+    assert!(f.plumb(&["runs"]).1.contains("READY  The Master looks"));
+    let (code, out) = f.plumb(&["stop"]);
+    assert!(code == 0 && out.contains("Nothing was begun"), "{out}");
+    run.wait().unwrap();
+    assert!(!is_alive(&pid));
+    assert!(
+        f.plumb(&["send-back", "READY", "Go"])
+            .1
+            .contains("has no run")
+    );
+    f.plays(
+        "m2",
+        "master \"$(hold READY Wait.)\" \"$(hold LATER Wait.)\"\n",
+    );
+    let (code, out) = f.plumb(&["run"]);
+    assert_eq!((code, looks(&f), f.calls()), (1, 2, 0), "{out}");
 }
 
 /// ACCEPT-1.

@@ -8,7 +8,7 @@ use serde_json::Value;
 use crate::check::Outcome;
 use crate::claude::{Ask, End, News};
 use crate::store::{Phase, Question, Run, State, Store, now};
-use crate::{agent, check, git, goalposts, prompt};
+use crate::{agent, check, git, goalposts, master, prompt};
 
 /// Works on a run until the owner is needed. Every way out is written in the run's record.
 pub fn work(store: &Store, name: &str) -> Result<(), String> {
@@ -17,7 +17,9 @@ pub fn work(store: &Store, name: &str) -> Result<(), String> {
         run.rest(State::Broke { why }, 0);
     }
     // The branch is kept in the owner's repo however it went, so nothing is lost with the copy.
-    if let Err(e) = git::publish(&store.repo, &store.copy(&run.feature), &run.branch()) {
+    if run.is_begun()
+        && let Err(e) = git::publish(&store.repo, &store.copy(&run.feature), &run.branch())
+    {
         run.step = format!("The branch isn't in your repo yet: {e}");
     }
     store.save(&run)
@@ -26,6 +28,7 @@ pub fn work(store: &Store, name: &str) -> Result<(), String> {
 fn steps(store: &Store, run: &mut Run) -> Result<(), String> {
     while run.state == State::Working {
         match run.phase {
+            Phase::Master => master::look(store, run)?,
             Phase::Build => build(store, run)?,
             Phase::Check => check(store, run)?,
             Phase::Accept => run.rest(State::Waiting, 0),
