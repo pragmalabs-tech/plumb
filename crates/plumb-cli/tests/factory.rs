@@ -8,11 +8,15 @@ use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
 /// Keeps what it was given, says which tools it has as Claude Code does, then plays `N.sh` for
-/// its Nth call.
+/// the Builder's Nth call and `vN.sh` for the Validator's, who finds everything proven when
+/// there is no script.
 const FAKE: &str = r#"#!/bin/sh
-n=$(( $(cat "$FAKE/count" 2>/dev/null || echo 0) + 1 )); echo $n > "$FAKE/count"
+cat > "$FAKE/prompt.$$"
+who=""; grep -q 'You are the Validator' "$FAKE/prompt.$$" && who=v
+n=$(( $(cat "$FAKE/count$who" 2>/dev/null || echo 0) + 1 )); echo $n > "$FAKE/count$who"
+n=$who$n
+mv "$FAKE/prompt.$$" "$FAKE/prompt.$n"
 printf '%s\n' "$@" > "$FAKE/args.$n"
-cat > "$FAKE/prompt.$n"
 pwd > "$FAKE/cwd.$n"
 tools=""; was=""
 for a in "$@"; do [ "$was" = --tools ] && tools=$a; was=$a; done
@@ -21,6 +25,11 @@ echo '{"type":"system","subtype":"init","session_id":"s'$n'","tools":["'$list'",
 answer() { echo '{"type":"result","subtype":"success","is_error":false,"result":"","structured_output":'"$1"'}'; }
 handover() { answer '{"outcome":"done"}'; }
 save() { git add -A && git commit -q -m "$1"; }
+judge() {
+  list=$(sed -n 's/^- \*\*\([A-Z]*-[0-9]*\)\*\*.*/{"id":"\1","proven":'$1',"why":"'"$2"'"}/p' "$FAKE/prompt.$n" | paste -sd, -)
+  answer '{"specs":['"$list"']}'
+}
+if [ -n "$who" ] && [ ! -f "$FAKE/$n.sh" ]; then judge true "It would fail otherwise."; exit; fi
 . "$FAKE/$n.sh"
 "#;
 
@@ -113,7 +122,7 @@ impl Factory {
     }
 
     /// What `claude` does on its Nth call.
-    fn plays(&self, n: u32, script: &str) {
+    fn plays(&self, n: impl std::fmt::Display, script: &str) {
         std::fs::write(self.dir.join(format!("fake/{n}.sh")), script).unwrap();
     }
 
@@ -123,7 +132,7 @@ impl Factory {
     }
 
     /// `args`, `prompt` or `cwd` of the Nth call.
-    fn given(&self, what: &str, n: u32) -> String {
+    fn given(&self, what: &str, n: impl std::fmt::Display) -> String {
         std::fs::read_to_string(self.dir.join(format!("fake/{what}.{n}"))).unwrap()
     }
 
@@ -602,4 +611,170 @@ fn agent_files_set_the_tools() {
     let (code, out) = f.plumb(&["run"]);
     assert_eq!(code, 2);
     assert!(out.contains("Telnet isn't a tool"), "{out}");
+}
+
+/// VERIFY-1.
+#[test]
+fn each_spec_has_a_result() {
+    let f = Factory::new("check");
+    f.write(
+        "intent.toml",
+        "[checks]\ntest = \"sh tests.sh {name}\"\ntest_passed = \"{name} ... ok\"\n",
+    );
+    // Like most test tools: it succeeds when no test has the name.
+    f.write(
+        "tests.sh",
+        "for t in says_hello never_says_bye; do case $t in *$1*) echo \"test $t ... ok\";; esac; done\n",
+    );
+    let spec = f.read("intent/features/READY.md");
+    let (head, _) = spec.split_once("- **READY-1**").unwrap();
+    let mut text = head.to_owned();
+    for (n, check) in [
+        "test says_hello",
+        "command echo no such thing; exit 3",
+        "test says_bye",
+        "hand: hien",
+    ]
+    .iter()
+    .enumerate()
+    {
+        text += &format!(
+            "- **READY-{}** A thing.\n  - Done when: x.\n  - Checked by: {check}\n",
+            n + 1
+        );
+    }
+    f.write("intent/features/READY.md", &text);
+    let (code, out) = f.plumb(&["check", "READY"]);
+    assert_eq!(code, 1);
+    assert_eq!(
+        out,
+        "READY-1  passed\n    test says_hello\n      test says_hello ... ok\n\
+         READY-2  failed\n    command echo no such thing; exit 3\n      echo no such thing; exit 3\n      no such thing\n\
+         READY-3  failed (not found)\n    test says_bye\n      sh tests.sh says_bye\n      succeeded, but never said “says_bye ... ok”\n\
+         READY-4  waits for a person\n    hand: hien\n      hien checks this\n\
+         \n4 checked, 2 failed\n"
+    );
+    assert_eq!(f.plumb(&["check", "READY"]).1, out, "the same every time");
+    assert_eq!(f.plumb(&["check", "READY-1"]).0, 0);
+    assert!(f.plumb(&["check"]).1.contains("LATER-2  failed"));
+    assert_eq!(f.calls(), 0);
+
+    // With no way given to run a test, it says so instead of passing.
+    f.write("intent.toml", "");
+    assert!(f.plumb(&["check", "READY-1"]).1.contains("add `test = "));
+}
+
+/// VERIFY-2.
+#[test]
+fn validator_never_sees_the_reasons() {
+    let f = Factory::new("validator");
+    f.plays(
+        1,
+        "echo '{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"text\",\"text\":\"BECAUSE I said\"}]}}'\n\
+         echo hello > hello.txt; echo bye > bye.txt; save 'BECAUSE it is easier'; handover\n",
+    );
+    // It looks through everything it has, then finds one spec unproven.
+    f.plays(
+        "v1",
+        "ls -a . repo > \"$FAKE/desk\"; cp change.diff \"$FAKE/diff\"; grep -r BECAUSE . > \"$FAKE/found\"; echo >> \"$FAKE/found\"\n\
+         answer '{\"specs\":[{\"id\":\"READY-1\",\"proven\":true,\"why\":\"Yes.\"},{\"id\":\"READY-2\",\"proven\":false,\"why\":\"Any file with bye in it passes.\"}]}'\n",
+    );
+    f.plays(
+        2,
+        "echo bye > bye.txt; echo more > more.txt; save 'Prove it'; handover\n",
+    );
+    let (code, out) = f.plumb(&["run"]);
+    assert_eq!(code, 0, "{out}");
+
+    let given = f.given("prompt", "v1");
+    assert!(given.contains("- **READY-2** It says bye.\n  - Done when: bye.txt says bye."));
+    assert!(given.contains("→ command grep -q bye bye.txt: passed."));
+    assert!(f.wait_for("diff").contains("+++ b/hello.txt"));
+    let desk = f.wait_for("desk");
+    assert!(
+        desk.contains("hello.txt") && !desk.contains(".git\n"),
+        "{desk}"
+    );
+    assert_eq!(f.wait_for("found"), "\n");
+    for what in ["prompt", "args"] {
+        let g = f.given(what, "v1");
+        assert!(!g.contains("BECAUSE") && !g.contains("--resume"), "{g}");
+    }
+    assert!(f.given("args", "v1").contains("--tools\nRead,Glob,Grep\n"));
+
+    // The check passed, the spec didn't: the Builder hears why.
+    let back = f.given("prompt", 2);
+    assert!(back.contains(
+        "READY-2\n  The checks pass but don't prove it: Any file with bye in it passes."
+    ));
+    assert!(!back.contains("READY-1\n  "));
+}
+
+/// VERIFY-3.
+#[test]
+fn no_third_try() {
+    let f = Factory::new("third");
+    for n in 1..=3 {
+        f.plays(
+            n,
+            &format!("echo hello > hello.txt; echo try{n} > bye.txt; save Try; handover\n"),
+        );
+    }
+    let (code, out) = f.plumb(&["run"]);
+    assert_eq!(code, 1);
+    assert_eq!(f.calls(), 2);
+    assert!(
+        out.contains("READY  Failed its checks twice, waits for you"),
+        "{out}"
+    );
+    assert_eq!(
+        out.matches("command grep -q bye bye.txt: failed").count(),
+        2,
+        "{out}"
+    );
+    assert!(
+        f.given("prompt", 2)
+            .contains("This isn't proven yet:\n\nREADY-2\n")
+    );
+    // Nothing was asked of the Validator, and nothing starts it again by itself.
+    assert!(!f.dir.join("fake/countv").exists());
+    assert!(
+        f.plumb(&["run", "READY"])
+            .1
+            .contains("failed its checks twice")
+    );
+    f.plays(3, BUILDS);
+    assert!(f.plumb(&["run"]).1.starts_with("LATER starts"));
+}
+
+/// VERIFY-4.
+#[test]
+fn stages_follow_the_run() {
+    let f = Factory::new("stages");
+    let wait = |file: &str| {
+        format!(
+            "echo here > \"$FAKE/{file}\"; until [ -f \"$FAKE/{file}.go\" ]; do sleep 0.05; done\n"
+        )
+    };
+    f.plays(1, &format!("{}{BUILDS}", wait("build")));
+    f.plays("v1", &format!("{}judge true Yes.\n", wait("judge")));
+    let stage = || {
+        let show = f.plumb(&["show", "READY"]).1;
+        let at = show
+            .split("Stage: ")
+            .nth(1)
+            .unwrap_or_else(|| panic!("{show}"));
+        at.split_whitespace().next().unwrap().to_owned()
+    };
+    let listed = || f.plumb(&["next"]).1.contains("READY  The READY one");
+    assert_eq!((stage(), listed()), ("Ready".into(), true));
+    let mut run = f.start(&["run"]);
+    for (file, name) in [("build", "Executing"), ("judge", "Checking")] {
+        f.wait_for(file);
+        assert_eq!((stage(), listed()), (name.into(), false));
+        std::fs::write(f.dir.join(format!("fake/{file}.go")), "").unwrap();
+    }
+    assert!(run.wait().unwrap().success());
+    assert_eq!((stage(), listed()), ("Accept".into(), false));
+    assert!(f.plumb(&["next"]).1.contains("HELD  Decided"));
 }

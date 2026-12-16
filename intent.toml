@@ -6,6 +6,10 @@ built = "PR #N or commit SHA"
 # The commit that holds the text the owner agreed.
 agreed = "review PR #N or commit SHA"
 
+[checks]
+test = "cargo test --workspace {name}"
+test_passed = "{name} ... ok"
+
 [lint]
 # Every rule here should constrain something.
 unfollowed-rule = "warning"

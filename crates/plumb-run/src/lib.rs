@@ -7,6 +7,7 @@
 //! What may be built comes from `plumb-core`; nothing here judges readiness on its own.
 
 pub mod agent;
+pub mod check;
 mod claude;
 pub mod git;
 pub mod goalposts;
@@ -17,5 +18,6 @@ pub mod store;
 mod worker;
 
 pub use owner::{Started, answer, start, stop};
+pub use prompt::failures;
 pub use store::{Phase, Question, Run, State, Store};
 pub use worker::work;

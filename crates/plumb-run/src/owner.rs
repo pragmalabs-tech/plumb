@@ -64,6 +64,7 @@ pub fn start(store: &Store, feature: Option<&str>, plumb: &Path) -> Result<Start
         limit_from: 0,
         session: None,
         tell: Vec::new(),
+        tries: Vec::new(),
     };
     git::text(&new, &["checkout", "-q", "-b", &run.branch()])?;
     let copy = store.copy(&run.feature);
@@ -129,6 +130,11 @@ fn go_on(store: &Store, mut run: Run, plumb: &Path) -> Result<Started, String> {
                 q.question
             ));
         }
+        State::Failed => {
+            return Err(format!(
+                "{id} failed its checks twice, so it waits for you. `plumb runs` shows both results."
+            ));
+        }
         State::Waiting => return Err(format!("{id} is built and waits for you.")),
         State::Stopped => "The owner stopped you, and now wants you to go on.",
         State::TimeUp => "Your time ran out. The owner has given you the same time again.",
@@ -138,7 +144,7 @@ fn go_on(store: &Store, mut run: Run, plumb: &Path) -> Result<Started, String> {
         // What to put back is already in `tell`.
         State::Refused { .. } => "",
     };
-    if !said.is_empty() {
+    if !said.is_empty() && run.phase == Phase::Build {
         run.tell.push(said.to_owned());
     }
     // A crash can leave the agent running with nobody listening.

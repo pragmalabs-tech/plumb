@@ -2,11 +2,13 @@
 
 use std::time::{Duration, Instant};
 
+use plumb_core::model::{Check, NodeData};
 use serde_json::Value;
 
+use crate::check::Outcome;
 use crate::claude::{Ask, End, News};
 use crate::store::{Phase, Question, Run, State, Store, now};
-use crate::{agent, git, goalposts, prompt};
+use crate::{agent, check, git, goalposts, prompt};
 
 /// Works on a run until the owner is needed. Every way out is written in the run's record.
 pub fn work(store: &Store, name: &str) -> Result<(), String> {
@@ -25,6 +27,7 @@ fn steps(store: &Store, run: &mut Run) -> Result<(), String> {
     while run.state == State::Working {
         match run.phase {
             Phase::Build => build(store, run)?,
+            Phase::Check => check(store, run)?,
             Phase::Accept => run.rest(State::Waiting, 0),
         }
     }
@@ -60,14 +63,100 @@ fn build(store: &Store, run: &mut Run) -> Result<(), String> {
     git::commit_rest(&copy, &format!("Hand over what was left of {id}"))?;
     let moved = goalposts::moved(&base, &git::workspace_at(&copy, "HEAD")?);
     if moved.is_empty() {
-        run.phase = Phase::Accept;
-        run.step = "Handed over".into();
+        run.phase = Phase::Check;
+        run.limit_from = run.worked;
     } else {
         let why = moved.join("\n  ");
         run.tell.push(format!(
             "Your branch was refused, because it changes what the owner agreed. Put these back as they were:\n\n{why}"
         ));
         run.rest(State::Refused { why }, 0);
+    }
+    Ok(())
+}
+
+/// Runs every check, then asks someone who didn't build it whether they prove anything. A
+/// failure goes back to the Builder once, and the second time to the owner (VERIFY-3).
+fn check(store: &Store, run: &mut Run) -> Result<(), String> {
+    let copy = store.copy(&run.feature);
+    let base = git::workspace_at(&copy, &run.base)?;
+    let validator = agent::agent(&base, "validator");
+    let specs = prompt::specs(&base, &run.feature);
+    let checks: Vec<(String, Vec<Check>)> = specs
+        .iter()
+        .filter_map(|(n, _)| match &n.data {
+            NodeData::Spec(s) => Some((n.id.to_string(), s.checks.clone())),
+            _ => None,
+        })
+        .collect();
+
+    let began = Instant::now();
+    run.since = Some(now());
+    let used = run.worked.saturating_sub(run.limit_from);
+    let left = validator.seconds.saturating_sub(used);
+    let how = &base.config().checks;
+    let results = check::run(&copy, how, &checks, Some(left), &mut |c| {
+        run.step = c.to_owned();
+        run.heard = now();
+        let _ = store.save(run);
+    })?;
+    git::clean(&copy)?;
+    run.rest(State::Working, began.elapsed().as_secs());
+    let Some(mut results) = results else {
+        run.rest(State::TimeUp, 0);
+        return Ok(());
+    };
+
+    let judge: Vec<_> = results
+        .iter()
+        .filter(|r| r.outcome() == Outcome::Passed)
+        .map(|r| r.spec.clone())
+        .collect();
+    if !judge.is_empty() && !results.iter().any(|r| r.outcome().failed()) {
+        let desk = store.copy(&format!(".check-{}", run.feature));
+        git::export(&copy, &run.base, &desk)?;
+        let end = ask(
+            store,
+            run,
+            &validator,
+            &desk,
+            prompt::validator_answer(),
+            |_| prompt::validator(&specs, &results, &validator),
+        )?;
+        let _ = std::fs::remove_dir_all(&desk);
+        let Some(answer) = end else {
+            return Ok(());
+        };
+        for r in &mut results {
+            let said = answer["specs"].as_array().into_iter().flatten();
+            r.judged = said
+                .filter(|s| s["id"] == *r.spec)
+                .map(|s| {
+                    (
+                        s["proven"] == true,
+                        s["why"].as_str().unwrap_or("").to_owned(),
+                    )
+                })
+                .next_back();
+            if r.judged.is_none() && judge.contains(&r.spec) {
+                r.judged = Some((false, "The Validator said nothing about it.".into()));
+            }
+        }
+    }
+
+    let failed = results.iter().any(|r| r.outcome().failed());
+    let why = prompt::failures(&results);
+    run.tries.push(results);
+    if !failed {
+        run.phase = Phase::Accept;
+    } else if run.tries.len() >= 2 {
+        run.rest(State::Failed, 0);
+    } else {
+        run.phase = Phase::Build;
+        run.limit_from = run.worked;
+        run.tell.push(format!(
+            "You handed it over, and someone else checked it. This isn't proven yet:\n\n{why}\nPut it right. If it fails again it goes to the owner."
+        ));
     }
     Ok(())
 }
@@ -83,6 +172,9 @@ pub(crate) fn ask(
     prompt: impl Fn(&Run) -> String,
 ) -> Result<Option<Value>, String> {
     let dir = store.dir(run);
+    // Only the Builder goes on with its session and hears what happened to it. The Validator
+    // starts with a clear head each time.
+    let builder = agent.job == "builder";
     let mut broke = 0;
     loop {
         let used = run.worked.saturating_sub(run.limit_from);
@@ -97,7 +189,7 @@ pub(crate) fn ask(
         run.heard = now();
         store.save(run)?;
 
-        let session = run.session.clone();
+        let session = run.session.clone().filter(|_| builder);
         let mut heard = false;
         let text = prompt(run);
         let end = Ask {
@@ -113,7 +205,9 @@ pub(crate) fn ask(
             match news {
                 News::Session(s) => {
                     heard = true;
-                    run.session = Some(s);
+                    if builder {
+                        run.session = Some(s);
+                    }
                 }
                 News::Step(s) => run.step = s,
             }
@@ -123,7 +217,9 @@ pub(crate) fn ask(
         run.rest(State::Working, began.elapsed().as_secs());
         match end {
             End::Answer(v) => {
-                run.tell.clear();
+                if builder {
+                    run.tell.clear();
+                }
                 return Ok(Some(v));
             }
             End::TimeUp => {
@@ -138,8 +234,10 @@ pub(crate) fn ask(
                 while now() < until {
                     std::thread::sleep(Duration::from_millis(500));
                 }
-                run.tell
-                    .push("You were paused by the plan's usage limit, which has reset.".into());
+                if builder {
+                    let why = "You were paused by the plan's usage limit, which has reset.";
+                    run.tell.push(why.into());
+                }
             }
             End::Broke(why) => {
                 broke += 1;
@@ -148,11 +246,13 @@ pub(crate) fn ask(
                     return Ok(None);
                 }
                 // A session that can't be opened again is left behind; the work is in the copy.
-                if !heard {
-                    run.session = None;
+                if builder {
+                    if !heard {
+                        run.session = None;
+                    }
+                    let said = format!("You broke off before you were done ({why}).");
+                    run.tell.push(said);
                 }
-                run.tell
-                    .push(format!("You broke off before you were done ({why})."));
             }
         }
         run.state = State::Working;

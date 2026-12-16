@@ -4,6 +4,9 @@ use std::io::Write;
 use std::path::Path;
 use std::time::Duration;
 
+use plumb_core::model::NodeData;
+use plumb_core::{Graph, Workspace};
+use plumb_run::check::Checked;
 use plumb_run::store::now;
 use plumb_run::{Phase, Run, Started, State, Store};
 
@@ -115,13 +118,21 @@ fn say(out: &mut dyn Write, r: &Run, store: &Store) -> Result<(), String> {
             "Refused: it changes what you agreed".into(),
             format!("{why}\n`plumb run {id}` sends it back to be put right."),
         ),
+        State::Failed => (
+            "Failed its checks twice, waits for you".into(),
+            r.tries
+                .iter()
+                .enumerate()
+                .map(|(i, t)| format!("Try {}\n{}", i + 1, plumb_run::failures(t)))
+                .collect(),
+        ),
         State::Broke { why } => (
             "Broke".into(),
             format!("{why}\n`plumb run {id}` tries again."),
         ),
         State::Waiting => (
             "Built, waits for you".into(),
-            format!("It's on the branch {}.", r.branch()),
+            r.tries.last().map(|t| results(t)).unwrap_or_default(),
         ),
     };
     line(out, &format!("{id}  {is} · {}", time(r.seconds())))?;
@@ -131,9 +142,70 @@ fn say(out: &mut dyn Write, r: &Run, store: &Store) -> Result<(), String> {
     Ok(())
 }
 
+/// Each spec with its result on a line, and the proof of what failed.
+fn results(all: &[Checked]) -> String {
+    let wide = all.iter().map(|r| r.spec.len()).max().unwrap_or(0);
+    all.iter()
+        .map(|r| format!("{:wide$}  {}\n", r.spec, r.outcome().as_str()))
+        .collect()
+}
+
+/// `plumb check`: true when nothing failed (VERIFY-1).
+pub fn check(out: &mut dyn Write, id: Option<&str>, path: &Path) -> Result<bool, String> {
+    let ws = Workspace::open(path).map_err(|e| e.to_string())?;
+    let g = ws.graph();
+    if let Some(id) = id {
+        g.node(id)
+            .filter(|n| matches!(n.data, NodeData::Feature(_) | NodeData::Spec(_)))
+            .ok_or(format!("no spec or feature {id}"))?;
+    }
+    let mut specs = Vec::new();
+    let mut without = 0;
+    for n in &g.nodes {
+        let NodeData::Spec(s) = &n.data else {
+            continue;
+        };
+        if s.retired || id.is_some_and(|i| *n.id != *i && *s.feature != *i) {
+            continue;
+        }
+        if s.checks.is_empty() {
+            without += 1;
+        } else {
+            specs.push((n.id.to_string(), s.checks.clone()));
+        }
+    }
+    let how = &ws.config().checks;
+    let all = plumb_run::check::run(path, how, &specs, None, &mut |_| {})?.unwrap_or_default();
+    let wide = all.iter().map(|r| r.spec.len()).max().unwrap_or(0);
+    for r in &all {
+        line(out, &format!("{:wide$}  {}", r.spec, r.outcome().as_str()))?;
+        for p in &r.proofs {
+            let shows = p.shows.replace('\n', "\n      ");
+            line(out, &format!("    {}\n      {shows}", p.check))?;
+        }
+    }
+    let failed = all.iter().filter(|r| r.outcome().failed()).count();
+    line(out, &format!("\n{} checked, {failed} failed", all.len()))?;
+    if without > 0 {
+        line(out, &format!("{without} name no check"))?;
+    }
+    Ok(failed == 0)
+}
+
+/// The graph with the stage of every open run in it (VERIFY-4). A folder that isn't the top of
+/// a git repo has no runs.
+pub fn with_runs(g: &Graph, path: &Path) -> Graph {
+    let mut g = g.clone();
+    if let Ok(store) = Store::open(path) {
+        plumb_core::stage::with_runs(&mut g, &store.stages());
+    }
+    g
+}
+
 fn doing(p: Phase) -> &'static str {
     match p {
         Phase::Build => "Building",
+        Phase::Check => "Checking",
         Phase::Accept => "Accept",
     }
 }

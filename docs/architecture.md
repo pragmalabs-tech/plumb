@@ -55,6 +55,8 @@ flowchart LR
 
 - **The copy is a clone, not a worktree.** A worktree shares branches and the stash with the owner's checkout, so a careless command in it could move `main`. The clone's remote is removed, so nothing in it can push.
 - **Runs are kept in** `~/Library/Application Support/Plumb/runs/` and copies in `~/.plumb/builds/`, because many build tools fail in a path with a space. `PLUMB_STATE_DIR` moves both.
+- **The Validator's desk** is an export of the branch without its history, with the change beside it, so there are no commit messages to read. It can only read, and starts a new session each time.
+- **Checks run in the copy, outside Claude Code's sandbox**, as they would when the owner runs them. How to run them is read from `main`, so a branch can't change it.
 - **What an agent can't do is set on the command line:** only its own tools are offered (and checked against what Claude Code says it has), only the project's settings are read, commands run in Claude Code's sandbox with no way out, and nothing can ask for permission. Claude Code calls that sandbox a guard against mistakes, not a security boundary.
 - **Processes** are found with `ps` and ended with `kill`, because unsafe code is forbidden. Each is remembered with its start time, so a number used again after a restart is never mistaken for ours.
 - **Tests** use a script in place of `claude` that plays a recorded session (`crates/plumb-cli/tests/factory.rs`).

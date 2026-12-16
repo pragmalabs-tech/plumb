@@ -1,12 +1,15 @@
 //! What is known about each run, kept outside the repo next to the app's layout state
 //! (docs/factory.md). One folder per run: `run.json`, the owner's words and the logs.
 
+use std::collections::BTreeMap;
 use std::fs::File;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use plumb_core::model::Stage;
 use serde::{Deserialize, Serialize};
 
+use crate::check::Checked;
 use crate::{git, proc};
 
 pub fn now() -> u64 {
@@ -19,7 +22,9 @@ pub fn now() -> u64 {
 #[serde(rename_all = "lowercase")]
 pub enum Phase {
     Build,
-    /// Handed over by the Builder.
+    /// The checks, then the Validator.
+    Check,
+    /// Proven; the owner is next.
     Accept,
 }
 
@@ -40,6 +45,8 @@ pub enum State {
     Refused {
         why: String,
     },
+    /// The checks failed twice (VERIFY-3). The results are in `tries`.
+    Failed,
     /// `claude` ended without an answer, more than once.
     Broke {
         why: String,
@@ -80,6 +87,9 @@ pub struct Run {
     pub session: Option<String>,
     /// What the Builder is told next, beside the specs.
     pub tell: Vec<String>,
+    /// The results of each time it was checked since the owner last had a say, newest last.
+    #[serde(default)]
+    pub tries: Vec<Vec<Checked>>,
 }
 
 impl Run {
@@ -124,19 +134,18 @@ impl Store {
         let hash = plumb_core::foundation::short_hash(&repo.display().to_string());
         let key = format!("{name}-{hash}");
         let (runs, copies) = folders()?;
-        let store = Store {
+        Ok(Store {
             runs: runs.join(&key),
             copies: copies.join(&key),
             repo,
-        };
-        for d in [&store.runs, &store.copies] {
-            std::fs::create_dir_all(d).map_err(|e| format!("{}: {e}", d.display()))?;
-        }
-        Ok(store)
+        })
     }
 
     /// Held while a run is chosen and started, so two can't start at once.
     pub fn lock(&self) -> Result<File, String> {
+        for d in [&self.runs, &self.copies] {
+            std::fs::create_dir_all(d).map_err(|e| format!("{}: {e}", d.display()))?;
+        }
         let p = self.runs.join("lock");
         let f = File::create(&p).map_err(|e| format!("{}: {e}", p.display()))?;
         f.lock().map_err(|e| format!("{}: {e}", p.display()))?;
@@ -183,6 +192,19 @@ impl Store {
     /// The latest run of a feature.
     pub fn of(&self, feature: &str) -> Option<Run> {
         self.all().into_iter().rev().find(|r| r.feature == feature)
+    }
+
+    /// The stage of every feature with an open run, for `stage::with_runs` (VERIFY-4).
+    pub fn stages(&self) -> BTreeMap<String, Stage> {
+        let at = |r: &Run| match r.phase {
+            Phase::Build => Stage::Executing,
+            Phase::Check => Stage::Checking,
+            Phase::Accept => Stage::Accept,
+        };
+        self.all()
+            .iter()
+            .map(|r| (r.feature.clone(), at(r)))
+            .collect()
     }
 
     /// The process that works on a run, and all it has started.

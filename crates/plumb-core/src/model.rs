@@ -198,7 +198,8 @@ pub struct GoalData {
 }
 
 /// Where a feature is, worked out from its files and never typed (STAGES-2). Executing,
-/// Checking and Accept depend on a run, so they come with the runner.
+/// Checking and Accept come from its run instead, so `Graph` never has them by itself: see
+/// `stage::with_runs`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Stage {
@@ -211,6 +212,12 @@ pub enum Stage {
     Decided,
     /// Every spec is agreed and nothing is in the way.
     Ready,
+    /// The Builder is at work, or waits to go on.
+    Executing,
+    /// The checks run, or the Validator judges them.
+    Checking,
+    /// Proven, and the owner is next.
+    Accept,
     /// Every spec is built.
     Done,
 }
@@ -222,6 +229,9 @@ impl Stage {
             Stage::Discussion => "Discussion",
             Stage::Decided => "Decided",
             Stage::Ready => "Ready",
+            Stage::Executing => "Executing",
+            Stage::Checking => "Checking",
+            Stage::Accept => "Accept",
             Stage::Done => "Done",
         }
     }

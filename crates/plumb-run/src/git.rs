@@ -201,6 +201,32 @@ pub fn take_main(repo: &Path, copy: &Path, main: &str) -> Result<String, String>
     Ok(at)
 }
 
+/// The files and the change of a branch with nothing about how they came to be: no commits, no
+/// messages (VERIFY-2).
+pub fn export(copy: &Path, base: &str, to: &Path) -> Result<(), String> {
+    let _ = std::fs::remove_dir_all(to);
+    let repo = to.join("repo");
+    let io = |e: std::io::Error| format!("{}: {e}", to.display());
+    std::fs::create_dir_all(&repo).map_err(io)?;
+    let tar = to.join("repo.tar");
+    let (tar_s, repo_s) = (tar.display().to_string(), repo.display().to_string());
+    git(copy, &["archive", "--format=tar", "-o", &tar_s, "HEAD"])?;
+    let done = Command::new("tar")
+        .args(["-xf", &tar_s, "-C", &repo_s])
+        .status();
+    if !done.map_err(io)?.success() {
+        return Err("the files can't be unpacked for the Validator".into());
+    }
+    std::fs::remove_file(&tar).map_err(io)?;
+    std::fs::write(to.join("change.diff"), git(copy, &["diff", base, "HEAD"])?).map_err(io)
+}
+
+/// Undoes what running the checks left in the files, so the Builder doesn't commit it.
+pub fn clean(copy: &Path) -> Result<(), String> {
+    git(copy, &["reset", "-q", "--hard"])?;
+    git(copy, &["clean", "-fdq"]).map(drop)
+}
+
 /// Commits whatever is left in the copy, if anything is.
 pub fn commit_rest(copy: &Path, message: &str) -> Result<(), String> {
     if text(copy, &["status", "--porcelain"])?.is_empty() {

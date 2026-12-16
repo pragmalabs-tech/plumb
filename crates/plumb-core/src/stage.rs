@@ -121,6 +121,19 @@ pub(crate) fn fill(nodes: &mut [Node], edges: &[Edge], issues: &[Issue], statuse
     }
 }
 
+/// Puts the stage of each open run over what the files say (VERIFY-4). A feature that has gone
+/// back to discussion, or is done, stays what it is.
+pub fn with_runs(g: &mut Graph, runs: &BTreeMap<String, Stage>) {
+    for n in &mut g.nodes {
+        if let (NodeData::Feature(f), Some(stage)) = (&mut n.data, runs.get(&*n.id))
+            && matches!(f.stage, Stage::Ready | Stage::Decided)
+        {
+            f.stage = *stage;
+            f.waits_for.clear();
+        }
+    }
+}
+
 /// A feature that can be built now, with the reason for its place in the order.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Ready {
@@ -207,7 +220,8 @@ pub fn next(g: &Graph) -> Next {
         };
         let title = n.title.clone().unwrap_or_default();
         match f.stage {
-            Stage::Done => {}
+            // Nobody waits to start these.
+            Stage::Done | Stage::Executing | Stage::Checking | Stage::Accept => {}
             Stage::Ready => out.ready.push(Ready {
                 id: n.id.clone(),
                 title,

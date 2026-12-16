@@ -29,6 +29,8 @@ Usage:
                                   the one named, in its own copy of the repo
   plumb runs    [PATH]            each run: its step, its time, and what it needs
   plumb stop    [FEATURE] [PATH]  end a run and keep its branch
+  plumb check   [ID] [PATH]       run the checks of a spec, a feature or everything:
+                                  each spec's result, with its proof
   plumb answer  <FEATURE> <WORDS> [PATH]
                                   answer the Builder's question: your words go in
                                   the spec on main, then the build goes on
@@ -88,6 +90,10 @@ enum Cmd {
     },
     Stop {
         feature: Option<String>,
+        path: PathBuf,
+    },
+    Check {
+        id: Option<String>,
         path: PathBuf,
     },
     Answer {
@@ -201,7 +207,7 @@ fn parse_args() -> Result<Cmd, String> {
             path: path(arg("").ok()),
         },
         Some("run") => {
-            let (feature, path) = feature_and_path(arg("").ok(), arg("").ok());
+            let (feature, path) = id_and_path(arg("").ok(), arg("").ok());
             Cmd::Run { feature, path }
         }
         // Not in the help: `plumb run` starts it.
@@ -213,8 +219,12 @@ fn parse_args() -> Result<Cmd, String> {
             path: path(arg("").ok()),
         },
         Some("stop") => {
-            let (feature, path) = feature_and_path(arg("").ok(), arg("").ok());
+            let (feature, path) = id_and_path(arg("").ok(), arg("").ok());
             Cmd::Stop { feature, path }
+        }
+        Some("check") => {
+            let (id, path) = id_and_path(arg("").ok(), arg("").ok());
+            Cmd::Check { id, path }
         }
         Some("answer") => Cmd::Answer {
             feature: arg("FEATURE")?,
@@ -263,14 +273,16 @@ fn parse_args() -> Result<Cmd, String> {
     Ok(cmd)
 }
 
-/// Both can be left out, so a first argument that is written like an ID is the feature.
-fn feature_and_path(a: Option<String>, b: Option<String>) -> (Option<String>, PathBuf) {
-    let is_id = a.as_deref().is_some_and(plumb_core::ids::is_upper_kebab);
-    let (feature, path) = match (a, b) {
+/// Both can be left out, so a first argument that is written like an ID is one.
+fn id_and_path(a: Option<String>, b: Option<String>) -> (Option<String>, PathBuf) {
+    let is_id = a
+        .as_deref()
+        .is_some_and(|a| plumb_core::ids::is_upper_kebab(a) || plumb_core::ids::is_what_id(a));
+    let (id, path) = match (a, b) {
         (a, None) if !is_id => (None, a),
         (a, b) => (a, b),
     };
-    (feature, PathBuf::from(path.unwrap_or_else(|| ".".into())))
+    (id, PathBuf::from(path.unwrap_or_else(|| ".".into())))
 }
 
 fn open(path: &Path) -> Result<Workspace, String> {
@@ -321,7 +333,7 @@ fn run(cmd: Cmd) -> Result<ExitCode, String> {
         }
         Cmd::Show { id, path } => {
             let ws = open(&path)?;
-            let g = ws.graph();
+            let g = &factory::with_runs(ws.graph(), &path);
             let node = g.node(&id).ok_or(format!("no node {id}"))?;
             w(print_show(&mut out, g, node))?;
             Ok(ExitCode::SUCCESS)
@@ -342,7 +354,7 @@ fn run(cmd: Cmd) -> Result<ExitCode, String> {
         }
         Cmd::Next { path } => {
             let ws = open(&path)?;
-            let n = plumb_core::stage::next(ws.graph());
+            let n = plumb_core::stage::next(&factory::with_runs(ws.graph(), &path));
             w(write!(out, "{}", plumb_core::stage::to_text(&n)))?;
             Ok(ExitCode::SUCCESS)
         }
@@ -361,6 +373,10 @@ fn run(cmd: Cmd) -> Result<ExitCode, String> {
         Cmd::Stop { feature, path } => {
             factory::stop(&mut out, feature.as_deref(), &path)?;
             Ok(ExitCode::SUCCESS)
+        }
+        Cmd::Check { id, path } => {
+            let ok = factory::check(&mut out, id.as_deref(), &path)?;
+            Ok(ExitCode::from(u8::from(!ok)))
         }
         Cmd::Answer {
             feature,
