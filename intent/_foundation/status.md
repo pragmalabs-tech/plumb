@@ -222,3 +222,7 @@ Plumb's own ledger. Until the GitHub Action exists, whoever lands the work adds 
 | RUN-5 | built | 2026-12-16 | commit b6c096c |
 | RUN-6 | built | 2026-12-16 | commit b6c096c |
 | RUN-7 | built | 2026-12-16 | commit b6c096c |
+| VERIFY-1 | built | 2026-12-16 | commit fe2d69a |
+| VERIFY-2 | built | 2026-12-16 | commit fe2d69a |
+| VERIFY-3 | built | 2026-12-16 | commit fe2d69a |
+| VERIFY-4 | built | 2026-12-16 | commit fe2d69a |
