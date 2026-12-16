@@ -301,3 +301,8 @@ Plumb's own ledger. Until the GitHub Action exists, whoever lands the work adds 
 | PAGE-4 | built | 2026-12-16 | commit aebb166 |
 | PAGE-5 | built | 2026-12-16 | commit aebb166 |
 | PAGE-6 | built | 2026-12-16 | commit aebb166 |
+| SHAPE-1 | built | 2026-12-16 | commit 0ce9dda |
+| SHAPE-2 | built | 2026-12-16 | commit 0ce9dda |
+| SHAPE-3 | built | 2026-12-16 | commit 0ce9dda |
+| SHAPE-4 | built | 2026-12-16 | commit 0ce9dda |
+| SHAPE-5 | built | 2026-12-16 | commit 0ce9dda |
