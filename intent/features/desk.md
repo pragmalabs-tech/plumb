@@ -40,3 +40,12 @@ This is what makes it a factory: the next feature starts without being told to.
   - Checked by: shot views
   - Decided by: DEC-TERMINAL-HIDDEN
   - Needs: PROJECT-1, BOARD-1, PAGE-1, AGENTS-1
+- **DESK-7** Every issue is one click away, also those that belong to no feature.
+  - Done when: the count of issues stays at the bottom of every screen; pressing it opens the whole list beside the screen you are on; each issue opens its place; and on examples/shopfront all 9 are in the list.
+  - Checked by: test every_issue_is_listed
+  - Checked by: shot issue-list
+  - Needs: DESK-6
+- **DESK-8** The Master looks again at a feature it holds when something it may have waited for is done.
+  - Done when: after PROJECT is done, a feature held because PROJECT wasn't built is looked at again before the next one starts, and is let go or held with a new reason; and a hold that you lifted never comes back.
+  - Checked by: test holds_are_looked_at_again
+  - Needs: MASTER-1
