@@ -143,7 +143,7 @@ fn now(r: &Run, live: bool) -> Option<(String, bool)> {
 }
 
 /// Whole minutes: a board that counts seconds would never be still.
-fn minutes(seconds: u64) -> String {
+pub fn minutes(seconds: u64) -> String {
     match seconds {
         0..60 => "under 1 min".into(),
         s => crate::crew::time(s),

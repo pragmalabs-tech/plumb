@@ -101,9 +101,7 @@ fn check(store: &Store, run: &mut Run) -> Result<(), String> {
     let how = &base.config().checks;
     let pictures = store.dir(run).join("pictures");
     let results = check::run(&copy, how, &pictures, &checks, Some(left), &mut |c| {
-        run.step = c.to_owned();
-        run.heard = now();
-        let _ = store.save(run);
+        let _ = store.step(run, c.to_owned());
     })?;
     git::clean(&copy)?;
     run.checked = git::sha(&copy, "HEAD")?;
@@ -227,7 +225,10 @@ pub(crate) fn ask(
                         run.session = Some(s);
                     }
                 }
-                News::Step(s) => run.step = s,
+                News::Step(s) => {
+                    let _ = store.step(run, s);
+                    return;
+                }
             }
             run.heard = now();
             let _ = store.save(run);
