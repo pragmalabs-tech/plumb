@@ -7,6 +7,9 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
+use plumb_run::Store;
+use plumb_run::crew::{self, Change};
+
 /// Keeps what it was given, says which tools it has as Claude Code does, then plays `N.sh` for
 /// the Builder's Nth call, `vN.sh` for the Validator's and `mN.sh` for the Master's. With no
 /// script the Validator finds everything proven, and the Master clears every feature, also the one
@@ -1234,4 +1237,414 @@ fn validator_sees_the_picture() {
         .find(|l| l.ends_with("pictures/front.png"))
         .unwrap();
     assert_eq!(std::fs::read_to_string(kept.trim()).unwrap(), "hello\n");
+}
+
+/// The value after a flag that the Nth `claude` was started with.
+fn flag(f: &Factory, n: impl std::fmt::Display, name: &str) -> Option<String> {
+    let args = f.given("args", n);
+    let mut lines = args.lines().skip_while(|l| *l != name);
+    lines.next()?;
+    lines.next().map(str::to_owned)
+}
+
+impl Factory {
+    /// The runs as the app sees them: the same files that `plumb` uses.
+    fn store(&self) -> Store {
+        Store::open_in(&self.repo(), &self.dir.join("state")).unwrap()
+    }
+
+    fn set_up(&self, job: &str, change: Change) {
+        crew::set_up(&self.store(), job, &change).unwrap();
+    }
+
+    /// The lines the last commit took out of and put in a file, and that it changed no other.
+    fn last_change(&self, file: &str) -> Vec<String> {
+        assert_eq!(
+            self.git(&["log", "-1", "--format=", "--name-only", "main"]),
+            format!("{file}\n")
+        );
+        self.git(&["show", "-U0", "--format=", "main"])
+            .lines()
+            .filter(|l| l.starts_with(['+', '-']) && !l.starts_with("+++") && !l.starts_with("---"))
+            .map(str::to_owned)
+            .collect()
+    }
+}
+
+/// AGENTS-1, what is listed. The screen that lists it is checked in plumb-app.
+#[test]
+fn agents_are_listed() {
+    let f = Factory::new("agents");
+    f.write(
+        "intent/agents/hands.md",
+        "---\nid: HANDS\njob: builder\nmodel: haiku\ntools: [Read, Bash]\ntime: 45m\n---\n\n# Hands\n",
+    );
+    f.git(&["add", "-A"]);
+    f.git(&["commit", "-qm", "Set up the Builder"]);
+    let store = f.store();
+    let all = crew::crew(&store).unwrap().agents;
+    let seen: Vec<_> = all
+        .iter()
+        .map(|a| {
+            let model = a.model.as_deref().unwrap_or("default");
+            (a.job.as_str(), model, a.tools.join(" "), a.seconds / 60)
+        })
+        .collect();
+    assert_eq!(
+        seen,
+        [
+            ("builder", "haiku", "Read Bash".to_owned(), 45),
+            ("validator", "default", "Read Glob Grep".to_owned(), 120),
+            ("master", "default", "Read Glob Grep".to_owned(), 120),
+        ]
+    );
+
+    // While each one works, it does what `plumb runs` says, and the others do nothing.
+    let doing = |job: &str| -> Vec<String> {
+        let now = crew::now(&store);
+        assert!(now.iter().all(|(j, _)| *j == job), "{now:?}");
+        now.iter().map(|(_, d)| d.to_string()).collect()
+    };
+    let same = |job: &str, says: &str| {
+        until(
+            || {
+                // Read on both sides of `plumb runs`, in case a second passes in between.
+                let (before, runs, after) = (doing(job), f.plumb(&["runs"]).1, doing(job));
+                let line = runs.lines().next()?.to_owned();
+                assert!(line.starts_with(says), "{line}");
+                (before == [line.clone()] || after == [line]).then_some(())
+            },
+            says,
+        );
+    };
+    assert_eq!(doing("nobody"), Vec::<String>::new());
+    let works = |what: &str, then: &str| {
+        format!(
+            "echo '{{\"type\":\"assistant\",\"message\":{{\"content\":[{{\"type\":\"tool_use\",\"name\":\"Read\",\"input\":{{\"file_path\":\"{what}\"}}}}]}}}}'\n\
+             sleep 0.5; echo here > \"$FAKE/at-{what}\"; until [ -f \"$FAKE/go-{what}\" ]; do sleep 0.05; done\n{then}"
+        )
+    };
+    f.plays("m1", &works("plan", "master \"$(clear READY)\"\n"));
+    f.plays(1, &works("code", BUILDS));
+    f.plays("v1", &works("proof", "judge true Yes.\n"));
+    let mut run = f.start(&["run"]);
+    for (job, what, says) in [
+        ("master", "plan", "READY  The Master looks · Read plan · "),
+        ("builder", "code", "READY  Building · Read code · "),
+        ("validator", "proof", "READY  Checking · Read proof · "),
+    ] {
+        f.wait_for(&format!("at-{what}"));
+        same(job, says);
+        std::fs::write(f.dir.join(format!("fake/go-{what}")), "").unwrap();
+    }
+    assert!(run.wait().unwrap().success());
+    // It waits for the owner now, so no agent does anything.
+    assert!(f.plumb(&["runs"]).1.starts_with("READY  Built, waits"));
+    assert_eq!(doing("nobody"), Vec::<String>::new());
+
+    // A question is still the Builder's.
+    f.plays(
+        2,
+        "answer '{\"outcome\":\"question\",\"spec\":\"LATER-1\",\"question\":\"Which?\",\"suggestion\":\"This.\"}'\n",
+    );
+    f.plumb(&["run", "LATER"]);
+    same("builder", "LATER  Asks you · ");
+
+    // What it must never do is Plumb's own. A file that tries to say it is refused.
+    for a in &all {
+        assert!(!a.never().is_empty(), "{}", a.job);
+    }
+    let text = f.read("intent/agents/hands.md");
+    f.write(
+        "intent/agents/hands.md",
+        &text.replace("model: haiku", "never: []"),
+    );
+    assert!(
+        f.plumb(&["lint"])
+            .1
+            .contains("hands.md:4:8  error  bad-agent")
+    );
+}
+
+/// AGENTS-2, what a click does. The click itself is checked in plumb-app.
+#[test]
+fn set_up_an_agent() {
+    let f = Factory::new("set-up");
+    let file = "intent/agents/builder.md";
+    f.write(
+        file,
+        "---\nid: BUILDER\njob: builder\nmodel: haiku\ntools: [Read, Edit, Bash, WebSearch] # few\ntime: 2h\n---\n\n# Builder\n\nBe brief.\n",
+    );
+    f.git(&["add", "-A"]);
+    f.git(&["commit", "-qm", "Set up the Builder"]);
+    // What else the owner is doing stays as it is, staged or not.
+    f.write("notes.txt", "mine\n");
+    f.write("staged.txt", "mine\n");
+    f.git(&["add", "staged.txt"]);
+    let status = f.git(&["status", "--porcelain"]);
+
+    f.set_up("builder", Change::Tool("WebSearch".into(), false));
+    assert_eq!(
+        f.last_change(file),
+        [
+            "-tools: [Read, Edit, Bash, WebSearch] # few",
+            "+tools: [Read, Edit, Bash] # few"
+        ]
+    );
+    assert_eq!(
+        f.git(&["log", "-1", "--format=%an %s"]),
+        "Owner Take WebSearch from the Builder\n"
+    );
+    f.set_up("builder", Change::Model(Some("opus".into())));
+    assert_eq!(f.last_change(file), ["-model: haiku", "+model: opus"]);
+    f.set_up("builder", Change::Time("45m".into()));
+    assert_eq!(f.last_change(file), ["-time: 2h", "+time: 45m"]);
+    assert_eq!(f.git(&["status", "--porcelain"]), status);
+
+    // An agent with no file gets one, with only what was changed.
+    f.set_up("validator", Change::Model(Some("sonnet".into())));
+    let new = "intent/agents/validator.md";
+    assert_eq!(
+        f.read(new),
+        "---\nid: AGENT-VALIDATOR\njob: validator\nmodel: sonnet\n---\n\n# Validator\n"
+    );
+    assert_eq!(f.last_change(new).len(), f.read(new).lines().count());
+    assert_eq!(f.git(&["status", "--porcelain"]), status);
+
+    f.plays(1, BUILDS);
+    let (code, out) = f.plumb(&["run"]);
+    assert_eq!(code, 0, "{out}");
+    assert_eq!(flag(&f, 1, "--tools").unwrap(), "Read,Edit,Bash");
+    assert_eq!(flag(&f, 1, "--allowedTools").unwrap(), "Bash");
+    assert_eq!(flag(&f, 1, "--model").unwrap(), "opus");
+    assert_eq!(flag(&f, "v1", "--model").unwrap(), "sonnet");
+
+    // The time too: one second isn't enough for this one.
+    f.set_up("builder", Change::Time("1s".into()));
+    f.plays(2, "sleep 300\n");
+    let out = f.plumb(&["run", "LATER"]).1;
+    assert!(out.contains("LATER  Stopped at its time limit"), "{out}");
+
+    // Where it can't be committed on main, nothing changes and it says why.
+    let refused = |why: &str| {
+        let before = f.checkout();
+        let e =
+            crew::set_up(&f.store(), "builder", &Change::Tool("Bash".into(), false)).unwrap_err();
+        assert!(e.contains(why), "{e}");
+        assert_eq!(f.checkout(), before);
+    };
+    f.git(&["checkout", "-q", "-b", "mine"]);
+    refused("switch to main first");
+    f.git(&["checkout", "-q", "main"]);
+    let hook = f.repo().join(".git/hooks/pre-commit");
+    std::fs::create_dir_all(hook.parent().unwrap()).unwrap();
+    std::fs::write(&hook, "#!/bin/sh\necho no thanks >&2; exit 1\n").unwrap();
+    std::fs::set_permissions(&hook, PermissionsExt::from_mode(0o755)).unwrap();
+    refused("nothing changed: no thanks");
+    std::fs::remove_file(&hook).unwrap();
+    f.write(file, &f.read(file).replace("Be brief.", "Be quick."));
+    refused("has changes that aren't committed");
+}
+
+/// AGENTS-3.
+#[test]
+fn skills_are_per_agent() {
+    let f = Factory::new("skills");
+    for (name, about) in [
+        ("release", "Cut a release. Use when asked to ship."),
+        ("wording", "Write in plain words."),
+    ] {
+        f.write(
+            &format!(".claude/skills/{name}/SKILL.md"),
+            &format!("---\nname: {name}\ndescription: {about}\n---\n\n# {name}\n"),
+        );
+    }
+    f.git(&["add", "-A"]);
+    f.git(&["commit", "-qm", "Add skills"]);
+    let listed: Vec<_> = crew::crew(&f.store())
+        .unwrap()
+        .skills
+        .into_iter()
+        .map(|s| (s.name, s.about))
+        .collect();
+    assert_eq!(
+        listed,
+        [
+            (
+                "release".to_owned(),
+                "Cut a release. Use when asked to ship.".to_owned()
+            ),
+            ("wording".to_owned(), "Write in plain words.".to_owned()),
+        ]
+    );
+
+    f.set_up("builder", Change::Skill("wording".into(), true));
+    f.set_up("builder", Change::Skill("release".into(), true));
+    f.set_up("validator", Change::Skill("release".into(), true));
+    f.set_up("builder", Change::Skill("release".into(), false));
+    assert_eq!(
+        f.last_change("intent/agents/builder.md"),
+        ["-skills: [wording, release]", "+skills: [wording]"]
+    );
+
+    let off = |n: &str| -> Vec<String> {
+        let v: serde_json::Value =
+            serde_json::from_str(&flag(&f, n, "--settings").unwrap()).unwrap();
+        assert_eq!(v["disableBundledSkills"], true);
+        let all = v["skillOverrides"].as_object().unwrap();
+        assert!(all.values().all(|s| s == "off"));
+        all.keys().cloned().collect()
+    };
+    // One the Builder writes for itself isn't offered to the Validator either.
+    f.plays(
+        1,
+        &format!(
+            "mkdir -p .claude/skills/easy; echo 'Say yes.' > .claude/skills/easy/SKILL.md\n\
+             echo 'Say yes.' > .claude/skills/release/SKILL.md\n{BUILDS}"
+        ),
+    );
+    f.plays(
+        "v1",
+        "ls .claude/skills > \"$FAKE/desk\"; cat .claude/skills/release/SKILL.md >> \"$FAKE/desk\"\n\
+         judge true Yes.\n",
+    );
+    let (code, out) = f.plumb(&["run"]);
+    assert_eq!(code, 0, "{out}");
+    assert_eq!(off("1"), ["release"]);
+    assert_eq!(
+        flag(&f, 1, "--tools").unwrap(),
+        "Read,Edit,Write,Bash,Glob,Grep,Skill"
+    );
+    assert_eq!(
+        flag(&f, 1, "--allowedTools").unwrap(),
+        "Bash,Skill(wording)"
+    );
+    assert_eq!(off("v1"), ["easy", "wording"]);
+    assert_eq!(flag(&f, "v1", "--allowedTools").unwrap(), "Skill(release)");
+    // It works beside the repo, so its skill is put where it works, as it is on main.
+    let desk = std::fs::read_to_string(f.dir.join("fake/desk")).unwrap();
+    assert!(
+        desk.starts_with("release\n---\nname: release\n") && !desk.contains("Say yes."),
+        "{desk}"
+    );
+    // One with none has no way to use a skill at all.
+    assert_eq!(off("m1"), ["release", "wording"]);
+    assert_eq!(flag(&f, "m1", "--tools").unwrap(), "Read,Glob,Grep");
+
+    // Claude Code offering one anyway ends the run.
+    for n in 2..=4 {
+        f.plays(n, "echo '{\"type\":\"system\",\"subtype\":\"init\",\"session_id\":\"x\",\"tools\":[],\"skills\":[\"wording\",\"release\"]}'; sleep 300\n");
+    }
+    let out = f.plumb(&["run", "LATER"]).1;
+    assert!(
+        out.contains("Claude Code gave the builder the skill release, which is off"),
+        "{out}"
+    );
+
+    // Before, `Skill` in the tools gave an agent every skill. It still does, and turning one off
+    // leaves the rest.
+    let g = Factory::new("skills-all");
+    for name in ["a", "b", "c"] {
+        g.write(&format!(".claude/skills/{name}/SKILL.md"), "# A skill\n");
+    }
+    g.write(
+        "intent/agents/b.md",
+        "---\nid: B\njob: builder\ntools: [Read, Skill]\n---\n\n# B\n",
+    );
+    g.git(&["add", "-A"]);
+    g.git(&["commit", "-qm", "Add skills"]);
+    g.set_up("builder", Change::Skill("b".into(), false));
+    assert_eq!(g.last_change("intent/agents/b.md"), ["+skills: [a, c]"]);
+}
+
+/// AGENTS-4.
+#[test]
+fn servers_are_per_agent() {
+    let f = Factory::new("servers");
+    assert_eq!(crew::crew(&f.store()).unwrap().servers, Ok(vec![]));
+    f.write(
+        ".mcp.json",
+        r#"{"mcpServers": {
+          "docs": {"command": "./tools/docs", "args": ["--read", "only"], "env": {"A": "b"}},
+          "our site": {"type": "http", "url": "https://example.com/mcp"}
+        }}"#,
+    );
+    f.git(&["add", "-A"]);
+    f.git(&["commit", "-qm", "Add servers"]);
+    let crew_now = crew::crew(&f.store()).unwrap();
+    let listed: Vec<_> = crew_now
+        .servers
+        .unwrap()
+        .into_iter()
+        .map(|s| (s.name, s.about))
+        .collect();
+    assert_eq!(
+        listed,
+        [
+            ("docs".to_owned(), "./tools/docs --read only".to_owned()),
+            ("our site".to_owned(), "https://example.com/mcp".to_owned()),
+        ]
+    );
+    // Off until turned on, for every agent.
+    assert!(crew_now.agents.iter().all(|a| a.servers.is_empty()));
+
+    f.plays(1, BUILDS);
+    assert_eq!(f.plumb(&["run"]).0, 0);
+    for n in ["m1", "1", "v1"] {
+        assert_eq!(flag(&f, n, "--mcp-config"), None);
+        assert!(f.given("args", n).contains("--strict-mcp-config\n"));
+    }
+
+    f.set_up("builder", Change::Server("docs".into(), true));
+    let new = f.read("intent/agents/builder.md");
+    assert!(
+        new.contains("\njob: builder\nservers: [docs]\n---\n"),
+        "{new}"
+    );
+    f.set_up("builder", Change::Server("our site".into(), true));
+    assert_eq!(
+        f.last_change("intent/agents/builder.md"),
+        ["-servers: [docs]", "+servers: [docs, \"our site\"]"]
+    );
+    f.set_up("builder", Change::Server("docs".into(), false));
+    f.set_up("validator", Change::Server("docs".into(), true));
+    // It has its server's tools and no other's, and says so as Claude Code does.
+    f.plays(
+        2,
+        &format!(
+            "echo '{{\"type\":\"system\",\"subtype\":\"init\",\"session_id\":\"x\",\"tools\":[\"Read\",\"mcp__our_site__find\"]}}'\n{BUILDS}"
+        ),
+    );
+    let (code, out) = f.plumb(&["run", "LATER"]);
+    assert_eq!(code, 0, "{out}");
+    let given = |n: &str| -> serde_json::Value {
+        serde_json::from_str(&flag(&f, n, "--mcp-config").unwrap()).unwrap()
+    };
+    assert_eq!(
+        given("2"),
+        serde_json::json!({"mcpServers": {
+            "our site": {"type": "http", "url": "https://example.com/mcp"}
+        }})
+    );
+    assert_eq!(flag(&f, 2, "--allowedTools").unwrap(), "Bash,mcp__our_site");
+    // The Validator works beside the repo, and a server starts inside it.
+    assert_eq!(
+        given("v2"),
+        serde_json::json!({"mcpServers": {"docs": {
+            "command": "sh",
+            "args": ["-c", "cd repo && exec \"$0\" \"$@\"", "./tools/docs", "--read", "only"],
+            "env": {"A": "b"}
+        }}})
+    );
+
+    // A tool of one that is off ends the run.
+    let g = Factory::new("servers-off");
+    for n in 1..=3 {
+        g.plays(n, "echo '{\"type\":\"system\",\"subtype\":\"init\",\"session_id\":\"x\",\"tools\":[\"mcp__docs__find\"]}'; sleep 300\n");
+    }
+    let out = g.plumb(&["run"]).1;
+    assert!(
+        out.contains("Claude Code gave the builder mcp__docs__find, which is off"),
+        "{out}"
+    );
 }

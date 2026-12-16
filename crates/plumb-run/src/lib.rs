@@ -9,8 +9,10 @@
 pub mod agent;
 pub mod check;
 mod claude;
+pub mod crew;
 pub mod git;
 pub mod goalposts;
+pub mod kit;
 mod master;
 mod owner;
 mod proc;

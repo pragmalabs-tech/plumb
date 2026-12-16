@@ -464,7 +464,9 @@ fn agent(text: &str, md: &Md, ix: &LineIndex, file: &mut FileModel) {
     let mut bad = |pos: Pos, message: String| {
         file.issue(Code::BadAgent, pos, message, vec![id.into()]);
     };
-    const KEYS: [&str; 6] = ["id", "job", "model", "tools", "writes", "time"];
+    const KEYS: [&str; 8] = [
+        "id", "job", "model", "tools", "skills", "servers", "writes", "time",
+    ];
     for (k, _, pos) in &front.entries {
         if !KEYS.contains(&k.as_str()) {
             let keys = KEYS.join(", ");
@@ -512,6 +514,11 @@ fn agent(text: &str, md: &Md, ix: &LineIndex, file: &mut FileModel) {
             model: front.scalar("model").map(|(m, _)| m.to_owned()),
             tools: tools.map(names),
             writes: front.list("writes").map(names).unwrap_or_default(),
+            // As with tools, `skills: []` isn't the same as saying nothing.
+            skills: front
+                .get("skills")
+                .map(|_| front.list("skills").map(names).unwrap_or_default()),
+            servers: front.list("servers").map(names).unwrap_or_default(),
             seconds,
             says: text.get(says_from..).unwrap_or("").trim().to_owned(),
         }),

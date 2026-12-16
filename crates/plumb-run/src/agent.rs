@@ -10,8 +10,56 @@ pub struct Agent {
     pub model: Option<String>,
     pub tools: Vec<String>,
     pub writes: Vec<String>,
+    /// The repo's skills it has. None when its file doesn't say.
+    pub skills: Option<Vec<String>>,
+    /// The repo's MCP servers it can use.
+    pub servers: Vec<String>,
     pub seconds: u64,
     pub says: String,
+}
+
+impl Agent {
+    /// `skills` says which it has. Without it, the tool `Skill` means all of them (AGENTS-3).
+    pub fn has_skill(&self, name: &str) -> bool {
+        match &self.skills {
+            Some(l) => l.iter().any(|s| s == name),
+            None => self.tools.iter().any(|t| t == "Skill"),
+        }
+    }
+
+    /// Where it works and what it makes, in one line.
+    pub fn does(&self) -> &'static str {
+        match self.job.as_str() {
+            "builder" => "Builds a ready feature, in its own copy of the repo.",
+            "validator" => "Says whether the checks really prove each spec.",
+            _ => "Looks at what is ready, and holds what would go wrong.",
+        }
+    }
+
+    /// What it must never do (AGENTS-1). This is how the runner works, not a setting: no file and
+    /// no screen can change it.
+    pub fn never(&self) -> &'static [&'static str] {
+        match self.job.as_str() {
+            // goalposts.rs, git::copy and the sandbox in claude.rs.
+            "builder" => &[
+                "Change a spec you agreed, its check or the ledger",
+                "Change your checkout or main",
+                "Push",
+            ],
+            // prompt::validator and git::export; its desk is thrown away.
+            "validator" => &[
+                "See why the Builder did what it did",
+                "Change what it checks",
+                "Accept for you",
+            ],
+            // master.rs: its answer can only hold, and the copy is cleaned after it.
+            _ => &[
+                "Start what Plumb holds back",
+                "Change any file",
+                "Hold a feature again after you lift it",
+            ],
+        }
+    }
 }
 
 /// The agent for a job.
@@ -32,6 +80,8 @@ pub fn agent(ws: &Workspace, job: &str) -> Agent {
             .tools
             .unwrap_or_else(|| usual.iter().map(|t| (*t).to_owned()).collect()),
         writes: file.writes,
+        skills: file.skills,
+        servers: file.servers,
         seconds: file.seconds.unwrap_or(2 * 3600),
         says: file.says,
     }

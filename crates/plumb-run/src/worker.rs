@@ -7,6 +7,7 @@ use serde_json::Value;
 
 use crate::check::Outcome;
 use crate::claude::{Ask, End, News};
+use crate::kit::{self, Kit};
 use crate::store::{Phase, Question, Run, State, Store, now};
 use crate::{agent, check, git, goalposts, master, prompt};
 
@@ -120,6 +121,7 @@ fn check(store: &Store, run: &mut Run) -> Result<(), String> {
     if !judge.is_empty() && !results.iter().any(|r| r.outcome().failed()) {
         let desk = store.copy(&format!(".check-{}", run.feature));
         git::export(&copy, &run.base, &desk)?;
+        kit::lay_out(&validator, &copy, &run.base, &desk)?;
         // Where the prompt says they are (SHOTS-2).
         for p in results.iter().flat_map(|r| &r.proofs) {
             if let Some((from, name)) = p.picture.as_ref().and_then(|f| Some((f, f.file_name()?))) {
@@ -186,6 +188,7 @@ pub(crate) fn ask(
     prompt: impl Fn(&Run) -> String,
 ) -> Result<Option<Value>, String> {
     let dir = store.dir(run);
+    let kit = Kit::new(agent, &store.copy(&run.feature), &run.base, cwd)?;
     // Only the Builder goes on with its session and hears what happened to it. The Validator
     // starts with a clear head each time.
     let builder = agent.job == "builder";
@@ -208,6 +211,7 @@ pub(crate) fn ask(
         let text = prompt(run);
         let end = Ask {
             agent,
+            kit: &kit,
             cwd,
             prompt: &text,
             answer: answer.clone(),
