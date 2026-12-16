@@ -143,7 +143,7 @@ Each phase works on Plumb's own repo before the next one starts.
 | F1 | Format v0.3: vision, missions, needs, `Checked by`, stages, migrate | Plumb's repo is migrated and lint-clean, and `plumb next` gives the same answer every time |
 | F2 | The runner, from the command line: build, check, limits, stop, resume | one real feature goes from Ready to Accept with no help, and U8, U9, U11 and U13 have tests |
 | F3 | The app: Project, Board and the page, then Agents | you run a whole feature without the terminal |
-| F4 | The Scout, the Coach and learning; starting a project | the share of features you accept the first time goes up over ten features |
+| F4 | Bugs (BUG), then opening an existing project (START); then the Scout, the Coach and learning, and starting a new project | the share of features you accept the first time goes up over ten features |
 
 Measured throughout: **your minutes per accepted feature**, and **the share accepted the first time**.
 

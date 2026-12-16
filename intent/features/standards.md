@@ -24,7 +24,7 @@ Teams already write specs in a method of their own or a published one. Asking th
 - **STANDARD-3** A repo written in one widely used standard opens with a correct tree and lint. Every core concept it has is read, and the rest is kept as prose.
   - Done when: a fixture repo in that standard lints with no errors, and its graph matches a reviewed snapshot.
   - Needs: STANDARD-2
-- **STANDARD-4** Opening a repo that follows no standard suggests one, previews what becomes a goal, feature, spec or check and what is missing, and applies it on a branch, writing only under `intent/`.
+- **STANDARD-4** Opening a repo that already has specs in another format, and names no standard, suggests one, previews what becomes a goal, feature, spec or check and what is missing, and applies it on a branch, writing only under `intent/`.
   - Done when: on a copy of the STANDARD-3 fixture with intent.toml removed, Plumb suggests that standard, and applying it changes only files under `intent/`, on a new branch.
   - Follows: RULE-LOCAL-WRITES
   - Needs: STANDARD-3

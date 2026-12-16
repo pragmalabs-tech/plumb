@@ -62,6 +62,6 @@ Writing every spec of an existing product first would give hundreds to review, m
 
 ## Notes
 
-`intent.toml` is outside `intent/`, so RULE-LOCAL-WRITES has to allow it for START-6, once, when the owner agrees the map.
+`intent.toml` is outside `intent/`, so RULE-LOCAL-WRITES has to allow it for START-6, once, when the owner agrees the map. The owner agreed that on 2026-12-16; change the rule and its source with START-6.
 
-STANDARD-4 also suggests a setup when a repo is opened. If START is agreed, STANDARD-4 is only for repos that already have specs in another standard.
+STANDARD-4 is for repos that already have specs in another format.
