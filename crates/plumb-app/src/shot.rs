@@ -10,6 +10,13 @@ use gpui_kit::*;
 
 use crate::app::{Goto, HoverKey, Plumb, View};
 
+/// Draws a frame now, without waiting for macOS to ask for one. `render_to_image` gives the last
+/// frame drawn, which in a covered window is the first one the app ever drew.
+fn draw(window: &mut Window, cx: &mut App) {
+    window.refresh();
+    window.draw(cx).clear(cx);
+}
+
 pub fn run(view: Entity<Plumb>, window: &mut Window, cx: &mut App) {
     let Some(steps) = std::env::var("PLUMB_STEPS").ok() else {
         return;
@@ -20,8 +27,8 @@ pub fn run(view: Entity<Plumb>, window: &mut Window, cx: &mut App) {
         .map(|s| s.trim().to_owned())
         .filter(|s| !s.is_empty())
         .collect();
-    // A window behind another app's is not drawn (macOS occlusion), so frames would go
-    // stale: bring the app to the front.
+    // macOS asks for no frames while a window is covered or the screen is off, so `draw` makes
+    // them. In front, the window also shows what the steps do.
     cx.activate(true);
     window.activate_window();
     window
@@ -30,6 +37,8 @@ pub fn run(view: Entity<Plumb>, window: &mut Window, cx: &mut App) {
                 .timer(Duration::from_millis(600))
                 .await;
             for step in steps {
+                // Each step acts on what the one before it left on screen.
+                let _ = cx.update(draw);
                 let (cmd, arg) = step.split_once(' ').unwrap_or((step.as_str(), ""));
                 let arg = arg.to_owned();
                 if cmd == "wait" {
@@ -280,7 +289,12 @@ pub fn run(view: Entity<Plumb>, window: &mut Window, cx: &mut App) {
                                 "project" => View::Project,
                                 "board" => View::Board,
                                 "agents" => View::Agents,
-                                _ => View::Read,
+                                "read" => View::Read,
+                                _ => {
+                                    // A picture of another view would be taken for this one.
+                                    eprintln!("plumb: there is no view {arg:?}");
+                                    std::process::exit(1);
+                                }
                             },
                             cx,
                         ),
@@ -396,9 +410,7 @@ pub fn run(view: Entity<Plumb>, window: &mut Window, cx: &mut App) {
                         "type" => this.type_in_terminal(&arg, window, cx),
                         "terminal" => this.toggle_terminal(window, cx),
                         "ignore" => this.ignore_selected(cx),
-                        "shot" => {
-                            window.refresh();
-                        }
+                        "shot" => {}
                         "pstate" => {
                             let ix = this.active;
                             if let Ok(i) = arg.parse() {
@@ -444,19 +456,27 @@ pub fn run(view: Entity<Plumb>, window: &mut Window, cx: &mut App) {
                             break;
                         }
                     }
-                    cx.background_executor()
-                        .timer(Duration::from_millis(250))
-                        .await;
+                    // Some places are known only once a frame is drawn (the graph, a list that
+                    // scrolls to its row), so the picture is of a later one.
+                    for _ in 0..5 {
+                        let _ = cx.update(draw);
+                        cx.background_executor()
+                            .timer(Duration::from_millis(50))
+                            .await;
+                    }
                     let name = step.trim_start_matches("shot ").to_owned();
-                    let _ = cx.update(|window, _| match window.render_to_image() {
-                        Ok(img) => {
-                            let path = dir.join(format!("{name}.png"));
-                            match img.save(&path) {
-                                Ok(()) => eprintln!("plumb: saved {}", path.display()),
-                                Err(e) => eprintln!("plumb: {e}"),
+                    let _ = cx.update(|window, cx| {
+                        draw(window, cx);
+                        match window.render_to_image() {
+                            Ok(img) => {
+                                let path = dir.join(format!("{name}.png"));
+                                match img.save(&path) {
+                                    Ok(()) => eprintln!("plumb: saved {}", path.display()),
+                                    Err(e) => eprintln!("plumb: {e}"),
+                                }
                             }
+                            Err(e) => eprintln!("plumb: render_to_image: {e}"),
                         }
-                        Err(e) => eprintln!("plumb: render_to_image: {e}"),
                     });
                     let _ = cx.update(|_, cx| {
                         view.update(cx, |this, cx| {

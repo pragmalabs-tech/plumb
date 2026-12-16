@@ -32,7 +32,7 @@
 - **The factory, F3: the Board** (BOARD-1..3). Every feature and waiting idea in the column of its stage, with what happens now or what it waits for. Cards move by themselves.
 - **The factory, F3: Project** (PROJECT-1..6). One graph from the vision to every feature, with whose turn it is, what a feature needs and unlocks, and the missions in an order that can be changed. It looks like `design/factory/`. Tree stays until its specs are retired (DESK-6).
 - **The factory, F3: the look** (LOOK-1). Project, Board and Agents look like `design/factory/`, without the list of files; `design/README.md` lists what still differs, and why.
-- Screenshot runs need the screen awake and unlocked, with Plumb in front: macOS stops drawing a covered or locked window, and the frames go stale.
+- Screenshot runs draw their own frames (`draw` in `src/shot.rs`): macOS asks a covered or locked window for none, and the picture would be of the first frame, Read with no tabs. `scripts/shot.sh` still waits while the screen is locked.
 
 ## Next
 

@@ -26,6 +26,7 @@ Every release of Plumb, newest first. Versions follow [semantic versioning](http
 
 ### Fixed
 
+- A picture taken with `shot NAME` shows the screen it names even when another window covers Plumb, instead of the first frame the app drew (LOOK-1).
 - `plumb migrate` again says when `intent.toml` still names `orphan-why`.
 - A spec with several ledger rows takes its status from the last one, not the first, so a spec agreed and then built shows as built (FORMAT-4).
 

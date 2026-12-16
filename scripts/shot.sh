@@ -42,7 +42,8 @@ steps=$(sed -e 's/#.*//' "$shots/$name.steps" | grep -v '^[[:space:]]*$' | paste
 
 play=("$app" "$work/shopfront")
 if [ "$(uname)" = Darwin ]; then
-    # macOS draws nothing behind the lock screen, so the picture would be of an old frame.
+    # The app draws its own frames for a picture, so its window may be covered; behind the lock
+    # screen a Preview's page still isn't drawn.
     while ioreg -n Root -d1 | grep -q '"CGSSessionScreenIsLocked"=Yes'; do sleep 5; done
     play=(caffeinate -dimu "${play[@]}")
 fi
