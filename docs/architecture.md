@@ -208,7 +208,9 @@ A small design system. It takes plain data and callbacks, so any GPUI app could 
 | `graph` | a box in its kind's colour (`Hue`) with an ID, a state, a name and parts at any zoom; the dashed box for the rest; and the lines between boxes: what holds what, and arrows around the side of a column | Project |
 | `panel` | the top of a page beside a view: ID, state, name, file, close | Project |
 | `hover_card` | 300 ms delayed card, the only shadow in the app | Read, Source, Tree |
-| `check` | a choice with a square or round mark and a note under it | Set up tab |
+| `check` | something that is on or off, with a note under it | Agents |
+| `select` | a field with one choice out of several; a press says where to open a `menu` with them | Agents |
+| `board` | a column with who has it, its cards, the line over them, and one piece of work as wide as a page | Board, Agents |
 | `chip` | removable chip | Fix tab context, terminal context chip |
 | `split` | resizable panels with min/max (dock 300 px to half the window) | shell |
 | `bars` | 36 px title bar and 24 px status bar layouts | shell |

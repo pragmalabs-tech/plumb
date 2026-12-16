@@ -91,6 +91,7 @@ impl RenderOnce for Menu {
                 let pick = self.on_pick.clone();
                 let over = self.on_highlight.clone();
                 let on = self.highlight == Some(i);
+                let name = format!("item-{}", item.label);
                 div()
                     .when(item.separator_above && i > 0, |d| {
                         d.mt(px(4.)).pt(px(4.)).border_t_1().border_color(t.border)
@@ -98,6 +99,7 @@ impl RenderOnce for Menu {
                     .child(
                         div()
                             .id(i)
+                            .debug_selector(move || name)
                             .mx(px(4.))
                             .px(px(8.))
                             .h(px(24.))

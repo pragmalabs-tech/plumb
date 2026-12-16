@@ -1,12 +1,12 @@
-//! A choice with its mark: a square that is on or off by itself, or a round one where picking
-//! it ends the choice before. A note under the label says what it does.
+//! Something that is on or off by itself: a square with its mark, a label, and a note under it
+//! that says what it is.
 
 use std::rc::Rc;
 
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    App, ClickEvent, ElementId, InteractiveElement, IntoElement, ParentElement, RenderOnce,
-    SharedString, StatefulInteractiveElement, Styled, Window, div, px,
+    App, ClickEvent, ElementId, FontWeight, InteractiveElement, IntoElement, ParentElement,
+    RenderOnce, SharedString, StatefulInteractiveElement, Styled, Window, div, px, relative,
 };
 
 use crate::OnClick;
@@ -18,7 +18,6 @@ pub struct Check {
     label: SharedString,
     note: Option<SharedString>,
     on: bool,
-    round: bool,
     on_click: Option<OnClick>,
 }
 
@@ -29,15 +28,8 @@ impl Check {
             label: label.into(),
             note: None,
             on,
-            round: false,
             on_click: None,
         }
-    }
-
-    /// One of several, of which one is picked.
-    pub fn round(mut self) -> Self {
-        self.round = true;
-        self
     }
 
     pub fn note(mut self, note: impl Into<SharedString>) -> Self {
@@ -57,42 +49,42 @@ impl RenderOnce for Check {
         let hover = t.bg_hover_row;
         let id = self.id.clone();
         let note_id = self.id.clone();
+        // Whether it's on, so a test can tell that it's shown.
+        let state = format!("{id} is {}", if self.on { "on" } else { "off" });
         let mark = div()
+            .debug_selector(move || state)
             .flex_none()
-            .size(px(14.))
+            .size(px(18.))
             .mt(px(2.))
             .flex()
             .items_center()
             .justify_center()
-            .rounded(px(if self.round { 7. } else { 3. }))
+            .rounded(px(3.))
             .border_1()
-            .border_color(if self.on { t.accent } else { t.border_strong })
-            .text_size(px(10.))
+            .border_color(if self.on { t.accent } else { t.border_field })
+            .text_size(px(13.))
+            .line_height(relative(1.))
+            .font_weight(FontWeight::BOLD)
             .text_color(t.bg_app)
-            .when(self.on && !self.round, |d| d.bg(t.accent).child("✓"))
-            .when(self.on && self.round, |d| {
-                d.child(div().size(px(6.)).rounded(px(3.)).bg(t.accent))
-            });
+            .when(self.on, |d| d.bg(t.accent).child("✓"));
         div()
             .id(ElementId::Name(self.id))
             .debug_selector(move || id.to_string())
             .flex()
-            .gap(px(8.))
-            .px(px(6.))
-            .py(px(3.))
-            .rounded(px(4.))
+            .items_start()
+            .gap(px(12.))
+            .px(px(4.))
+            .py(px(8.))
+            .text_size(px(14.))
+            .line_height(relative(1.5))
+            .text_color(t.text)
             .cursor_pointer()
             .hover(move |s| s.bg(hover))
             .child(mark)
             .child(
                 div()
-                    // A short label keeps its width in a row of choices; a note wraps.
-                    .map(|d| match self.note {
-                        Some(_) => d.flex_1().min_w_0(),
-                        None => d.flex_none(),
-                    })
-                    .text_size(px(13.))
-                    .text_color(if self.on { t.text } else { t.text_muted })
+                    .flex_1()
+                    .min_w_0()
                     .child(self.label)
                     .when_some(self.note, |d, n| {
                         d.child(
@@ -102,8 +94,8 @@ impl RenderOnce for Check {
                                     let n = n.clone();
                                     move || format!("{note_id}: {n}")
                                 })
-                                .text_size(px(12.))
-                                .text_color(t.text_faint)
+                                .text_size(px(13.))
+                                .text_color(t.text_quiet)
                                 .child(n),
                         )
                     }),

@@ -76,7 +76,12 @@ pub enum View {
 impl View {
     /// Whether it has a tab of its own in the dock, beside the terminal's.
     pub fn has_panel(self) -> bool {
-        !matches!(self, View::Project | View::Board)
+        !self.is_whole()
+    }
+
+    /// Whether it shows everything by itself, so that the list of files stays away (LOOK-1).
+    pub fn is_whole(self) -> bool {
+        matches!(self, View::Project | View::Board | View::Agents)
     }
 }
 
@@ -395,7 +400,11 @@ impl Plumb {
     /// The views that show the runs look at them for as long as they're open.
     fn watch_view(&mut self, cx: &mut Context<Self>) {
         match self.view {
-            View::Agents => self.watch_agents(cx),
+            View::Agents => {
+                self.watch_agents(cx);
+                // What may run, for the Master.
+                self.watch_board(cx);
+            }
             View::Project | View::Board => self.watch_board(cx),
             _ => {}
         }
@@ -753,7 +762,9 @@ impl Render for Plumb {
                 .flex()
                 .flex_1()
                 .min_h_0()
-                .child(self.render_project_panel(window, cx))
+                .when(!self.view.is_whole(), |d| {
+                    d.child(self.render_project_panel(window, cx))
+                })
                 .child(self.render_main(window, cx))
                 .when(self.dock_shows(), |d| d.child(self.render_dock(window, cx)))
                 .into_any_element()

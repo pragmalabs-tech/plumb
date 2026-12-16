@@ -39,7 +39,7 @@ Design links in v1 open the HTML file in the system browser. That's enough to pr
 ```
 
 - **Look**: Zed, not a web page. Dark, quiet chrome, 12–13 px Inter for UI, JetBrains Mono for code and IDs, and a serif (Source Serif 4) only for rendered prose. Colours are in `design/README.md`.
-- **Right dock**: a tab strip with two tabs. The first is the current view's panel (Links on Read, Intent on Source, Selected on Tree, Fix with Claude on Issues, Set up on Agents). The second is always **Terminal**. Project and Board have no panel, so there the dock shows only when the terminal is open. The terminal is one session that persists across views; switching tabs or views never kills it.
+- **Right dock**: a tab strip with two tabs. The first is the current view's panel (Links on Read, Intent on Source, Selected on Tree, Fix with Claude on Issues). The second is always **Terminal**. Project, Board and Agents have no panel, so there the dock shows only when the terminal is open. They have no list of files on the left either. The terminal is one session that persists across views; switching tabs or views never kills it.
 - **View switcher**: Read · Tree · Issues N · Designs · Project (⌘1 to ⌘5) · Board · Agents.
 
 ## Every control and what it does
@@ -164,28 +164,29 @@ One graph: the vision, its missions in order, their goals, and the features that
 
 ### Board view (M17, BOARD-1 to BOARD-3)
 
-A column for each stage, Idea to Done, with how many it has. Each feature and each waiting idea is in one of them, the one `plumb show` gives. It's read twice a second from the same files as `plumb show`, and whenever a file in `intent/` changes.
+It looks like `design/factory/board.png`, and `design/README.md` lists what differs. A line at the top says what may be built now and what is on hold, and why. Under it is a column for each stage, Idea to Done, with how many it has and who has them, and a line in the colour of whose turn it is. Each feature and each waiting idea is in one of them, the one `plumb show` gives. It's read twice a second from the same files as `plumb show`, and whenever a file in `intent/` changes.
 
 | Control | Result |
 |---|---|
-| Card | Read-only: the ID, the title, and what happens now or what it waits for. A build shows its step and time; a held feature the Master's reason; a feature with something in the way what that is. A question, or checks that failed twice, shows as "Asks you", in the warning colour. It can't be dragged |
-| … more | Ends a column with more than 6 cards. Click shows them all, and then reads "Show fewer" |
+| Card | Read-only: the ID, the title, and what happens now or what it waits for. A build shows its step and time; a held feature the Master's reason; a feature with something in the way what that is. A question, or checks that failed twice, shows as "Asks you". A card that waits for you has an orange border and orange words. It can't be dragged |
+| … 3 more | Ends a column with more than 5 cards. Click shows them all, and then reads "Show fewer" |
 
 Ready is in the order of `plumb next`, and Done has the newest first. A column scrolls when its cards don't fit, and the board scrolls sideways in a narrow window.
 
 ### Agents view (M17, AGENTS-1 to AGENTS-4)
 
-What it shows is what the next run would be given, so it's read from `main`. What each agent does now is read every second, from the same files as `plumb runs`.
+The agents are on the left, and the page of the one that is chosen beside them. It looks like `design/factory/agents-builder.png`, and `design/README.md` lists what differs. What it shows is what the next run would be given, so it's read from `main`. What each agent does now is read every second, from the same files as `plumb runs`.
 
 | Control | Result |
 |---|---|
-| Agent | One for each job, with or without a file. Click selects it, and the dock's Set up tab shows its settings |
-| Now | Read-only: the line `plumb runs` gives for the run in this agent's hands, or None |
-| Never | Read-only: what this agent can't do, whatever its file says |
-| Set up tab: a model, or a time | Writes it in the agent's file in `intent/agents/` and commits that on `main`. The one already picked does nothing |
-| Set up tab: a tool, a skill or an MCP server | Turns it on or off in the agent's file, and commits that on `main`. Skills are the ones in `.claude/skills/`, servers the ones in `.mcp.json`; both start off |
+| Agent | One for each job, with or without a file. It says which features the agent has, or "Free"; for the Master, how many can run and how many are on hold. Click opens its page |
+| Working on | Read-only: the features in this agent's hands, each with the line `plumb runs` gives |
+| What may run | Only on the Master's page, read-only: what can run, and what is on hold with the reason its card on Board has |
+| May change, Must never, Stops and asks when | Read-only: how Plumb runs this agent, whatever its file says |
+| Time limit, Model | Opens a menu. A choice writes it in the agent's file in `intent/agents/` and commits that on `main`. The one already picked does nothing |
+| A skill, an MCP server or one of Claude's own tools | Turns it on or off in the agent's file, and commits that on `main`. Skills are the ones in `.claude/skills/`, servers the ones in `.mcp.json`; both start off |
 
-Each click changes one line. An agent without a file gets one. When it can't be committed (another branch is checked out, or the file has changes of its own) nothing changes, and the tab says why.
+Each click changes one line. An agent without a file gets one. When it can't be committed (another branch is checked out, or the file has changes of its own) nothing changes, and the page says why.
 
 ### Terminal (right dock)
 

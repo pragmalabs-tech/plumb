@@ -1,7 +1,7 @@
 # The shop as a git repo with more to build and more ideas than a column shows, and real runs with
 # a stand-in for `claude` (RUN, Notes). As the Master it holds GIFT. As the Builder it asks about
-# SIGNUP, and hands over STORY, whose check fails twice; then it works on TRACK until the picture
-# is taken.
+# SIGNUP, hands over STORY, whose check fails twice, and KEEP, which waits to be accepted; then it
+# works on TRACK until the picture is taken.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../../.." && pwd)
 bin="$PLUMB_STATE_DIR/bin"
@@ -32,6 +32,7 @@ feature STORY "Order history" "" "A customer sees every order they made." agreed
 feature TRACK "Track a parcel" "" "A customer sees where their parcel is." agreed 2 FEWER-TICKETS
 feature GIFT "Gift wrapping" "" "A customer can have an order wrapped." agreed 3 GROW-ORDERS
 feature REORDER "Order again" "STORY" "A customer orders the same things again." agreed 4 GROW-ORDERS
+feature KEEP "Keep the cart for next time" "" "A customer finds their cart as they left it." agreed 7 GROW-ORDERS
 feature NOTE "Gift note" "" "A customer adds a note to an order." agreed 5 GROW-ORDERS
 feature RECEIPT "Receipts by email" "" "A customer gets a receipt for each order." built 6 FEWER-TICKETS
 mkdir -p intent/ideas
@@ -65,7 +66,14 @@ case $asked in
     answer '{"features":[{"id":"GIFT","clear":false,"why":"It changes the same screen as TRACK."}]}' ;;
 *'Build the feature SIGNUP'*)
     answer '{"outcome":"question","spec":"ADDRESS-2","question":"Is a phone number needed for delivery?","suggestion":"No."}' ;;
+*'You are the Validator'*)
+    answer '{"specs":[{"id":"KEEP-1","proven":true,"why":"It fails without the change."}]}' ;;
 *'Build the feature STORY'*)
+    answer '{"outcome":"done"}' ;;
+*'Build the feature KEEP'*)
+    touch done-KEEP
+    git add done-KEEP
+    git commit -q -m "Keep the cart"
     answer '{"outcome":"done"}' ;;
 esac
 echo '{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Edit","input":{"file_path":"src/parcel.ts"}}]}}'
@@ -81,8 +89,11 @@ plumb="${CARGO_TARGET_DIR:-$root/target}/debug/plumb"
 export PATH="$bin:$PATH"
 echo "\"$plumb\" stop || true" > "$PLUMB_STATE_DIR/after.sh"
 log="$PLUMB_STATE_DIR/run.log"
-for f in SIGNUP STORY; do
-    if [ "$f" = STORY ] && [ ! -f intent/features/story.md ]; then continue; fi
+for f in SIGNUP STORY KEEP; do
+    # SIGNUP is in the shop already, in a file with another name.
+    if [ "$f" != SIGNUP ] && [ ! -f "intent/features/$(echo "$f" | tr '[:upper:]' '[:lower:]').md" ]; then
+        continue
+    fi
     # It ends without a build to accept, which isn't a success.
     "$plumb" run "$f" >> "$log" 2>&1 || true
 done

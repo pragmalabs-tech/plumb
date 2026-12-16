@@ -322,12 +322,7 @@ impl Render for Gallery {
                                 .flex()
                                 .flex_col()
                                 .w(px(320.))
-                                .child(
-                                    div()
-                                        .flex()
-                                        .child(plumb_ui::Check::new("c1", "haiku", false).round())
-                                        .child(plumb_ui::Check::new("c2", "opus", true).round()),
-                                )
+                                .child(plumb_ui::Select::new("Model", "Opus"))
                                 .child(plumb_ui::Check::new("c3", "Read", true))
                                 .child(
                                     plumb_ui::Check::new("c4", "release", false)
@@ -336,36 +331,57 @@ impl Render for Gallery {
                         ),
                     )
                     .child(
-                        section("Board", cx).child(
-                            div()
-                                .flex()
-                                .gap(px(8.))
-                                .w(px(460.))
-                                .h(px(230.))
-                                .child(
-                                    board::Column::new("Ready", Tone::Agreed, 1).child(
-                                        board::Card::new("SIGNUP", "Sign in", "Next to build"),
-                                    ),
-                                )
-                                .child(
-                                    board::Column::new("Executing", Tone::Built, 5)
-                                        .child(board::Card::new(
-                                            "CHECKOUT",
-                                            "Checkout",
-                                            "Building · Edit cart.ts · 12 min",
-                                        ))
+                        section("Board", cx)
+                            .child(div().w(px(560.)).child(board::says(
+                                "Master agent",
+                                "SIGNUP can run now.",
+                                cx,
+                            )))
+                            .child(
+                                div()
+                                    .flex()
+                                    .gap(px(8.))
+                                    .w(px(560.))
+                                    .h(px(330.))
+                                    .child(
+                                        board::Column::new(
+                                            "Ready",
+                                            "Builder can pick it",
+                                            Tone::Busy,
+                                            1,
+                                        )
                                         .child(
                                             board::Card::new(
-                                                "RETRY",
-                                                "Retry failed cards",
-                                                "Asks you: How many times?",
+                                                "SIGNUP",
+                                                plumb_ui::Hue::Green,
+                                                "Sign in",
+                                                "Next to build",
+                                            ),
+                                        ),
+                                    )
+                                    .child(
+                                        board::Column::new("Accept", "You", Tone::Call, 7)
+                                            .child(
+                                                board::Card::new(
+                                                    "RETRY",
+                                                    plumb_ui::Hue::Green,
+                                                    "Retry failed cards",
+                                                    "Built, waits for you",
+                                                )
+                                                .call(true),
                                             )
-                                            .warn(true),
-                                        )
-                                        .more("… more", |_, _, _| {}),
-                                )
-                                .child(board::Column::new("Checking", Tone::Built, 0)),
-                        ),
+                                            .more("… 6 more", |_, _, _| {}),
+                                    )
+                                    .child(board::Column::new("Done", "Merged", Tone::Good, 0)),
+                            )
+                            .child(board::work(
+                                "CHECKOUT",
+                                plumb_ui::Hue::Green,
+                                "Checkout",
+                                "Building · Edit cart.ts · 12 min",
+                                false,
+                                cx,
+                            )),
                     )
                     .child(section("Graph", cx).child({
                         use graph::{Line, Node, Part};

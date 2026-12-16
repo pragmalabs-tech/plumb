@@ -3,6 +3,7 @@
 
 use gpui_kit::*;
 use plumb_core::model::Id;
+use plumb_run::crew::Change;
 use plumb_ui::MenuItem;
 
 use crate::app::{Goto, Mode, Plumb, View};
@@ -20,6 +21,10 @@ pub enum Cmd {
     RevealInFinder(String),
     OpenId(Id),
     ShowInTree(Id),
+    /// Changes one thing about the agent with this job.
+    SetUp(String, Change),
+    /// For the choice that is already made.
+    Nothing,
 }
 
 pub struct OpenMenu {
@@ -175,6 +180,8 @@ impl Plumb {
                     self.open(&file, Goto::Id(id), window, cx);
                 }
             }
+            Cmd::Nothing => {}
+            Cmd::SetUp(job, change) => self.set_up_agent(&job, change, cx),
             Cmd::ShowInTree(id) => {
                 self.selected_node = Some(id);
                 self.tree_reveal = true;

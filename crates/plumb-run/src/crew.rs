@@ -14,6 +14,8 @@ pub struct Crew {
     pub at: String,
     /// One for each job, whether or not it has a file.
     pub agents: Vec<Agent>,
+    /// The file of each of them, where there is one.
+    pub files: Vec<Option<String>>,
     pub skills: Vec<Skill>,
     /// Or why `.mcp.json` can't be read.
     pub servers: Result<Vec<Server>, String>,
@@ -29,9 +31,17 @@ pub fn crew(store: &Store) -> Result<Crew, String> {
     let ws = git::workspace_at(&store.repo, &at)?;
     Ok(Crew {
         agents: AgentData::JOBS.iter().map(|j| agent(&ws, j)).collect(),
+        files: AgentData::JOBS.iter().map(|j| file(&ws, j)).collect(),
         skills: kit::skills(&store.repo, &at)?,
         servers: kit::servers(&store.repo, &at),
         at,
+    })
+}
+
+fn file(ws: &Workspace, job: &str) -> Option<String> {
+    ws.graph().nodes.iter().find_map(|n| match &n.data {
+        NodeData::Agent(a) if a.job == job => Some(n.file.to_string()),
+        _ => None,
     })
 }
 
@@ -165,10 +175,7 @@ pub fn set_up(store: &Store, job: &str, change: &Change) -> Result<(), String> {
     owner::on_main(store, main)?;
     let ws = Workspace::open(repo).map_err(|e| e.to_string())?;
     let was = agent(&ws, job);
-    let found = ws.graph().nodes.iter().find_map(|n| match &n.data {
-        NodeData::Agent(a) if a.job == job => Some(n.file.to_string()),
-        _ => None,
-    });
+    let found = file(&ws, job);
     let new = found.is_none();
     let file = found.unwrap_or_else(|| format!("{}/agents/{job}.md", ws.config().root));
     let path = repo.join(&file);

@@ -8,7 +8,7 @@ The HTML of the four v1 screens (Read, Source, Tree, Issues) lives with Plumb's 
 
 - In `read`, CHECKOUT-6 already reads "Checking a coupon takes under 300 ms". In the fixture it still says "Redis", so that the `says-how` issue fires.
 - In `10-design-linking`, the spec box shows `Design: ../designs/coupon-field.html`. The format uses the design name alone: `Design: coupon-field`.
-- Board and Agents are views now, and show what `docs/v1-scope.md` says rather than what `05-board-later` and `11-agent-kit-later` draw. The board has features by stage, not specs by status.
+- Board and Agents are views now, and look like `factory/` rather than `05-board-later` and `11-agent-kit-later`.
 - Line numbers in the screens are illustrative.
 
 ## The factory's screens
@@ -31,23 +31,31 @@ The shop in them is made up. Show what the files and runs say, and leave out wha
 - Money ("$1.80 of the $5 limit") is time: agents run on the owner's Claude plan.
 - Scout, Shaper and Coach, and the words about them, come when those agents do. Until then an idea waits for a feature.
 - "Teach this agent something", with Add skill, comes with the Coach.
-- The list of files on the left isn't on these screens. It stays beside an open file until DESK.
+- The list of files on the left isn't on these screens, and Project, Board and Agents don't show it. It stays beside an open file until DESK.
 - A part that another feature's spec covers comes with that feature: the top bar with DESK, the discussion box with SHAPE.
+
+### Where all three differ
+
+| In the design | In Plumb | Why |
+|---|---|---|
+| The new top bar | The old one, 36 px high | It's DESK's |
+| Nothing under the screen | The status bar, 24 px high | It has the issues and how fresh the files are, as on every other view. DESK decides what becomes of it |
+| A window of 1440 × 1000 to 1400 | 1440 × 900 in the pictures | It's the size Plumb opens with. What doesn't fit scrolls |
+| Inter, Source Serif 4 and JetBrains Mono | The same where they're installed, else the nearest font of the Mac | Plumb brings no fonts of its own |
 
 ### Where Project differs
 
 | In the design | In Plumb | Why |
 |---|---|---|
-| The new top bar, and no file list | The old ones | They are DESK's |
 | "Behind", "Not started" on missions and goals | "2 of 5 done" | No file says how a goal's number is doing |
 | The vision's name is its sentence | Its name, with its sentence under it | `vision.md` has both |
 | 3 features under a goal | Up to 6 | PROJECT-4 |
 | "Executing" in orange when an agent asks | "Executing · asks you" | Colour is never the only sign (PROJECT-2) |
 | 2 specs, then "… 3 more specs" | The same, but all 3 when there are 3 | The line takes as much room as the third spec |
-| The text size stays | It opens just small enough for its whole width, about 94% in a window of 1440 | The file list takes 240 px |
-| The page beside the graph is 540 px wide | 35% of the room beside the file list: 420 px in a window of 1440 | With the file list there, 540 px would cover the goal whose page it is |
-| The words about the lines are beside the legend | Under it, when a page is open | There is no room beside it, again for the file list |
-| The graph stays where it is when a page opens | It moves and gets smaller only as far as needed to show what the design shows: the vision, the mission and the goal whole, and the starts of the features. It's as before when the page closes | A window is lower than the design's 1400 px, and the file list takes 240 px of its width |
+| The text size stays | In a window narrower than 1274 px it opens just small enough for its whole width | Every column is in view at first |
+| The page beside the graph is 540 px wide | The same in a window of 1440, and less in a narrower one | The goal whose page it is stays in view |
+| The words about the lines are beside the legend | Under it, when the window is narrower than 1440 and a page is open | There is no room beside it |
+| The graph stays where it is when a page opens | It moves only as far as needed to show what the design shows: the vision, the mission and the goal whole, and the starts of the features. In a narrower window it gets smaller too, and it's as before when the page closes | A window is lower than the design's 1400 px |
 | The headings move with the graph | They stay at the top | A long graph has parents far from its first feature |
 | − and + | Also Fit | It shows all of it again (`docs/v1-scope.md`) |
 | A chosen feature opens its page | Its file opens with a double-click; what it isn't joined to steps back | The page is PAGE's, and the lines are PROJECT-3's |
@@ -56,6 +64,36 @@ The shop in them is made up. Show what the files and runs say, and leave out wha
 | The vision's page has all its text, and a box to discuss it | Its missions in order, and its sentence | The rest is PAGE's and SHAPE's |
 | Missions move only on the vision's page | Also on a mission, with the mouse on it or when it's chosen | It was there first, and works with ⌥↑ and ⌥↓ |
 | The search looks at names and IDs | At stages too | PROJECT-4's list was built so |
+
+### Where Board differs
+
+| In the design | In Plumb | Why |
+|---|---|---|
+| "Scout sorts it" over Idea, and "You and Shaper" over Discussion | "Nobody yet", and "You" | Those agents don't exist yet |
+| "Suggested by Scout" on an idea | "Waits for a feature" | The same |
+| "Needs your answer", "Builder is working", "Can run now", "Merged" | What exactly: the question, the step and its time, "Next to build", the day it was done | BOARD-2 |
+| A build that failed twice is in Executing | It's in Checking | It's the stage that `plumb show` gives (BOARD-1) |
+| A hold is always for work that isn't done | Also the Master's own reason, or errors in its specs | Those hold a feature too (MASTER-1) |
+| The Master's line names every hold | Two, and how many more | The line stays short. Each card has its reason |
+| The whole board scrolls | Each column scrolls under its heading | Whose turn it is stays in view |
+| "… 3 more" opens nothing that is drawn | It shows the whole column, and then reads "Show fewer" | `docs/v1-scope.md` |
+| A card opens its page | It does nothing | The page is PAGE's |
+
+### Where Agents differs
+
+| In the design | In Plumb | Why |
+|---|---|---|
+| Six agents | Master, Builder and Validator | Scout, Shaper and Coach don't exist yet |
+| A build that failed twice is in the Builder's list | It isn't | What an agent has is the same as in `plumb runs`, and that build waits for you (AGENTS-1) |
+| "Builder is working" | The step and its time, as in `plumb runs`. In the pictures the time is left out | AGENTS-1. Two pictures must be the same |
+| "Opus 5.5" | "Opus", and "Default" when its file names none | The names in the file always mean the newest one |
+| Only Model beside the name | Time limit too | AGENTS-2 |
+| Nothing for Claude's own tools | A part for them, under the MCP servers | AGENTS-2 |
+| "Teach this agent something" | Not there | It comes with the Coach |
+| A skill's and a server's name is a sentence, and where it came from is under it | The name in the repo, and what it does or the command that starts it | It's what `.claude/skills/` and `.mcp.json` say (AGENTS-3, AGENTS-4) |
+| "Must never" is one sentence | One line for each thing | AGENTS-1 lists them all |
+| A row in Working on opens its page | It does nothing | The page is PAGE's |
+| The Master: "Can run. Everything it needs is done." | "Can run.", with its place in the queue, and for a hold the reason on its card | The board and this page say the same |
 
 ## Screens
 
@@ -100,7 +138,7 @@ Native and quiet, like Zed. No shadows except the hover card, no big radii, and 
 | status built | bg `#2A2140`, fg `#D6C8F7` | pill |
 | status live | bg `#1B2A20`, fg `#9FD3A8` | pill |
 
-A feature's stage has the colour of whose turn it is. The stage is always in words too. On Project they are the ones of `factory/`, below; Board has the older ones until LOOK-1: warn on `#3A2618`, and the status colours built, idea and live.
+A feature's stage has the colour of whose turn it is. The stage is always in words too. On Project the pill has it. On Board it's the line under a column's heading, in the colour of the dot, and a card that is yours has a 1 px border in `#E8925A` and its last line in `#F0A878`.
 
 | Whose turn | Stages | Pill | Dot |
 |---|---|---|---|

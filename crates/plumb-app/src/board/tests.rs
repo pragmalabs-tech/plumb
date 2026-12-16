@@ -6,8 +6,9 @@ use plumb_run::board::STAGES;
 use plumb_run::store::now;
 use plumb_run::{Phase, State};
 
-use super::{LONG, Plumb, View};
+use super::{LONG, Plumb};
 use crate::agents::open;
+use crate::app::View;
 use crate::testing::{LEDGER, NINE, app, at, git, run, settle, stages};
 
 /// The columns on the screen that have this card, by where both are.
@@ -39,6 +40,9 @@ fn counts(cx: &mut VisualTestContext, want: [(&str, usize); 8]) {
 fn every_feature_has_one_column(cx: &mut TestAppContext) {
     let root = stages("board-columns", |_| "G");
     let (_, cx) = app(&root, View::Board, cx);
+    // Tall enough for the whole long column.
+    cx.simulate_resize(gpui_kit::size(px(1440.), px(1400.)));
+    settle(cx);
     // In order, side by side.
     let lefts: Vec<Pixels> = STAGES
         .iter()
@@ -86,6 +90,8 @@ fn every_feature_has_one_column(cx: &mut TestAppContext) {
         assert_eq!(more.is_some(), s.as_str() == "Idea", "{s:?}");
     }
     let more = at(cx, "more-Idea").unwrap();
+    // The list of files isn't beside the board (LOOK-1), so the first column starts at the left.
+    assert!(at(cx, "column-Idea").unwrap().left() == px(20.));
     for id in ideas.iter().map(String::as_str).chain(["EMPTY"]) {
         if let Some(card) = at(cx, &format!("card-{id}")) {
             assert!(card.bottom() <= more.top(), "{id} is under “… more”");
@@ -138,7 +144,17 @@ fn cards_say_why(cx: &mut TestAppContext) {
         assert!(line.size.height > px(0.), "{id}");
         assert!(card.contains(&line.center()), "{id}");
     }
-    // Only the two that ask stand out.
+    // The Master's line says the same of what may run and what is on hold.
+    let says = app.read_with(cx, |app, _| {
+        super::master_says(app.board.columns.as_deref().unwrap())
+    });
+    assert_eq!(
+        says,
+        "FIRST, SECOND can run now; the Builder picks the first when it is free. On hold: \
+         BLOCKED (waits for FIRST, TALK), HELD (it changes the same screen as FIRST) \
+         and 1 more."
+    );
+    // Only two have an agent that asks.
     let asks: Vec<String> = app.read_with(cx, |app, _| {
         let all = app.board.columns.iter().flatten().flat_map(|c| &c.cards);
         all.filter(|c| c.asks).map(|c| c.id.to_string()).collect()

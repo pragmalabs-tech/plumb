@@ -25,15 +25,15 @@ use whole::{COLUMNS, Key, Layout, PAD, Rect, SHOWN, WIDTH, Way, What, Whole};
 /// The legend and the buttons on one line, or with the words about the lines under them when the
 /// graph is narrower than this.
 const HEADER_H: (f32, f32) = (66., 94.);
-const ONE_LINE: f32 = 920.;
+const ONE_LINE: f32 = 890.;
 /// The headings of the columns, at zoom 1.
 const HEADS_H: f32 = 32.;
 /// The page beside the graph: this much of the room for both, in these limits.
-const SIDE_SHARE: f32 = 0.35;
+const SIDE_SHARE: f32 = 0.375;
 const SIDE_W: (f32, f32) = (380., 540.);
 /// This much of the graph stays in view beside a goal's page, as in the design: up to its goals,
 /// and enough of its features to read their IDs and "… 14 more".
-const WITH_PAGE: f32 = 924.;
+const WITH_PAGE: f32 = 900.;
 const LIST_ROW_H: f32 = 47.;
 const ZOOM: (f32, f32) = (0.25, 2.);
 /// It opens as wide as the view, at this zoom or larger so that it can be read.
@@ -96,7 +96,7 @@ impl Overview {
     /// A place in the window as one in the graph's view.
     fn in_graph(&self, p: Point<Pixels>) -> (f32, f32) {
         (
-            f32::from(p.x) - crate::shell::PROJECT_PANEL_W,
+            f32::from(p.x),
             f32::from(p.y) - size::TITLE_BAR - self.header_h,
         )
     }
@@ -444,12 +444,11 @@ impl Plumb {
         }
         let lay = Layout::new(&whole, self.overview.chosen.as_ref());
         let window_size = window.viewport_size();
-        let beside = crate::shell::PROJECT_PANEL_W
-            + if self.dock_shows() {
-                self.dock_w(window)
-            } else {
-                0.
-            };
+        let beside = if self.dock_shows() {
+            self.dock_w(window)
+        } else {
+            0.
+        };
         let wide = (f32::from(window_size.width) - beside).max(1.);
         let side = self.render_list(&whole, cx);
         let side = side.or_else(|| self.render_order(&whole, cx));
@@ -488,6 +487,13 @@ impl Plumb {
             let with_page = o.outlined() != o.chosen;
             let all = std::iter::successors(Some(at), up);
             let mut all: Vec<usize> = all.take(if with_page { 3 } else { 1 }).collect();
+            // Its "… more" comes first, so that what it is under wins when there isn't room.
+            all.extend(
+                o.chosen
+                    .as_ref()
+                    .filter(|_| with_page)
+                    .and_then(|k| lay.at(k)),
+            );
             all.reverse();
             for i in all {
                 o.bring_in(lay.spots[i].rect);

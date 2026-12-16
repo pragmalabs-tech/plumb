@@ -36,6 +36,26 @@ impl Agent {
         }
     }
 
+    /// What it may change. Like `never`, this is how the runner works.
+    pub fn may(&self) -> &'static str {
+        match self.job.as_str() {
+            "builder" => "Code, tests and docs, in its own copy of the repo and on its own branch.",
+            "validator" => "Nothing. The copy it looks at is thrown away.",
+            _ => "Only what waits: it can hold a feature, and says why.",
+        }
+    }
+
+    /// When it stops and leaves it to the owner.
+    pub fn asks(&self) -> &'static str {
+        match self.job.as_str() {
+            "builder" => "A spec leaves out a what or a why, or its checks fail twice.",
+            "validator" => {
+                "Never. What isn’t proven goes back to the Builder once, then comes to you."
+            }
+            _ => "Never. You can lift what it holds.",
+        }
+    }
+
     /// What it must never do (AGENTS-1). This is how the runner works, not a setting: no file and
     /// no screen can change it.
     pub fn never(&self) -> &'static [&'static str] {
