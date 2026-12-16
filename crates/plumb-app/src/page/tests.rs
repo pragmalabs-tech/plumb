@@ -449,6 +449,35 @@ fn accept_from_the_page(cx: &mut TestAppContext) {
     store.save(&r).unwrap();
     twin.save(&other).unwrap();
     let (app, cx) = opened(&root, cx);
+
+    // One way out: Send back starts the Builder with the words, exactly as typed, and does what
+    // `plumb send-back` does to the run, the specs, the ledger and the commits.
+    let words = "  Keep it  longer. ";
+    let waits = left(&root, &store);
+    sees(cx, "send-back is off");
+    click(cx, "send-back");
+    assert_eq!(left(&root, &store), waits, "not without words");
+    click(cx, "words");
+    cx.simulate_input(words);
+    settle(cx);
+    sees(cx, "send-back is on");
+    click(cx, "send-back");
+    let how = format!("run-worker CART.1 {}", root.display());
+    assert_eq!(workers(&root, 1), [how]);
+    plumb_run::send_back(&twin, "CART", words, &worker(&twin_root)).unwrap();
+    let back = left(&root, &store);
+    assert_eq!(back, left(&twin_root, &twin));
+    assert_eq!(back.0.words, [words]);
+    assert_eq!(
+        (back.0.phase, &back.0.state),
+        (Phase::Build, &State::Working)
+    );
+
+    // The Builder did it and it's proven again. This time it's what the owner wants.
+    for (store, r) in [(&store, &r), (&twin, &other)] {
+        store.save(r).unwrap();
+    }
+    less_than_a_second(cx);
     for says in [
         // Each spec's result, its proof and the Validator's words.
         "found: CART-1 Passed",
@@ -496,34 +525,6 @@ fn accept_from_the_page(cx: &mut TestAppContext) {
     assert!(merged.2.contains("| CART-1 | built |") && merged.2.contains("| CART-2 | built |"));
     assert!(at(cx, "accept").is_none());
     app.read_with(cx, |app, _| assert!(app.page.refused.is_none()));
-}
-
-/// PAGE-4: the other way out of Accept.
-#[gpui_kit::test]
-fn send_back_from_the_page(cx: &mut TestAppContext) {
-    let (root, store, mut r) = cart("back");
-    let (twin_root, twin, mut other) = cart("back-twin");
-    proven(&mut r);
-    proven(&mut other);
-    store.save(&r).unwrap();
-    twin.save(&other).unwrap();
-    let (_, cx) = opened(&root, cx);
-    // Not without words.
-    sees(cx, "send-back is off");
-    click(cx, "words");
-    cx.simulate_input("  Keep it  longer. ");
-    settle(cx);
-    click(cx, "send-back");
-    plumb_run::send_back(&twin, "CART", "  Keep it  longer. ", &worker(&twin_root)).unwrap();
-    let back = left(&root, &store);
-    assert_eq!(back, left(&twin_root, &twin));
-    assert_eq!(back.0.words, ["  Keep it  longer. "]);
-    assert_eq!(
-        (back.0.phase, &back.0.state),
-        (Phase::Build, &State::Working)
-    );
-    let how = format!("run-worker CART.1 {}", root.display());
-    assert_eq!(workers(&root, 1), [how]);
 }
 
 /// PAGE-5.
