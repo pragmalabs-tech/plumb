@@ -1,5 +1,5 @@
 //! Dev only (feature `shot`): play `PLUMB_STEPS` and save frames to `PLUMB_SHOT` (a folder).
-//! Steps are separated by `|`: `open PATH`, `goto ID`, `view read|tree|issues`, `source`,
+//! Steps are separated by `|`: `open PATH`, `goto ID`, `view read|tree|issues|designs|agents`, `source`,
 //! `hover LABEL`, `select ID`, `fold KEY`, `dock WIDTH`, `save`, `link LABEL N`, `menu WHAT ARG`, `focus panel`, `key NAME`, `issue N`, `type TEXT`, `wait MS`, `ready`, `move X Y`, `drag X1 Y1 X2 Y2`, `click X Y [N|s]`, `rclick X Y`, `page JS` (prints what the
 //! design's page gives), `pstate N`, `width N`, `shot NAME`, `quit`.
 
@@ -277,6 +277,7 @@ pub fn run(view: Entity<Plumb>, window: &mut Window, cx: &mut App) {
                                 "tree" => View::Tree,
                                 "issues" => View::Issues,
                                 "designs" => View::Designs,
+                                "agents" => View::Agents,
                                 _ => View::Read,
                             },
                             cx,

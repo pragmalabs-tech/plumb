@@ -17,6 +17,7 @@ path = "src/main.rs"
 
 [dependencies]
 plumb-core.workspace = true
+plumb-run.workspace = true
 plumb-ui.workspace = true
 plumb-term.workspace = true
 plumb-web.workspace = true
@@ -40,6 +41,9 @@ async-channel.workspace = true
 lsp-types.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+
+[dev-dependencies]
+gpui-kit = { workspace = true, features = ["test-support"] }
 
 [lints]
 workspace = true

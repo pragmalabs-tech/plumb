@@ -40,6 +40,7 @@ impl Plumb {
             View::Tree => 1,
             View::Issues => 2,
             View::Designs => 3,
+            View::Agents => 5,
         };
         let has_project = self.project.is_some();
         title_bar(cx)
@@ -56,14 +57,19 @@ impl Plumb {
                             Segment::new("Issues").badge(issues.to_string()),
                             Segment::new("Designs"),
                             Segment::new("Board").disabled("Later: not in v1"),
-                            Segment::new("Agent").disabled("Later: not in v1"),
+                            Segment::new("Agents"),
                         ],
                         selected,
                     )
                     .on_select(move |i, _, cx| {
-                        let view = [View::Read, View::Tree, View::Issues, View::Designs]
-                            .get(i)
-                            .copied();
+                        let view = match i {
+                            0 => Some(View::Read),
+                            1 => Some(View::Tree),
+                            2 => Some(View::Issues),
+                            3 => Some(View::Designs),
+                            5 => Some(View::Agents),
+                            _ => None,
+                        };
                         if let Some(v) = view {
                             let _ = this.update(cx, |this, cx| this.set_view(v, cx));
                         }
@@ -294,6 +300,7 @@ impl Plumb {
             View::Tree => self.render_tree(window, cx).into_any_element(),
             View::Issues => self.render_issues(window, cx).into_any_element(),
             View::Designs => self.render_designs(window, cx),
+            View::Agents => self.render_agents(cx),
         };
         div()
             .flex()
@@ -419,6 +426,7 @@ impl Plumb {
             (View::Tree, _) => "Selected",
             (View::Issues, _) => "Fix with Claude",
             (View::Designs, _) => "Design",
+            (View::Agents, _) => "Set up",
         };
         let active = usize::from(self.dock_tab == DockTab::Terminal);
         let this = cx.entity().downgrade();
@@ -431,6 +439,7 @@ impl Plumb {
                 (View::Tree, _) => self.render_selected_panel(window, cx).into_any_element(),
                 (View::Issues, _) => self.render_fix_panel(window, cx).into_any_element(),
                 (View::Designs, _) => self.render_design_panel(window, cx),
+                (View::Agents, _) => self.render_agent_panel(cx),
             },
             DockTab::Terminal => self.render_terminals(window, cx).into_any_element(),
         };

@@ -5,6 +5,7 @@
 
 pub mod bars;
 pub mod button;
+pub mod check;
 pub mod chip;
 pub mod code;
 pub mod diagram;
@@ -22,6 +23,7 @@ pub mod tokens;
 
 pub use bars::{status_bar, title_bar, title_bar_control};
 pub use button::{Button, ButtonKind};
+pub use check::Check;
 pub use chip::Chip;
 pub use diagram::{Diagram, DiagramEdge, DiagramNode, Flow, Line, NodeShape};
 pub use hover_card::HoverCard;

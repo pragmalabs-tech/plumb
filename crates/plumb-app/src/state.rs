@@ -37,6 +37,10 @@ impl StateFile {
 /// `$PLUMB_STATE_DIR/state.json`, else (in a screenshot build) `$PLUMB_SHOT/state.json`, else
 /// the platform's app-state folder.
 pub fn path() -> Option<PathBuf> {
+    // A test that opens a repo in the app leaves the person's own layout alone.
+    if cfg!(test) {
+        return None;
+    }
     if let Some(d) = std::env::var_os("PLUMB_STATE_DIR") {
         return Some(PathBuf::from(d).join("state.json"));
     }

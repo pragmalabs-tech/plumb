@@ -5,7 +5,8 @@
 #
 # NAME.steps has one step on a line (see crates/plumb-app/src/shot.rs); # starts a comment.
 # NAME.sh, when there is one, prepares the copy first. It runs inside it, with PLUMB_STATE_DIR
-# set to the state the app will open with, so it can make runs or change files.
+# set to the state the app will open with, so it can make runs or change files. What it leaves
+# running, it ends in an after.sh that it writes to that folder.
 #
 # Usage: scripts/shot.sh NAME OUT.png
 set -euo pipefail
@@ -21,7 +22,13 @@ fi
 
 # A copy outside any git repo: no branch in the title bar, nothing written to the fixture.
 work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
+finish() {
+    if [ -f "$work/state/after.sh" ]; then
+        (cd "$work/shopfront" && bash "$work/state/after.sh") >/dev/null 2>&1 || true
+    fi
+    rm -rf "$work"
+}
+trap finish EXIT
 cp -R "$root/examples/shopfront" "$work/shopfront"
 mkdir "$work/state" "$work/run"
 export PLUMB_STATE_DIR="$work/state"

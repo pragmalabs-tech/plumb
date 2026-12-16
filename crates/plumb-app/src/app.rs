@@ -66,6 +66,7 @@ pub enum View {
     Tree,
     Issues,
     Designs,
+    Agents,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -172,6 +173,7 @@ pub struct Plumb {
     pub tree_reveal: bool,
     pub selected_issue: Option<usize>,
     pub fix: Option<crate::issues::FixDraft>,
+    pub agents: crate::agents::Agents,
     pub terminals: crate::terminal::Terminals,
     pub flash_task: Option<Task<()>>,
     /// The code block whose Copy was just clicked, `(path, block)`, and the task that
@@ -224,6 +226,7 @@ impl Plumb {
             tree_reveal: false,
             selected_issue: None,
             fix: None,
+            agents: Default::default(),
             terminals: crate::terminal::Terminals::default(),
             flash_task: None,
             tick: None,
@@ -290,6 +293,10 @@ impl Plumb {
         let root = project.read(cx).root.clone();
         window.set_window_title(&format!("{} — Plumb", project.read(cx).name()));
         self.project = Some(project);
+        self.agents = Default::default();
+        if self.view == View::Agents {
+            self.watch_agents(cx);
+        }
         self.tabs.clear();
         self.error = None;
         // Shells of the previous repo end with it.
@@ -603,7 +610,7 @@ impl Plumb {
                     format!("{}:{}", i.file, i.pos.line),
                 ))
             }
-            View::Designs => None,
+            View::Designs | View::Agents => None,
         }
     }
 
@@ -636,6 +643,9 @@ impl Plumb {
         self.hover = Hover::default();
         if self.dock_tab == DockTab::Panel {
             self.dock_open = true;
+        }
+        if view == View::Agents {
+            self.watch_agents(cx);
         }
         cx.notify();
     }

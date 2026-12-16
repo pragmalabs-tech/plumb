@@ -316,6 +316,25 @@ impl Render for Gallery {
                         ),
                     )
                     .child(
+                        section("Checks", cx).child(
+                            div()
+                                .flex()
+                                .flex_col()
+                                .w(px(320.))
+                                .child(
+                                    div()
+                                        .flex()
+                                        .child(plumb_ui::Check::new("c1", "haiku", false).round())
+                                        .child(plumb_ui::Check::new("c2", "opus", true).round()),
+                                )
+                                .child(plumb_ui::Check::new("c3", "Read", true))
+                                .child(
+                                    plumb_ui::Check::new("c4", "release", false)
+                                        .note("Cut a release. Use when asked to ship."),
+                                ),
+                        ),
+                    )
+                    .child(
                         section("Menu", cx).child(
                             div().w(px(220.)).child(
                                 plumb_ui::Menu::new(
