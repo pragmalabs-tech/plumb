@@ -729,6 +729,13 @@ fn every_stop_has_a_way_out(cx: &mut TestAppContext) {
     // A run that broke off says why, and Go on starts it again as `plumb run` does.
     let stop = |store: &Store, state: State| {
         let mut r = store.load("CART.1").unwrap();
+        // The worker before it has to be gone, or Go on is refused.
+        for _ in 0..500 {
+            if !store.is_live(&r) {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
         (r.state, r.tell, r.since) = (state, vec![], None);
         store.save(&r).unwrap();
     };
