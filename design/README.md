@@ -81,7 +81,7 @@ The shop in them is made up. Show what the files and runs say, and leave out wha
 
 ### Where a feature's page differs
 
-In the picture `page`, the large frame is the screen to compare. The six small ones under it show the other ways in and Source; `crates/plumb-app/shots/page.steps` says what each is.
+In each picture the large frame is a screen to compare. Under it, `page` has six small ones: the other ways in, and Source. `page-asks` has the pages of a feature that failed twice and of one that the Master holds, and `page-accept` has those of one being checked and of one that waits for others, as large as they are. The `.steps` files in `crates/plumb-app/shots/` say what each is.
 
 | In the design | In Plumb | Why |
 |---|---|---|
@@ -94,14 +94,17 @@ In the picture `page`, the large frame is the screen to compare. The six small o
 | Steps in sentences ("Making the change") | What the agent did: the tool, and the file or command | It's what Claude Code tells, and what the card on Board says |
 | 2 steps done and 2 to come | The 6 newest, with the earlier ones a click away, and one to come | A real build has hundreds, and only what comes after it is known |
 | "$1.80 of the $5 limit" | "12 min of the 2 h 00 min limit" | Agents run on the owner's Claude plan |
-| While it's checked, what passed and what is being checked | The checks as steps, done and now | The results are known when all of them have run |
+| While it's checked, "What the Validator found": each spec with Passed or Checking | "What the Validator is doing": the checks as steps, done and now, with the time and Stop | A check's result is known when all of them have run, and PAGE-2 has the steps, the time and Stop for every agent |
+| After two failed checks, a question with two options, a recommendation, Answer and "Stop this work" | "It failed its checks twice", a field for your words, and Send back | PAGE-5 has Send back there. Nobody asks or suggests anything then: the Builder has handed over, and the Validator only says what isn't proven |
+| "Executing" after two failed checks | "Checking · asks you" | It's the stage that `plumb show` gives, as on Board |
 | A picture is only looked at | A click opens it at its full size | A picture of a whole screen can't be read that small |
 | "Nothing else changed" in the recommendation | What only you can check, and how many commits `main` has since then | It's what `plumb accept` says. The rest is in the change |
 | Accept and Send back, side by side | Accept beside "See the change"; Send back under them, beside a field for your words | PAGE-4: the change is one click away, and the Builder gets your words |
 | Nothing to tick | What only you can check, each with its `Done when` | PAGE-4 |
-| A result is a sentence | Also each check, how it went and the line that shows it | PAGE-4 |
-| One result after two failed checks | Both | PAGE-5 |
-| A hold shows only in "Master says" | Also in a box with Lift | PAGE-5: the way out is beside the reason |
+| A result is a sentence | Also each check, how it went and the line that shows it. When a check fails, only that | PAGE-4. The Validator judges only checks that passed |
+| One result after two failed checks, under "What the Validator found" | Both, under "… the first time" and "… the last time" | PAGE-5 |
+| A hold shows only in "Master says" | The same when it waits for others. The Master's own reason is also in a box with Lift | PAGE-5: the way out is beside the reason. Only the Master's own hold can be lifted |
+| "Hold. SAVE-CARD must be done first." | "Hold. Waits for SAVE-CARD." | The same words as on its card |
 | Nothing for a run that broke off, was stopped or ran out of time | The same box, with the reason and Go on | PAGE-5 |
 | Purpose has one sentence | The text under the title, and then what is under Purpose in the file | Most files say it in one of those |
 | A spec has its `Done when` | Every line under it, as written, and "nobody has said yet" where it names no `Done when` or no check | PAGE-1 |

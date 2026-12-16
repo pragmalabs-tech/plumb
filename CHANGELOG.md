@@ -27,6 +27,7 @@ Every release of Plumb, newest first. Versions follow [semantic versioning](http
 
 ### Fixed
 
+- The page of a feature that failed twice has a field as wide as the page beside Send back, and says that the Builder has it next; one on hold always says that the Master holds it (PAGE-6).
 - The Master's line on Board has its name beside the first line of what it says, not the last (PAGE-6).
 - A picture taken with `shot NAME` shows the screen it names even when another window covers Plumb, instead of the first frame the app drew (LOOK-1).
 - `plumb migrate` again says when `intent.toml` still names `orphan-why`.

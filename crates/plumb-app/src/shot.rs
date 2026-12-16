@@ -1,6 +1,6 @@
 //! Dev only (feature `shot`): play `PLUMB_STEPS` and save frames to `PLUMB_SHOT` (a folder).
 //! Steps are separated by `|`: `open PATH`, `goto ID`, `view read|tree|issues|designs|project|board|agents`, `source`,
-//! `hover LABEL`, `select ID`, `choose ID`, `feature ID`, `press card-ID|node-ID` (the mouse, where it was drawn), `expect page ID|none` and `expect source PATH` (no picture unless it's so), `keep` (this frame shows small under the picture), `more GOAL`, `fit`, `fold KEY`, `dock WIDTH`, `save`, `link LABEL N`, `menu WHAT ARG`, `focus panel`, `key NAME`, `issue N`, `type TEXT`, `wait MS`, `ready`, `move X Y`, `drag X1 Y1 X2 Y2`, `click X Y [N|s]`, `rclick X Y`, `page JS` (prints what the
+//! `hover LABEL`, `select ID`, `choose ID`, `feature ID`, `press card-ID|node-ID` (the mouse, where it was drawn), `expect page ID|none` and `expect source PATH` (no picture unless it's so), `keep` (this frame shows small under the picture) or `keep page` (the open page shows there as large as it is), `more GOAL`, `fit`, `fold KEY`, `dock WIDTH`, `save`, `link LABEL N`, `menu WHAT ARG`, `focus panel`, `key NAME`, `issue N`, `type TEXT`, `wait MS`, `ready`, `move X Y`, `drag X1 Y1 X2 Y2`, `click X Y [N|s]`, `rclick X Y`, `page JS` (prints what the
 //! design's page gives), `pstate N`, `width N`, `shot NAME`, `quit`.
 
 use std::path::PathBuf;
@@ -83,15 +83,29 @@ pub fn run(view: Entity<Plumb>, window: &mut Window, cx: &mut App) {
                     continue;
                 }
                 if cmd == "keep" {
-                    let frame = cx.update(|window, _| window.render_to_image());
-                    match frame {
-                        Ok(Ok(img)) => kept.push(Frame {
-                            width: img.width() as usize,
-                            height: img.height() as usize,
-                            rgba: img.into_raw(),
-                        }),
+                    let frame = cx.update(|window, _| {
+                        (window.viewport_size().width, window.render_to_image())
+                    });
+                    let (wide, frame) = match frame {
+                        Ok((wide, Ok(img))) => {
+                            let frame = Frame {
+                                width: img.width() as usize,
+                                height: img.height() as usize,
+                                rgba: img.into_raw(),
+                            };
+                            (wide, frame)
+                        }
                         e => give_up(format!("no frame to keep: {e:?}")),
-                    }
+                    };
+                    kept.push(if arg == "page" {
+                        let Some(b) = spot::at("panel") else {
+                            give_up("there is no page to keep".into());
+                        };
+                        let px = |p: Pixels| (p / wide * frame.width as f32).round() as usize;
+                        frame.right_part(px(b.left()), px(b.top()), px(b.size.height))
+                    } else {
+                        frame.small()
+                    });
                     continue;
                 }
                 if cmd == "wait" {

@@ -710,9 +710,13 @@ fn every_stop_has_a_way_out(cx: &mut TestAppContext) {
         "try-1: shows the cart was empty\nat line 3",
         "try-2: CART-1 Failed",
         "try-2: The test never looks at the cart.",
+        "agent: Builder",
     ] {
         sees(cx, says);
     }
+    // There is room for the words beside the button, as wide as the page allows.
+    let (field, back) = (at(cx, "words").unwrap(), at(cx, "send-back").unwrap());
+    assert!(field.size.width > px(300.) && field.right() < back.left());
     click(cx, "words");
     cx.simulate_input("Look at the cart");
     settle(cx);
@@ -779,6 +783,7 @@ fn every_stop_has_a_way_out(cx: &mut TestAppContext) {
     less_than_a_second(cx);
     beside(cx, "says: It changes the same screen as LATER.", "lift");
     sees(cx, "master: Hold. It changes the same screen as LATER.");
+    sees(cx, "agent: Held by Master");
     click(cx, "lift");
     plumb_run::lift(&twin, "CART").unwrap();
     assert!(store.holds().unwrap()["CART"].lifted);

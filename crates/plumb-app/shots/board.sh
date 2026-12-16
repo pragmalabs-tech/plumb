@@ -39,6 +39,8 @@ feature RECEIPT "Receipts by email" "" "A customer gets a receipt for each order
 eval "${BEFORE:-}"
 # The feature that gets proven.
 export PROVES="${PROVES:-KEEP}"
+# Another picture can have TRACK handed over, with a check that goes on until it's taken.
+export CHECKS="${CHECKS:-}"
 mkdir -p intent/ideas
 n=0
 while read -r words; do
@@ -74,6 +76,11 @@ case $asked in
     answer '{"specs":[{"id":"'"$PROVES"'-1","proven":true,"why":"It fails without the change."}]}' ;;
 *'Build the feature STORY'*)
     answer '{"outcome":"done"}' ;;
+*"Build the feature ${CHECKS:-no one}"*)
+    touch "done-$CHECKS"
+    git add "done-$CHECKS"
+    git commit -q -m "Build it"
+    answer '{"outcome":"done"}' ;;
 *"Build the feature $PROVES"*)
     touch "done-$PROVES"
     git add "done-$PROVES"
@@ -106,7 +113,7 @@ for f in SIGNUP STORY "$PROVES"; do
 done
 "$plumb" run TRACK >> "$log" 2>&1 &
 for _ in $(seq 100); do
-    if "$plumb" runs | grep -q 'Building · Edit'; then exit 0; fi
+    if "$plumb" runs | grep -q "${UNTIL:-Building · Edit}"; then exit 0; fi
     sleep 0.2
 done
 cat "$log"

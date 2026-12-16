@@ -60,6 +60,8 @@ pub fn panel(wide: f32, page: AnyElement, cx: &App) -> Div {
         .border_l_1()
         .border_color(t.border)
         .text_size(px(14.))
+        .relative()
+        .children(spot(|| "panel".into()))
         .child(page)
 }
 
@@ -643,7 +645,7 @@ impl Plumb {
                                 .flex()
                                 .items_start()
                                 .gap(px(10.))
-                                .child(div().flex().child(field))
+                                .child(field)
                                 .child(back),
                         )
                         .into_any_element(),
@@ -1080,8 +1082,11 @@ impl Plumb {
         let master = master_says(stage, card, hold);
         let says = format!("master: {master}");
         let agent = match stage {
-            Stage::Decided if hold.is_none_or(|h| h.lifted) => "Nobody yet",
-            Stage::Decided => "Held by the Master",
+            Stage::Decided => "Held by Master",
+            // The Validator is done with it. What comes next is the Builder's.
+            Stage::Checking if self.page.run().is_some_and(|r| r.state == State::Failed) => {
+                "Builder"
+            }
             Stage::Done => "Nobody. It's merged.",
             s => who(s),
         };
@@ -1090,7 +1095,13 @@ impl Plumb {
             .flex_none()
             .flex_col()
             .gap(px(8.))
-            .child(fact("Agent", agent, cx))
+            .child(fact(
+                "Agent",
+                div()
+                    .debug_selector(move || format!("agent: {agent}"))
+                    .child(agent),
+                cx,
+            ))
             .child(fact("Needs first", needs, cx))
             .child(fact("Unlocks", unlocks, cx))
             .child(fact(

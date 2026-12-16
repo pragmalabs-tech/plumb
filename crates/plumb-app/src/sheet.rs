@@ -1,52 +1,98 @@
 //! One picture from several frames: the last at its full size, and under it, in the order they were
-//! kept, what led there, three in a row at a third of the size. Dev only.
+//! kept, what came before: whole frames at a third of their size, and pages as large as they are.
+//! Dev only.
 //!
 //! The PNG is written by hand because no crate we name can make one of another size: GPUI gives a
 //! frame as an image that can only be saved as it is.
 
-/// A frame as GPUI draws it: RGBA, rows from the top.
+/// A frame as GPUI draws it, or a part of one: RGBA, rows from the top.
 pub struct Frame {
     pub width: usize,
     pub height: usize,
     pub rgba: Vec<u8>,
 }
 
-const IN_A_ROW: usize = 3;
+/// How many times smaller a whole frame is kept, so that three go side by side.
+const SMALLER: usize = 3;
 /// Between the frames, so that nobody takes them for one screen.
 const LINE: usize = 4;
 const LINE_COLOR: [u8; 3] = [0xAE, 0xCB, 0xFA];
+/// Where there is no frame.
+const EMPTY: [u8; 3] = [0; 3];
 
-/// The size and the RGB bytes of `last` with `kept` under it. All are the same size.
-pub fn sheet(last: &Frame, kept: &[Frame]) -> (usize, usize, Vec<u8>) {
-    let (w, h) = (last.width, last.height);
-    let (small_w, small_h) = (w / IN_A_ROW, h / IN_A_ROW);
-    let mut rgb = Vec::with_capacity(w * h * 3);
-    for p in last.rgba.as_chunks::<4>().0 {
-        rgb.extend_from_slice(&p[..3]);
-    }
-    for row in kept.chunks(IN_A_ROW) {
-        for y in 0..small_h {
-            for x in 0..w {
-                let (n, within) = (x / small_w, x % small_w);
-                let frame = row.get(n).filter(|_| y >= LINE && within >= LINE);
-                rgb.extend(frame.map_or(LINE_COLOR, |f| average(f, within, y)));
+impl Frame {
+    /// All of it, at a third of its size.
+    pub fn small(&self) -> Frame {
+        let (width, height) = (self.width / SMALLER, self.height / SMALLER);
+        let mut rgba = Vec::with_capacity(width * height * 4);
+        for y in 0..height {
+            for x in 0..width {
+                rgba.extend(self.average(x * SMALLER, y * SMALLER));
             }
         }
+        Frame {
+            width,
+            height,
+            rgba,
+        }
     }
-    (w, h + kept.len().div_ceil(IN_A_ROW) * small_h, rgb)
+
+    /// The part from `x` and `y` to the right, `height` high, as large as it is.
+    pub fn right_part(&self, x: usize, y: usize, height: usize) -> Frame {
+        let (x, y) = (x.min(self.width), y.min(self.height));
+        let height = height.min(self.height - y);
+        let rows = self.rgba.chunks_exact(self.width * 4).skip(y).take(height);
+        Frame {
+            width: self.width - x,
+            height,
+            rgba: rows.flat_map(|r| &r[x * 4..]).copied().collect(),
+        }
+    }
+
+    fn average(&self, x: usize, y: usize) -> [u8; 4] {
+        let mut sum = [0; 4];
+        for y in y..y + SMALLER {
+            let from = (y * self.width + x) * 4;
+            for p in self.rgba[from..from + SMALLER * 4].as_chunks::<4>().0 {
+                for (s, v) in sum.iter_mut().zip(p) {
+                    *s += usize::from(*v);
+                }
+            }
+        }
+        sum.map(|s| (s / (SMALLER * SMALLER)) as u8)
+    }
 }
 
-fn average(f: &Frame, x: usize, y: usize) -> [u8; 3] {
-    let mut sum = [0; 3];
-    for dy in 0..IN_A_ROW {
-        let from = ((y * IN_A_ROW + dy) * f.width + x * IN_A_ROW) * 4;
-        for p in f.rgba[from..from + IN_A_ROW * 4].as_chunks::<4>().0 {
-            for (s, v) in sum.iter_mut().zip(p) {
-                *s += usize::from(*v);
+/// The size and the RGB bytes of `last` with `kept` under it, side by side while there is room.
+/// None is wider than the last.
+pub fn sheet(last: &Frame, kept: &[Frame]) -> (usize, usize, Vec<u8>) {
+    let w = last.width;
+    // Each with its place, and under them where the next row starts.
+    let (mut x, mut y, mut under) = (0, last.height, last.height);
+    let mut places = Vec::new();
+    for f in kept {
+        if x + f.width > w {
+            (x, y) = (0, under);
+        }
+        places.push((x, y, f));
+        x += f.width;
+        under = under.max(y + f.height);
+    }
+    let mut rgb = EMPTY.repeat(w * under);
+    for (x, y, f) in [(0, 0, last)].into_iter().chain(places) {
+        let line = if y == 0 { 0 } else { LINE };
+        for (fy, row) in f.rgba.chunks_exact(f.width * 4).enumerate() {
+            let to = &mut rgb[((y + fy) * w + x) * 3..][..f.width * 3];
+            let pixels = to.as_chunks_mut::<3>().0.iter_mut();
+            for (fx, (to, p)) in pixels.zip(row.as_chunks::<4>().0).enumerate() {
+                *to = match fx < line || fy < line {
+                    true => LINE_COLOR,
+                    false => [p[0], p[1], p[2]],
+                };
             }
         }
     }
-    sum.map(|s| (s / (IN_A_ROW * IN_A_ROW)) as u8)
+    (w, under, rgb)
 }
 
 /// RGB bytes as a PNG.
@@ -179,17 +225,27 @@ mod tests {
         };
         // Every byte value, and runs of all lengths.
         let last = frame(&|i| [(i * 7) as u8, (i / 40) as u8, (i * i / 900) as u8, 255]);
-        let kept: Vec<Frame> = (1..5).map(|n| frame(&|_| [n * 50, 9, n, 255])).collect();
+        let mut kept: Vec<Frame> = (1..5)
+            .map(|n| frame(&|_| [n * 50, 9, n, 255]).small())
+            .collect();
+        // A page keeps its size: the right half of a frame, without its first ten rows.
+        kept.push(last.right_part(45, 10, 50));
         let (w, h, rgb) = sheet(&last, &kept);
-        assert_eq!((w, h, rgb.len()), (90, 60 + 2 * 20, 90 * 100 * 3));
+        // Three small ones, then one with the page beside it.
+        assert_eq!((w, h, rgb.len()), (90, 60 + 20 + 50, 90 * 130 * 3));
         let at = |x: usize, y: usize| &rgb[(y * w + x) * 3..][..3];
-        assert_eq!(at(89, 59), &last.rgba[(60 * 90 - 1) * 4..][..3]);
+        let of = |x: usize, y: usize| &last.rgba[(y * 90 + x) * 4..][..3];
+        assert_eq!(at(89, 59), of(89, 59));
         assert_eq!(at(10, 70), [50, 9, 1]);
         assert_eq!(at(40, 70), [100, 9, 2]);
         assert_eq!(at(89, 79), [150, 9, 3]);
         assert_eq!(at(29, 99), [200, 9, 4]);
         assert_eq!(at(31, 70), LINE_COLOR);
-        assert_eq!(at(60, 99), LINE_COLOR);
+        assert_eq!(at(31, 90), LINE_COLOR);
+        assert_eq!(at(40, 100), of(45 + 10, 10 + 20));
+        assert_eq!(at(74, 129), of(89, 59));
+        assert_eq!(at(80, 100), EMPTY);
+        assert_eq!(at(10, 110), EMPTY);
 
         let png = Image::from_bytes(ImageFormat::Png, png(w, h, &rgb));
         let read = cx

@@ -1,7 +1,24 @@
-# A feature to accept: the picture its check took, what only a person can check, and each spec with
-# its result, its proof and the Validator's words (PAGE-4, PAGE-6).
+# PAGE-4 and PAGE-6. The large frame: a feature to accept, with the picture its check took, what only
+# a person can check, and each spec with its result, its proof and the Validator's words, to compare
+# with `page-accept`.
+#
+# The two pages under it are from the same app, each as large as it is, after a click on its card:
+#   1 TRACK, while its checks run (`page-checking`)
+#   2 REORDER, on hold until what it needs is done (`page-held`)
 view board
 wait 1500
+press card-TRACK
+wait 1200
+expect page TRACK
+keep page
+key escape
+expect page none
+press card-REORDER
+wait 1200
+expect page REORDER
+keep page
+key escape
+expect page none
 press card-ACCOUNT
 wait 1200
 expect page ACCOUNT
