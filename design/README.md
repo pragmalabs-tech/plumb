@@ -11,6 +11,28 @@ The HTML of the four v1 screens (Read, Source, Tree, Issues) lives with Plumb's 
 - Board and Agents are views now, and show what `docs/v1-scope.md` says rather than what `05-board-later` and `11-agent-kit-later` draw. The board has features by stage, not specs by status.
 - Line numbers in the screens are illustrative.
 
+## The factory's screens
+
+`factory/` has the design the owner agreed for Project, Board, a feature's page, Agents and the top bar: a PNG for the look, and an HTML with the exact sizes and colours. **For these screens it wins over everything else in this file**, also over the tokens, sizes and older screens below. What a control does is still in `docs/v1-scope.md` and the specs.
+
+| File | What it shows |
+|---|---|
+| `project` | The graph from the vision to the features, coloured by kind, with whose turn it is |
+| `project-feature`, `project-more`, `missions-order` | A feature chosen; a goal's whole list; the missions in order |
+| `board` | The Master's line, and a column for each stage with who has it |
+| `page-building`, `page-checking`, `page-accept` | A feature's page beside the board, while agents work and when it's done |
+| `page-asks`, `page-failed`, `page-held` | The page when the Builder asks, when checks failed twice, and on hold |
+| `page-discuss`, `page-change`, `page-no-fit` | The page in a discussion, when an agreed feature is changed, and when an idea doesn't fit |
+| `since-you-left` | What happened while you were away |
+| `agents-builder`, `agents-master` | The list of agents, and one agent's page |
+
+The shop in them is made up. Show what the files and runs say, and leave out what doesn't exist:
+
+- Money ("$1.80 of the $5 limit") is time: agents run on the owner's Claude plan.
+- Scout, Shaper and Coach, and the words about them, come when those agents do. Until then an idea waits for a feature.
+- "Teach this agent something", with Add skill, comes with the Coach.
+- A part that another feature's spec covers comes with that feature: the top bar with DESK, the discussion box with SHAPE.
+
 ## Screens
 
 | File | v1 | What it shows |

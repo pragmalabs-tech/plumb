@@ -10,7 +10,7 @@ A native desktop app (Rust + GPUI, styled like Zed) for managing the **goals**, 
 2. `docs/v1-scope.md`: milestones, every control and what it does, and what is out of scope.
 3. `docs/architecture.md`: crates, types, budgets, dependencies, the reusable UI layer, and the self-hosting loop.
 4. `intent/`: what Plumb must do, as goals, features and specs. Find the specs for the milestone you are working on.
-5. `design/README.md`, then `design/screens/` (PNG for the look) and `intent/designs/` (HTML of the v1 screens, for exact sizes and colours).
+5. `design/README.md`, then `design/factory/` (the agreed design of Project, Board, the page and Agents), `design/screens/` (PNG for the look of the rest) and `intent/designs/` (HTML of the v1 screens, for exact sizes and colours).
 6. `examples/shopfront/`: the fixture repo and `expected-issues.json`.
 7. `docs/factory.md`: what Plumb becomes, and the phases F0 to F4 that set what is built next. `docs/roadmap.md` has the goals and the older reasoning. Work that serves no goal waits.
 

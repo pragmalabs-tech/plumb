@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#191A1D}
+a{color:#8AB4F8}a:hover{color:#AECBFA}
+button,input,select{font-family:inherit}
+button,select{cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #8AB4F8;outline-offset:1px}
+input::placeholder{color:#9DA3AE}
+</style>
+</head><body><div id="r">
+<div style="height: 100vh; min-height: 640px; display: flex; flex-direction: column; background: #191A1D; color: #E3E5E8; font-family: Inter, system-ui, sans-serif; font-size: 14px; line-height: 1.5">
+
+<header style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding: 10px 20px; background: #232529; border-bottom: 1px solid #2E3138">
+<span style="font-weight: 600">Shopfront</span>
+<nav aria-label="Views" style="display: flex; gap: 4px">
+
+<button aria-pressed="true" style="display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 14px; border: 0; border-radius: 4px; background: #3B3F4A; color: #FFFFFF; font-size: 14px; font-weight: 500">Project</button>
+
+<button aria-pressed="false" style="display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 14px; border: 0; border-radius: 4px; background: transparent; color: #C5C9D0; font-size: 14px; font-weight: 500">Board</button>
+
+<button aria-pressed="false" style="display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 14px; border: 0; border-radius: 4px; background: transparent; color: #C5C9D0; font-size: 14px; font-weight: 500">Agents</button>
+
+</nav>
+<form style="flex: 1 1 260px; display: flex; gap: 8px; margin: 0">
+<input aria-label="New idea" value="" autocomplete="off" placeholder="Put an idea in. One line is enough." style="flex: 1; min-width: 0; height: 38px; box-sizing: border-box; padding: 0 14px; border: 1px solid #383B43; border-radius: 4px; background: #191A1D; color: #E3E5E8; font-size: 14px">
+<button type="submit" style="height: 38px; padding: 0 16px; border: 1px solid #383B43; border-radius: 4px; background: #2E3138; color: #E3E5E8; font-size: 14px; font-weight: 500">Add idea</button>
+</form>
+<button style="height: 38px; padding: 0 12px; border: 1px solid #383B43; border-radius: 4px; background: transparent; color: #E3E5E8; font-size: 14px">Since you left</button>
+<button style="height: 38px; padding: 0 12px; border: 1px solid #383B43; border-radius: 4px; background: transparent; color: #E3E5E8; font-size: 14px">Pause agents</button>
+<button style="height: 38px; padding: 0 14px; border: 0; border-radius: 4px; background: #E8925A; color: #111214; font-size: 14px; font-weight: 600">8 need you</button>
+</header>
+
+<main style="flex: 1; min-height: 0; display: flex; flex-wrap: wrap; overflow: auto">
+
+
+<section aria-label="Project graph" style="flex: 1 1 480px; min-width: 0; height: 100%; overflow: auto; box-sizing: border-box; padding: 16px 24px 32px">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; margin-bottom: 16px; font-size: 13px; color: #C5C9D0">
+
+<span style="display: flex; align-items: center; gap: 7px"><span aria-hidden="true" style="width: 12px; height: 12px; border-radius: 6px; background: #E8925A"></span>Your turn</span>
+
+<span style="display: flex; align-items: center; gap: 7px"><span aria-hidden="true" style="width: 12px; height: 12px; border-radius: 6px; background: #5B86D6"></span>Agents’ turn</span>
+
+<span style="display: flex; align-items: center; gap: 7px"><span aria-hidden="true" style="width: 12px; height: 12px; border-radius: 6px; background: #7A808C"></span>Waiting</span>
+
+<span style="display: flex; align-items: center; gap: 7px"><span aria-hidden="true" style="width: 12px; height: 12px; border-radius: 6px; background: #5FA873"></span>Done</span>
+
+<span>Lines on the right: what is still waiting for what</span>
+<span style="display: flex; gap: 4px; margin-left: auto">
+<button aria-label="Zoom out" style="width: 34px; height: 34px; border: 1px solid #383B43; border-radius: 4px; background: #232529; color: #E3E5E8; font-size: 16px">−</button>
+<button aria-label="Zoom in" style="width: 34px; height: 34px; border: 1px solid #383B43; border-radius: 4px; background: #232529; color: #E3E5E8; font-size: 16px">+</button>
+</span>
+</div>
+<div style="width: 1248px; height: 1308px">
+<div style="position: relative; width: 1248px; height: 1308px; transform: scale(1); transform-origin: 0 0">
+
+<div style="position: absolute; left: 0px; top: 0; font-size: 14px; font-weight: 600; color: #F1F2F4">Vision</div>
+
+<div style="position: absolute; left: 232px; top: 0; font-size: 14px; font-weight: 600; color: #C3ABF5">Mission</div>
+
+<div style="position: absolute; left: 494px; top: 0; font-size: 14px; font-weight: 600; color: #8AB4F8">Goal</div>
+
+<div style="position: absolute; left: 766px; top: 0; font-size: 14px; font-weight: 600; color: #5CC8C2">Feature and its specs</div>
+
+
+<div aria-hidden="true" style="position: absolute; left: 724px; top: 253px; width: 21px; height: 2px; background: #5A606B"></div>
+
+<div aria-hidden="true" style="position: absolute; left: 744px; top: 104px; width: 2px; height: 299px; background: #5A606B"></div>
+
+<div aria-hidden="true" style="position: absolute; left: 745px; top: 104px; width: 21px; height: 2px; background: #5A606B"></div>
+
+<div aria-hidden="true" style="position: absolute; left: 745px; top: 224px; width: 21px; height: 2px; background: #5A606B"></div>
+
+<div aria-hidden="true" style="position: absolute; left: 745px; top: 322px; width: 21px; height: 2px; background: #5A606B"></div>
+
+<div aria-hidden="true" style="position: absolute; left: 745px; top: 401px; width: 21px; height: 2px; background: #5A606B"></div>
+
+<div aria-hidden="true" style="position: absolute; left: 724px; top: 645px; width: 21px; height: 2px; background: #5A606B"></div>
+
+<div aria-hidden="true" style="position: absolute; left: 744px; top: 491px; width: 2px; height: 310px; background: #5A606B"></div>
+
+<div aria-hidden="true" style="position: absolute; left: 745px; top: 491px; width: 21px; height: 2px; background: #5A606B"></div>
+
+<div aria-hidden="true" style="position: absolute; left: 745px; top: 600px; width: 21px; height: 2px; background: #5A606B"></div>
+
+<div aria-hidden="true" style="position: absolute; left: 745px; top: 709px; width: 21px; height: 2px; background: #5A606B"></div>
+
+<div aria-hidden="true" style="position: absolute; left: 745px; top: 799px; width: 21px; height: 2px; background: #5A606B"></div>
+
+<div aria-hidden="true" style="position: absolute; left: 452px; top: 449px; width: 21px; height: 2px; background: #5A606B"></div>
+
+<div aria-hidden="true" style="position: absolute; left: 472px; top: 253px; width: 2px; height: 395px; background: #5A606B"></div>
+
+<div aria-hidden="true" style="position: absolute; left: 473px; top: 253px; width: 21px; height: 2px; background: #5A606B"></div>
+
+<div aria-hidden="true" style="position: absolute; left: 473px; top: 645px; width: 21px; height: 2px; background: #5A606B"></div>
+
+<div aria-hidden="true" style="position: absolute; left: 724px; top: 1030px; width: 21px; height: 2px; background: #5A606B"></div>
+
+<div aria-hidden="true" style="position: absolute; left: 744px; top: 892px; width: 2px; height: 277px; background: #5A606B"></div>
+
+<div aria-hidden="true" style="position: absolute; left: 745px; top: 892px; width: 21px; height: 2px; background: #5A606B"></div>
+
+<div aria-hidden="true" style="position: absolute; left: 745px; top: 990px; width: 21px; height: 2px; background: #5A606B"></div>
+
+<div aria-hidden="true" style="position: absolute; left: 745px; top: 1088px; width: 21px; height: 2px; background: #5A606B"></div>
+
+<div aria-hidden="true" style="position: absolute; left: 745px; top: 1167px; width: 21px; height: 2px; background: #5A606B"></div>
+
+<div aria-hidden="true" style="position: absolute; left: 452px; top: 1030px; width: 21px; height: 2px; background: #5A606B"></div>
+
+<div aria-hidden="true" style="position: absolute; left: 472px; top: 1030px; width: 2px; height: 2px; background: #5A606B"></div>
+
+<div aria-hidden="true" style="position: absolute; left: 473px; top: 1030px; width: 21px; height: 2px; background: #5A606B"></div>
+
+<div aria-hidden="true" style="position: absolute; left: 724px; top: 1249px; width: 21px; height: 2px; background: #5A606B"></div>
+
+<div aria-hidden="true" style="position: absolute; left: 744px; top: 1249px; width: 2px; height: 2px; background: #5A606B"></div>
+
+<div aria-hidden="true" style="position: absolute; left: 745px; top: 1249px; width: 21px; height: 2px; background: #5A606B"></div>
+
+<div aria-hidden="true" style="position: absolute; left: 452px; top: 1249px; width: 21px; height: 2px; background: #5A606B"></div>
+
+<div aria-hidden="true" style="position: absolute; left: 472px; top: 1249px; width: 2px; height: 2px; background: #5A606B"></div>
+
+<div aria-hidden="true" style="position: absolute; left: 473px; top: 1249px; width: 21px; height: 2px; background: #5A606B"></div>
+
+<div aria-hidden="true" style="position: absolute; left: 190px; top: 849px; width: 21px; height: 2px; background: #5A606B"></div>
+
+<div aria-hidden="true" style="position: absolute; left: 210px; top: 449px; width: 2px; height: 802px; background: #5A606B"></div>
+
+<div aria-hidden="true" style="position: absolute; left: 211px; top: 449px; width: 21px; height: 2px; background: #5A606B"></div>
+
+<div aria-hidden="true" style="position: absolute; left: 211px; top: 1030px; width: 21px; height: 2px; background: #5A606B"></div>
+
+<div aria-hidden="true" style="position: absolute; left: 211px; top: 1249px; width: 21px; height: 2px; background: #5A606B"></div>
+
+<div aria-hidden="true" style="position: absolute; left: 1156px; top: 411px; width: 26px; height: 2px; background: #5E8F6A"></div>
+
+<div aria-hidden="true" style="position: absolute; left: 1181px; top: 61px; width: 2px; height: 352px; background: #5E8F6A"></div>
+
+<div aria-hidden="true" style="position: absolute; left: 1164px; top: 61px; width: 18px; height: 2px; background: #FFFFFF"></div>
+
+<div aria-hidden="true" style="position: absolute; left: 1156px; top: 699px; width: 48px; height: 2px; background: #A9AFBA"></div>
+
+<div aria-hidden="true" style="position: absolute; left: 1203px; top: 391px; width: 2px; height: 310px; background: #A9AFBA"></div>
+
+<div aria-hidden="true" style="position: absolute; left: 1164px; top: 391px; width: 40px; height: 2px; background: #A9AFBA"></div>
+
+<div aria-hidden="true" style="position: absolute; left: 1156px; top: 893px; width: 70px; height: 2px; background: #A9AFBA"></div>
+
+<div aria-hidden="true" style="position: absolute; left: 1225px; top: 893px; width: 2px; height: 348px; background: #A9AFBA"></div>
+
+<div aria-hidden="true" style="position: absolute; left: 1164px; top: 969px; width: 62px; height: 2px; background: #A9AFBA"></div>
+
+<div aria-hidden="true" style="position: absolute; left: 1164px; top: 1239px; width: 62px; height: 2px; background: #A9AFBA"></div>
+
+
+<div aria-hidden="true" style="position: absolute; left: 1157px; top: 57px; width: 0; height: 0; border: 5px solid transparent; border-left-width: 0; border-right: 8px solid #FFFFFF"></div>
+
+<div aria-hidden="true" style="position: absolute; left: 1157px; top: 387px; width: 0; height: 0; border: 5px solid transparent; border-left-width: 0; border-right: 8px solid #A9AFBA"></div>
+
+<div aria-hidden="true" style="position: absolute; left: 1157px; top: 965px; width: 0; height: 0; border: 5px solid transparent; border-left-width: 0; border-right: 8px solid #A9AFBA"></div>
+
+<div aria-hidden="true" style="position: absolute; left: 1157px; top: 1235px; width: 0; height: 0; border: 5px solid transparent; border-left-width: 0; border-right: 8px solid #A9AFBA"></div>
+
+
+<button aria-label="REFERRAL, Referral credit, Discussion" style="position: absolute; left: 766px; top: 40px; width: 390px; height: 130px; box-sizing: border-box; padding: 8px 11px; display: flex; flex-direction: column; justify-content: center; border: 2px solid #FFFFFF; border-radius: 5px; background: #142D2D; color: #F1F2F4; text-align: left; line-height: 22px; font-size: 14px">
+<span style="display: flex; align-items: center; gap: 8px; width: 100%"><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #5CC8C2">REFERRAL</span><span style="flex-shrink: 0; padding: 0 8px; border-radius: 10px; background: #E8925A; color: #111214; font-size: 12px; line-height: 19px; font-weight: 600">Discussion</span></span>
+<span style="font-weight: 600; font-size: 14px; font-family: inherit">Referral credit</span>
+
+<span style="display: flex; gap: 8px; width: 100%; font-size: 12.5px; color: #C5C9D0; white-space: nowrap"><span style="flex-shrink: 0; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #A9AFBA">REFERRAL-1</span><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis">Use credit at checkout</span><span style="flex-shrink: 0; color: #A9AFBA">not yet</span></span>
+
+<span style="display: flex; gap: 8px; width: 100%; font-size: 12.5px; color: #C5C9D0; white-space: nowrap"><span style="flex-shrink: 0; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #A9AFBA">REFERRAL-2</span><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis">Credit works with one coupon</span><span style="flex-shrink: 0; color: #A9AFBA">not yet</span></span>
+
+<span style="display: flex; gap: 8px; width: 100%; font-size: 12.5px; color: #C5C9D0; white-space: nowrap"><span style="flex-shrink: 0; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #A9AFBA">…</span><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis">3 more specs</span><span style="flex-shrink: 0; color: #A9AFBA"></span></span>
+
+</button>
+
+<button aria-label="RESTOCK, Tell me when it is back, Executing" style="position: absolute; left: 766px; top: 182px; width: 390px; height: 86px; box-sizing: border-box; padding: 8px 11px; display: flex; flex-direction: column; justify-content: center; border: 2px solid #E8925A; border-radius: 5px; background: #142D2D; color: #F1F2F4; text-align: left; line-height: 22px; font-size: 14px">
+<span style="display: flex; align-items: center; gap: 8px; width: 100%"><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #5CC8C2">RESTOCK</span><span style="flex-shrink: 0; padding: 0 8px; border-radius: 10px; background: #E8925A; color: #111214; font-size: 12px; line-height: 19px; font-weight: 600">Executing</span></span>
+<span style="font-weight: 600; font-size: 14px; font-family: inherit">Tell me when it is back</span>
+
+<span style="display: flex; gap: 8px; width: 100%; font-size: 12.5px; color: #C5C9D0; white-space: nowrap"><span style="flex-shrink: 0; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #A9AFBA">RESTOCK-1</span><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis">Tell me when it is back</span><span style="flex-shrink: 0; color: #A9AFBA">not yet</span></span>
+
+</button>
+
+<button aria-label="COUPON-SPEED, Instant coupon checks, Executing" style="position: absolute; left: 766px; top: 280px; width: 390px; height: 86px; box-sizing: border-box; padding: 8px 11px; display: flex; flex-direction: column; justify-content: center; border: 1px solid #5CC8C288; border-radius: 5px; background: #142D2D; color: #F1F2F4; text-align: left; line-height: 22px; font-size: 14px">
+<span style="display: flex; align-items: center; gap: 8px; width: 100%"><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #5CC8C2">COUPON-SPEED</span><span style="flex-shrink: 0; padding: 0 8px; border-radius: 10px; background: #2B4272; color: #D3E2FC; font-size: 12px; line-height: 19px; font-weight: 600">Executing</span></span>
+<span style="font-weight: 600; font-size: 14px; font-family: inherit">Instant coupon checks</span>
+
+<span style="display: flex; gap: 8px; width: 100%; font-size: 12.5px; color: #C5C9D0; white-space: nowrap"><span style="flex-shrink: 0; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #A9AFBA">COUPON-SPEED-1</span><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis">A coupon result shows at once</span><span style="flex-shrink: 0; color: #A9AFBA">not yet</span></span>
+
+</button>
+
+<button aria-label="GROW-ORDERS, Grow paid orders, Behind" style="position: absolute; left: 494px; top: 221px; width: 230px; height: 66px; box-sizing: border-box; padding: 8px 11px; display: flex; flex-direction: column; justify-content: center; border: 1px solid #8AB4F888; border-radius: 5px; background: #1B2943; color: #F1F2F4; text-align: left; line-height: 22px; font-size: 14px">
+<span style="display: flex; align-items: center; gap: 8px; width: 100%"><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #8AB4F8">GROW-ORDERS</span><span style="flex-shrink: 0; padding: 0 8px; border-radius: 10px; background: #3B3F48; color: #E3E5E8; font-size: 12px; line-height: 19px; font-weight: 600">Behind</span></span>
+<span style="font-weight: 600; font-size: 14px; font-family: inherit">Grow paid orders</span>
+
+</button>
+
+<button aria-label="RETRY, Clear messages for failed cards, Discussion" style="position: absolute; left: 766px; top: 438px; width: 390px; height: 108px; box-sizing: border-box; padding: 8px 11px; display: flex; flex-direction: column; justify-content: center; border: 2px solid #E8925A; border-radius: 5px; background: #142D2D; color: #F1F2F4; text-align: left; line-height: 22px; font-size: 14px">
+<span style="display: flex; align-items: center; gap: 8px; width: 100%"><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #5CC8C2">RETRY</span><span style="flex-shrink: 0; padding: 0 8px; border-radius: 10px; background: #E8925A; color: #111214; font-size: 12px; line-height: 19px; font-weight: 600">Discussion</span></span>
+<span style="font-weight: 600; font-size: 14px; font-family: inherit">Clear messages for failed cards</span>
+
+<span style="display: flex; gap: 8px; width: 100%; font-size: 12.5px; color: #C5C9D0; white-space: nowrap"><span style="flex-shrink: 0; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #A9AFBA">RETRY-1</span><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis">Retry a declined card once</span><span style="flex-shrink: 0; color: #9FD3A8">proven</span></span>
+
+<span style="display: flex; gap: 8px; width: 100%; font-size: 12.5px; color: #C5C9D0; white-space: nowrap"><span style="flex-shrink: 0; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #A9AFBA">RETRY-2</span><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis">Say why the card failed</span><span style="flex-shrink: 0; color: #A9AFBA">not yet</span></span>
+
+</button>
+
+<button aria-label="OTHER-CARD, Try another card right away, Executing" style="position: absolute; left: 766px; top: 558px; width: 390px; height: 86px; box-sizing: border-box; padding: 8px 11px; display: flex; flex-direction: column; justify-content: center; border: 2px solid #E8925A; border-radius: 5px; background: #142D2D; color: #F1F2F4; text-align: left; line-height: 22px; font-size: 14px">
+<span style="display: flex; align-items: center; gap: 8px; width: 100%"><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #5CC8C2">OTHER-CARD</span><span style="flex-shrink: 0; padding: 0 8px; border-radius: 10px; background: #E8925A; color: #111214; font-size: 12px; line-height: 19px; font-weight: 600">Executing</span></span>
+<span style="font-weight: 600; font-size: 14px; font-family: inherit">Try another card right away</span>
+
+<span style="display: flex; gap: 8px; width: 100%; font-size: 12.5px; color: #C5C9D0; white-space: nowrap"><span style="flex-shrink: 0; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #A9AFBA">OTHER-CARD-1</span><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis">Try another card right away</span><span style="flex-shrink: 0; color: #A9AFBA">not yet</span></span>
+
+</button>
+
+<button aria-label="SAVE-CARD, Save a card for next time, Checking" style="position: absolute; left: 766px; top: 656px; width: 390px; height: 108px; box-sizing: border-box; padding: 8px 11px; display: flex; flex-direction: column; justify-content: center; border: 1px solid #5CC8C288; border-radius: 5px; background: #142D2D; color: #F1F2F4; text-align: left; line-height: 22px; font-size: 14px">
+<span style="display: flex; align-items: center; gap: 8px; width: 100%"><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #5CC8C2">SAVE-CARD</span><span style="flex-shrink: 0; padding: 0 8px; border-radius: 10px; background: #2B4272; color: #D3E2FC; font-size: 12px; line-height: 19px; font-weight: 600">Checking</span></span>
+<span style="font-weight: 600; font-size: 14px; font-family: inherit">Save a card for next time</span>
+
+<span style="display: flex; gap: 8px; width: 100%; font-size: 12.5px; color: #C5C9D0; white-space: nowrap"><span style="flex-shrink: 0; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #A9AFBA">SAVE-CARD-1</span><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis">Save a card while paying</span><span style="flex-shrink: 0; color: #A9AFBA">not yet</span></span>
+
+<span style="display: flex; gap: 8px; width: 100%; font-size: 12.5px; color: #C5C9D0; white-space: nowrap"><span style="flex-shrink: 0; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #A9AFBA">SAVE-CARD-2</span><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis">Remove a saved card</span><span style="flex-shrink: 0; color: #A9AFBA">not yet</span></span>
+
+</button>
+
+<button aria-label="FEWER-FAILED, Fewer failed payments, Behind" style="position: absolute; left: 494px; top: 613px; width: 230px; height: 66px; box-sizing: border-box; padding: 8px 11px; display: flex; flex-direction: column; justify-content: center; border: 1px solid #8AB4F888; border-radius: 5px; background: #1B2943; color: #F1F2F4; text-align: left; line-height: 22px; font-size: 14px">
+<span style="display: flex; align-items: center; gap: 8px; width: 100%"><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #8AB4F8">FEWER-FAILED</span><span style="flex-shrink: 0; padding: 0 8px; border-radius: 10px; background: #3B3F48; color: #E3E5E8; font-size: 12px; line-height: 19px; font-weight: 600">Behind</span></span>
+<span style="font-weight: 600; font-size: 14px; font-family: inherit">Fewer failed payments</span>
+
+</button>
+
+<button aria-label="PAYING, Make paying effortless, Behind" style="position: absolute; left: 232px; top: 406px; width: 220px; height: 88px; box-sizing: border-box; padding: 8px 11px; display: flex; flex-direction: column; justify-content: center; border: 1px solid #C3ABF588; border-radius: 5px; background: #2B2340; color: #F1F2F4; text-align: left; line-height: 22px; font-size: 14px">
+<span style="display: flex; align-items: center; gap: 8px; width: 100%"><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #C3ABF5">PAYING</span><span style="flex-shrink: 0; padding: 0 8px; border-radius: 10px; background: #3B3F48; color: #E3E5E8; font-size: 12px; line-height: 19px; font-weight: 600">Behind</span></span>
+<span style="font-weight: 600; font-size: 15px; font-family: 'Source Serif 4', Georgia, serif">Make paying effortless</span>
+
+</button>
+
+<button aria-label="GOOGLE, Sign in with Google, Accept" style="position: absolute; left: 766px; top: 850px; width: 390px; height: 86px; box-sizing: border-box; padding: 8px 11px; display: flex; flex-direction: column; justify-content: center; border: 2px solid #E8925A; border-radius: 5px; background: #142D2D; color: #F1F2F4; text-align: left; line-height: 22px; font-size: 14px">
+<span style="display: flex; align-items: center; gap: 8px; width: 100%"><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #5CC8C2">GOOGLE</span><span style="flex-shrink: 0; padding: 0 8px; border-radius: 10px; background: #E8925A; color: #111214; font-size: 12px; line-height: 19px; font-weight: 600">Accept</span></span>
+<span style="font-weight: 600; font-size: 14px; font-family: inherit">Sign in with Google</span>
+
+<span style="display: flex; gap: 8px; width: 100%; font-size: 12.5px; color: #C5C9D0; white-space: nowrap"><span style="flex-shrink: 0; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #A9AFBA">GOOGLE-1</span><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis">Create an account in one step</span><span style="flex-shrink: 0; color: #9FD3A8">proven</span></span>
+
+</button>
+
+<button aria-label="GUEST, Order first, sign up after, Decided" style="position: absolute; left: 766px; top: 948px; width: 390px; height: 86px; box-sizing: border-box; padding: 8px 11px; display: flex; flex-direction: column; justify-content: center; border: 1px solid #5CC8C288; border-radius: 5px; background: #142D2D; color: #F1F2F4; text-align: left; line-height: 22px; font-size: 14px">
+<span style="display: flex; align-items: center; gap: 8px; width: 100%"><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #5CC8C2">GUEST</span><span style="flex-shrink: 0; padding: 0 8px; border-radius: 10px; background: #3B3F48; color: #E3E5E8; font-size: 12px; line-height: 19px; font-weight: 600">Decided</span></span>
+<span style="font-weight: 600; font-size: 14px; font-family: inherit">Order first, sign up after</span>
+
+<span style="display: flex; gap: 8px; width: 100%; font-size: 12.5px; color: #C5C9D0; white-space: nowrap"><span style="flex-shrink: 0; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #A9AFBA">GUEST-1</span><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis">Create the account after paying</span><span style="flex-shrink: 0; color: #A9AFBA">not yet</span></span>
+
+</button>
+
+<button aria-label="ADDRESS-FIND, Find my address, Ready" style="position: absolute; left: 766px; top: 1046px; width: 390px; height: 86px; box-sizing: border-box; padding: 8px 11px; display: flex; flex-direction: column; justify-content: center; border: 1px solid #5CC8C288; border-radius: 5px; background: #142D2D; color: #F1F2F4; text-align: left; line-height: 22px; font-size: 14px">
+<span style="display: flex; align-items: center; gap: 8px; width: 100%"><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #5CC8C2">ADDRESS-FIND</span><span style="flex-shrink: 0; padding: 0 8px; border-radius: 10px; background: #2B4272; color: #D3E2FC; font-size: 12px; line-height: 19px; font-weight: 600">Ready</span></span>
+<span style="font-weight: 600; font-size: 14px; font-family: inherit">Find my address</span>
+
+<span style="display: flex; gap: 8px; width: 100%; font-size: 12.5px; color: #C5C9D0; white-space: nowrap"><span style="flex-shrink: 0; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #A9AFBA">ADDRESS-FIND-1</span><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis">Find my address</span><span style="flex-shrink: 0; color: #A9AFBA">not yet</span></span>
+
+</button>
+
+<button aria-label="FASTER-SIGNUP, Faster sign-up, Behind" style="position: absolute; left: 494px; top: 998px; width: 230px; height: 66px; box-sizing: border-box; padding: 8px 11px; display: flex; flex-direction: column; justify-content: center; border: 1px solid #8AB4F888; border-radius: 5px; background: #1B2943; color: #F1F2F4; text-align: left; line-height: 22px; font-size: 14px">
+<span style="display: flex; align-items: center; gap: 8px; width: 100%"><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #8AB4F8">FASTER-SIGNUP</span><span style="flex-shrink: 0; padding: 0 8px; border-radius: 10px; background: #3B3F48; color: #E3E5E8; font-size: 12px; line-height: 19px; font-weight: 600">Behind</span></span>
+<span style="font-weight: 600; font-size: 14px; font-family: inherit">Faster sign-up</span>
+
+</button>
+
+<button aria-label="SHOPPING-SOONER, Get people shopping sooner, Behind" style="position: absolute; left: 232px; top: 987px; width: 220px; height: 88px; box-sizing: border-box; padding: 8px 11px; display: flex; flex-direction: column; justify-content: center; border: 1px solid #C3ABF588; border-radius: 5px; background: #2B2340; color: #F1F2F4; text-align: left; line-height: 22px; font-size: 14px">
+<span style="display: flex; align-items: center; gap: 8px; width: 100%"><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #C3ABF5">SHOPPING-SOONER</span><span style="flex-shrink: 0; padding: 0 8px; border-radius: 10px; background: #3B3F48; color: #E3E5E8; font-size: 12px; line-height: 19px; font-weight: 600">Behind</span></span>
+<span style="font-weight: 600; font-size: 15px; font-family: 'Source Serif 4', Georgia, serif">Get people shopping sooner</span>
+
+</button>
+
+<button aria-label="TRACKING, See where my order is, Idea" style="position: absolute; left: 766px; top: 1218px; width: 390px; height: 64px; box-sizing: border-box; padding: 8px 11px; display: flex; flex-direction: column; justify-content: center; border: 1px solid #5CC8C288; border-radius: 5px; background: #142D2D; color: #F1F2F4; text-align: left; line-height: 22px; font-size: 14px">
+<span style="display: flex; align-items: center; gap: 8px; width: 100%"><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #5CC8C2">TRACKING</span><span style="flex-shrink: 0; padding: 0 8px; border-radius: 10px; background: #3B3F48; color: #E3E5E8; font-size: 12px; line-height: 19px; font-weight: 600">Idea</span></span>
+<span style="font-weight: 600; font-size: 14px; font-family: inherit">See where my order is</span>
+
+</button>
+
+<button aria-label="FEWER-TICKETS, Fewer support tickets, Not started" style="position: absolute; left: 494px; top: 1217px; width: 230px; height: 66px; box-sizing: border-box; padding: 8px 11px; display: flex; flex-direction: column; justify-content: center; border: 1px solid #8AB4F888; border-radius: 5px; background: #1B2943; color: #F1F2F4; text-align: left; line-height: 22px; font-size: 14px">
+<span style="display: flex; align-items: center; gap: 8px; width: 100%"><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #8AB4F8">FEWER-TICKETS</span><span style="flex-shrink: 0; padding: 0 8px; border-radius: 10px; background: #3B3F48; color: #E3E5E8; font-size: 12px; line-height: 19px; font-weight: 600">Not started</span></span>
+<span style="font-weight: 600; font-size: 14px; font-family: inherit">Fewer support tickets</span>
+
+</button>
+
+<button aria-label="NO-NEED-TO-ASK, Solve problems before people ask, Not started" style="position: absolute; left: 232px; top: 1206px; width: 220px; height: 88px; box-sizing: border-box; padding: 8px 11px; display: flex; flex-direction: column; justify-content: center; border: 1px solid #C3ABF588; border-radius: 5px; background: #2B2340; color: #F1F2F4; text-align: left; line-height: 22px; font-size: 14px">
+<span style="display: flex; align-items: center; gap: 8px; width: 100%"><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #C3ABF5">NO-NEED-TO-ASK</span><span style="flex-shrink: 0; padding: 0 8px; border-radius: 10px; background: #3B3F48; color: #E3E5E8; font-size: 12px; line-height: 19px; font-weight: 600">Not started</span></span>
+<span style="font-weight: 600; font-size: 15px; font-family: 'Source Serif 4', Georgia, serif">Solve problems before people ask</span>
+
+</button>
+
+<button aria-label="VISION, Buying from a small shop is as easy as from a big one" style="position: absolute; left: 0px; top: 782px; width: 190px; height: 136px; box-sizing: border-box; padding: 8px 11px; display: flex; flex-direction: column; justify-content: center; border: 1px solid #F1F2F488; border-radius: 5px; background: #2C2E33; color: #F1F2F4; text-align: left; line-height: 22px; font-size: 14px">
+<span style="display: flex; align-items: center; gap: 8px; width: 100%"><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #F1F2F4">VISION</span></span>
+<span style="font-weight: 600; font-size: 15px; font-family: 'Source Serif 4', Georgia, serif">Buying from a small shop is as easy as from a big one</span>
+
+</button>
+
+
+<button style="position: absolute; left: 766px; top: 378px; width: 390px; height: 48px; box-sizing: border-box; padding: 4px 11px; display: flex; align-items: center; gap: 12px; border: 1px dashed #5CC8C2; border-radius: 5px; background: #191A1D; color: #F1F2F4; text-align: left; font-size: 14px"><span style="flex-shrink: 0; font-weight: 600">… 19 more</span><span style="min-width: 0; font-size: 12.5px; line-height: 1.35; color: #B8BDC7">1 decided, 3 ready, 4 idea, 11 done</span></button>
+
+<button style="position: absolute; left: 766px; top: 776px; width: 390px; height: 48px; box-sizing: border-box; padding: 4px 11px; display: flex; align-items: center; gap: 12px; border: 1px dashed #5CC8C2; border-radius: 5px; background: #191A1D; color: #F1F2F4; text-align: left; font-size: 14px"><span style="flex-shrink: 0; font-weight: 600">… 4 more</span><span style="min-width: 0; font-size: 12.5px; line-height: 1.35; color: #B8BDC7">1 idea, 3 done</span></button>
+
+<button style="position: absolute; left: 766px; top: 1144px; width: 390px; height: 48px; box-sizing: border-box; padding: 4px 11px; display: flex; align-items: center; gap: 12px; border: 1px dashed #5CC8C2; border-radius: 5px; background: #191A1D; color: #F1F2F4; text-align: left; font-size: 14px"><span style="flex-shrink: 0; font-weight: 600">… 4 more</span><span style="min-width: 0; font-size: 12.5px; line-height: 1.35; color: #B8BDC7">1 idea, 3 done</span></button>
+
+</div>
+</div>
+</section>
+
+
+
+
+
+
+
+<aside aria-label="Document" style="flex: 0 1 540px; min-width: min(100%, 380px); height: 100%; overflow: auto; box-sizing: border-box; padding: 18px 26px 26px; background: #1E2024; border-left: 1px solid #2E3138; display: flex; flex-direction: column; gap: 18px">
+
+<div style="display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; align-items: center; gap: 10px"><span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #5CC8C2">REFERRAL</span><span style="padding: 1px 10px; border-radius: 10px; background: #E8925A; color: #111214; font-size: 12.5px; font-weight: 600">Discussion</span><button aria-label="Close" style="margin-left: auto; width: 34px; height: 34px; border: 0; border-radius: 4px; background: transparent; color: #C5C9D0"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"></path></svg></button></div>
+<h1 style="margin: 0; font-family: 'Source Serif 4', Georgia, serif; font-size: 26px; font-weight: 600; line-height: 1.25; text-wrap: balance">Referral credit</h1>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #A9AFBA; overflow-wrap: anywhere">intent/features/referral.md</span>
+</div>
+
+
+
+
+<div style="padding: 14px 16px; border: 1px solid #E8925A; border-radius: 4px; display: flex; flex-direction: column; gap: 10px">
+<h2 style="margin: 0; font-size: 16px; font-weight: 600">Can a customer use credit and a coupon together?</h2>
+
+<button aria-pressed="true" style="display: flex; gap: 12px; padding: 10px 12px; border: 1px solid #8AB4F8; border-radius: 4px; background: #1F2A44; color: #E3E5E8; text-align: left; font-size: 14px; line-height: 1.45"><span aria-hidden="true" style="flex-shrink: 0; width: 14px; height: 14px; box-sizing: border-box; margin-top: 3px; border-radius: 7px; border: 4px solid #8AB4F8"></span><span><span style="display: block; font-weight: 600">Yes, credit plus one coupon</span><span style="color: #C5C9D0">Credit is the customer’s money, not a discount. Small orders may earn less.</span></span></button>
+
+<button aria-pressed="false" style="display: flex; gap: 12px; padding: 10px 12px; border: 1px solid #383B43; border-radius: 4px; background: transparent; color: #E3E5E8; text-align: left; font-size: 14px; line-height: 1.45"><span aria-hidden="true" style="flex-shrink: 0; width: 14px; height: 14px; box-sizing: border-box; margin-top: 3px; border-radius: 7px; border: 1px solid #9DA3AE"></span><span><span style="display: block; font-weight: 600">No, one or the other</span><span style="color: #C5C9D0">Simpler totals, but promised credit feels taken away.</span></span></button>
+
+<p style="margin: 0"><span style="font-weight: 600; color: #AECBFA">Recommendation: </span>yes. The vision says never surprise someone about money, and this credit was promised.</p>
+<div style="display: flex; flex-wrap: wrap; gap: 10px"><button style="height: 40px; padding: 0 20px; border: 0; border-radius: 4px; background: #8AB4F8; color: #111214; font-size: 14px; font-weight: 600">Decide</button><button style="height: 40px; padding: 0 16px; border: 1px solid #4A4E58; border-radius: 4px; background: transparent; color: #E3E5E8; font-size: 14px; font-weight: 500">Drop it</button></div>
+</div>
+
+
+
+
+
+
+
+<div style="display: flex; flex-direction: column; gap: 8px"><h2 style="margin: 0; font-size: 16px; font-weight: 600">Changed in this discussion</h2>
+<div style="display: flex; flex-direction: column; gap: 3px"><span style="font-family: 'JetBrains Mono', monospace; font-size: 12.5px; color: #A9AFBA">REFERRAL-2</span><span style="color: #B8BDC7">Before: <s>Credit works with every coupon</s></span><span>Now: <b>Credit works with one coupon</b></span><span style="color: #B8BDC7">You said totals must stay easy to read.</span></div></div>
+
+
+
+
+
+
+
+
+
+<dl style="margin: 0; display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 8px 12px">
+<dt style="color: #A9AFBA">Agent</dt><dd style="margin: 0">You and Shaper</dd>
+<dt style="color: #A9AFBA">Needs first</dt><dd style="margin: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px"><button style="padding: 0; border: 0; background: transparent; color: #AECBFA; text-align: left; font-size: 14px"><span style="font-family: 'JetBrains Mono', monospace; font-size: 13px">CHECKOUT</span><span style="color: #C5C9D0">Done</span></button></dd>
+<dt style="color: #A9AFBA">Unlocks</dt><dd style="margin: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px"><span>Nothing</span></dd>
+<dt style="color: #A9AFBA">Master says</dt><dd style="margin: 0">Not decided yet. Nothing else is in its way.</dd>
+</dl>
+
+
+
+
+<article style="border-top: 1px solid #2E3138; padding-top: 14px; font-family: 'Source Serif 4', Georgia, serif; font-size: 16px; line-height: 1.55; display: flex; flex-direction: column; gap: 8px">
+
+<div style="margin: 8px 0 0; padding-left: 0; font-size: 18px; font-weight: 600; color: #F1F2F4"><span>P</span><span>urpose</span></div>
+
+<div style="margin: 0; padding-left: 0; font-size: 16px; font-weight: 400; color: #D5D8DD"><span>C</span><span>ustomers who were promised credit can actually spend it.</span></div>
+
+<div style="margin: 8px 0 0; padding-left: 0; font-size: 18px; font-weight: 600; color: #F1F2F4"><span>G</span><span>oal</span></div>
+
+<div style="margin: 0; padding-left: 0; font-size: 16px; font-weight: 400; color: #D5D8DD"><button style="display: inline; padding: 0; border: 0; background: transparent; color: #AECBFA; font-family: 'JetBrains Mono', monospace; font-size: 13px; text-decoration: underline dotted; text-underline-offset: 3px">GROW-ORDERS</button></div>
+
+<div style="margin: 8px 0 0; padding-left: 0; font-size: 18px; font-weight: 600; color: #F1F2F4"><span>S</span><span>pecs</span></div>
+
+<div style="margin: 0; padding-left: 0; font-size: 16px; font-weight: 400; color: #E3E5E8"><span>REFERRAL-1</span><span> </span><span>U</span><span>se credit at checkout.</span></div>
+
+<div style="margin: -4px 0 0; padding-left: 20px; font-size: 15px; font-weight: 400; color: #B8BDC7"><span>D</span><span>one when: the credit shows in the totals and lowers the charge.</span></div>
+
+<div style="margin: 0; padding-left: 0; font-size: 16px; font-weight: 400; color: #E3E5E8"><span>REFERRAL-2</span><span> </span><span>C</span><span>redit works with one coupon.</span></div>
+
+<div style="margin: -4px 0 0; padding-left: 20px; font-size: 15px; font-weight: 400; color: #B8BDC7"><span>D</span><span>one when: an order with both charges the right total. </span><span>C</span><span>lashes with </span><button style="display: inline; padding: 0; border: 0; background: transparent; color: #AECBFA; font-family: 'JetBrains Mono', monospace; font-size: 13px; text-decoration: underline dotted; text-underline-offset: 3px">CHECKOUT-5</button><span>.</span></div>
+
+<div style="margin: 0; padding-left: 0; font-size: 16px; font-weight: 400; color: #E3E5E8"><span>REFERRAL-3</span><span> </span><span>C</span><span>redit never goes below zero.</span></div>
+
+<div style="margin: -4px 0 0; padding-left: 20px; font-size: 15px; font-weight: 400; color: #B8BDC7"><span>D</span><span>one when: credit larger than the order leaves a total of zero.</span></div>
+
+<div style="margin: 0; padding-left: 0; font-size: 16px; font-weight: 400; color: #E3E5E8"><span>REFERRAL-4</span><span> </span><span>S</span><span>ee how much credit is left.</span></div>
+
+<div style="margin: -4px 0 0; padding-left: 20px; font-size: 15px; font-weight: 400; color: #B8BDC7"><span>D</span><span>one when: the account page shows the same amount as checkout.</span></div>
+
+<div style="margin: 0; padding-left: 0; font-size: 16px; font-weight: 400; color: #E3E5E8"><span>REFERRAL-5</span><span> </span><span>G</span><span>et unused credit back.</span></div>
+
+<div style="margin: -4px 0 0; padding-left: 20px; font-size: 15px; font-weight: 400; color: #B8BDC7"><span>D</span><span>one when: a refunded order returns the credit it used.</span></div>
+
+</article>
+
+
+
+<div style="margin-top: auto; display: flex; flex-direction: column; gap: 10px">
+
+<form style="display: flex; gap: 8px; margin: 0"><input aria-label="Message" value="" autocomplete="off" placeholder="Discuss or change this" style="flex: 1; min-width: 0; height: 42px; box-sizing: border-box; padding: 0 14px; border: 1px solid #4A4E58; border-radius: 4px; background: #191A1D; color: #E3E5E8; font-size: 14px"><button type="submit" style="height: 42px; padding: 0 16px; border: 1px solid #383B43; border-radius: 4px; background: #2E3138; color: #E3E5E8; font-size: 14px; font-weight: 500">Send</button></form>
+</div>
+</aside>
+
+</main>
+</div>
+</div></body></html>
+

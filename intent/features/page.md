@@ -38,3 +38,10 @@ The owner decides what and why. This is where, from the first question to the la
   - Done when: two failed checks show both results and Send back, a run that broke off shows Go on, and a held feature shows the Master's reason and Lift.
   - Checked by: test every_stop_has_a_way_out
   - Needs: PAGE-1, MASTER-1
+- **PAGE-6** The page looks like the agreed design.
+  - Done when: pictures of the page have the same parts, places, colours and text sizes as the `page-` pictures in `design/factory/`, and any difference is listed in `design/README.md` with its reason.
+  - Checked by: shot page
+  - Checked by: shot page-asks
+  - Checked by: shot page-accept
+  - Follows: RULE-QUIET-LOOK
+  - Needs: PAGE-1, PAGE-3, PAGE-4

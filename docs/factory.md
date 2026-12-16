@@ -1,6 +1,6 @@
 # The factory
 
-**Agreed by the owner, 2026-12-15.** What Plumb becomes, the use cases it must serve, and the order to build it in. The screens are in the "Plumb factory redesign" canvas. Its decisions are in `intent/decisions/`, and each phase's specs go to `intent/features/` for the owner to agree before they are built.
+**Agreed by the owner, 2026-12-15.** What Plumb becomes, the use cases it must serve, and the order to build it in. The screens are in `design/factory/`, from the "Plumb factory redesign" canvas. Its decisions are in `intent/decisions/`, and each phase's specs go to `intent/features/` for the owner to agree before they are built.
 
 ## The idea
 
