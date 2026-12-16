@@ -8,7 +8,7 @@ The HTML of the four v1 screens (Read, Source, Tree, Issues) lives with Plumb's 
 
 - In `read`, CHECKOUT-6 already reads "Checking a coupon takes under 300 ms". In the fixture it still says "Redis", so that the `says-how` issue fires.
 - In `10-design-linking`, the spec box shows `Design: ../designs/coupon-field.html`. The format uses the design name alone: `Design: coupon-field`.
-- Board is in the view switcher, shown disabled. Agents is a view now, and shows what `docs/v1-scope.md` says rather than what `11-agent-kit-later` draws.
+- Board and Agents are views now, and show what `docs/v1-scope.md` says rather than what `05-board-later` and `11-agent-kit-later` draw. The board has features by stage, not specs by status.
 - Line numbers in the screens are illustrative.
 
 ## Screens

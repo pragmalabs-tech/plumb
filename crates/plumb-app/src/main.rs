@@ -3,6 +3,7 @@
 
 mod agents;
 mod app;
+mod board;
 mod designs;
 mod issues;
 mod menus;
@@ -19,6 +20,8 @@ mod shot;
 mod source;
 mod state;
 mod terminal;
+#[cfg(test)]
+mod testing;
 mod thumbs;
 mod tree;
 

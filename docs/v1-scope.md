@@ -39,8 +39,8 @@ Design links in v1 open the HTML file in the system browser. That's enough to pr
 ```
 
 - **Look**: Zed, not a web page. Dark, quiet chrome, 12–13 px Inter for UI, JetBrains Mono for code and IDs, and a serif (Source Serif 4) only for rendered prose. Colours are in `design/README.md`.
-- **Right dock**: a tab strip with two tabs. The first is the current view's panel (Links on Read, Intent on Source, Selected on Tree, Fix with Claude on Issues, Set up on Agents). The second is always **Terminal**. The terminal is one session that persists across views; switching tabs or views never kills it.
-- **View switcher**: Read · Tree · Issues N · Designs (⌘1 to ⌘4) · Agents. Board is shown disabled with a "later" tooltip.
+- **Right dock**: a tab strip with two tabs. The first is the current view's panel (Links on Read, Intent on Source, Selected on Tree, Fix with Claude on Issues, Set up on Agents). The second is always **Terminal**. Board has no panel, so there the dock shows only when the terminal is open. The terminal is one session that persists across views; switching tabs or views never kills it.
+- **View switcher**: Read · Tree · Issues N · Designs (⌘1 to ⌘4) · Board · Agents.
 
 ## Every control and what it does
 
@@ -140,6 +140,17 @@ The prompts come from `docs/fix-guide.md`, one section per issue code. The engin
 | Filter box | Keeps the cards whose name, short ID, feature, spec or rule matches. Esc clears it |
 | **New design** on a spec that needs one | Writes `intent/designs/<spec-id>.html` with the design header and one state linked to the spec, then opens it in Source |
 | Picture on a card | Made by Quick Look from the HTML and cached in `~/Library/Caches/Plumb/`. The state names stand in while it is made, and on Linux |
+
+### Board view (M17, BOARD-1 to BOARD-3)
+
+A column for each stage, Idea to Done, with how many it has. Each feature and each waiting idea is in one of them, the one `plumb show` gives. It's read twice a second from the same files as `plumb show`, and whenever a file in `intent/` changes.
+
+| Control | Result |
+|---|---|
+| Card | Read-only: the ID, the title, and what happens now or what it waits for. A build shows its step and time; a held feature the Master's reason; a feature with something in the way what that is. A question, or checks that failed twice, shows as "Asks you", in the warning colour. It can't be dragged |
+| … more | Ends a column with more than 6 cards. Click shows them all, and then reads "Show fewer" |
+
+Ready is in the order of `plumb next`, and Done has the newest first. A column scrolls when its cards don't fit, and the board scrolls sideways in a narrow window.
 
 ### Agents view (M17, AGENTS-1 to AGENTS-4)
 

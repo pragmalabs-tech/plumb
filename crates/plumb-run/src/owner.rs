@@ -104,11 +104,7 @@ pub(crate) fn first_run(
 
 /// The worker ended in the middle of its work: a crash, or a restart of the Mac.
 fn broke_off(r: &Run) -> bool {
-    r.is_open() && is_going(r)
-}
-
-fn is_going(r: &Run) -> bool {
-    matches!(r.state, State::Working | State::Paused { .. })
+    r.is_open() && r.is_going()
 }
 
 fn choose(
@@ -236,13 +232,13 @@ pub fn stop(store: &Store, feature: Option<&str>) -> Result<Run, String> {
             .find(|r| store.is_live(r))
             .ok_or("nothing is running")?,
     };
-    if !store.is_live(&run) && !is_going(&run) {
+    if !store.is_live(&run) && !run.is_going() {
         return Err(format!("{} isn't running", run.feature));
     }
     proc::end(&mut store.processes(&run));
     // Read again: the worker may have written while it was being stopped.
     let mut run = store.load(&run.name())?;
-    if !is_going(&run) {
+    if !run.is_going() {
         return Err(format!("{} had just finished its work", run.feature));
     }
     let worked = run.since.map_or(0, |s| run.heard.saturating_sub(s));

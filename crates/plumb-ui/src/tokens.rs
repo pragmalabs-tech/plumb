@@ -57,6 +57,8 @@ pub mod size {
     pub const TAB_STRIP: f32 = 32.;
     pub const STATUS_BAR: f32 = 24.;
     pub const PROJECT_PANEL: f32 = 240.;
+    /// Narrower than this and the board scrolls sideways.
+    pub const BOARD_COLUMN_MIN: f32 = 136.;
     pub const DOCK_MIN: f32 = 300.;
     /// The dock can take up to this share of the window (SHELL-10).
     pub const DOCK_MAX_SHARE: f32 = 0.5;

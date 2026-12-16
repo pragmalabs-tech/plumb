@@ -4,6 +4,7 @@
 //! appears in the gallery example (`cargo run -p plumb-ui --example gallery`).
 
 pub mod bars;
+pub mod board;
 pub mod button;
 pub mod check;
 pub mod chip;

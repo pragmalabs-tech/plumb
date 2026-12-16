@@ -29,6 +29,7 @@
 - **The factory, F0 and F1** (docs/factory.md). Format v0.3: a vision with ordered missions, `mission:` on goals, `needs:` on features, `Checked by:` on specs, ideas in `intent/ideas/`, and stages worked out from the files. `plumb next` says what to build next and why; `plumb diff A..B` lists what changed between two versions; `plumb migrate` adds a starting vision to an older repo.
 - **The factory, F2: the runner** (RUN, VERIFY, ACCEPT, MASTER). `plumb run` builds the next ready feature with Claude Code in its own copy of the repo; its checks run and a Validator judges them; `plumb accept` merges it. MASTER was the first feature built this way: 23 minutes, first try, no questions.
 - **The factory, F3: Agents** (AGENTS-1..4). Every agent on one screen, with what it does now and what it may use; a click sets it up.
+- **The factory, F3: the Board** (BOARD-1..3). Every feature and waiting idea in the column of its stage, with what happens now or what it waits for. Cards move by themselves.
 - Screenshot runs need the screen awake and unlocked, with Plumb in front: macOS stops drawing a covered or locked window, and the frames go stale.
 
 ## Next

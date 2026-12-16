@@ -1,0 +1,3 @@
+# The shop's board: a build at work, a question, a hold, and a long column (BOARD-1, BOARD-2).
+view board
+wait 1500
