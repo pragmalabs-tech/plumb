@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#191A1D}
+a{color:#8AB4F8}a:hover{color:#AECBFA}
+button,input,select{font-family:inherit}
+button,select{cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #8AB4F8;outline-offset:1px}
+input::placeholder{color:#9DA3AE}
+</style>
+</head><body><div id="r">
+<div style="height: 100vh; min-height: 640px; display: flex; flex-direction: column; background: #191A1D; color: #E3E5E8; font-family: Inter, system-ui, sans-serif; font-size: 14px; line-height: 1.5">
+
+<header style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding: 10px 20px; background: #232529; border-bottom: 1px solid #2E3138">
+<span style="font-weight: 600">Shopfront</span>
+<nav aria-label="Views" style="display: flex; gap: 4px">
+
+<button aria-pressed="false" style="display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 14px; border: 0; border-radius: 4px; background: transparent; color: #C5C9D0; font-size: 14px; font-weight: 500">Project</button>
+
+<button aria-pressed="true" style="display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 14px; border: 0; border-radius: 4px; background: #3B3F4A; color: #FFFFFF; font-size: 14px; font-weight: 500">Board</button>
+
+<button aria-pressed="false" style="display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 14px; border: 0; border-radius: 4px; background: transparent; color: #C5C9D0; font-size: 14px; font-weight: 500">Agents</button>
+
+</nav>
+<form style="flex: 1 1 260px; display: flex; gap: 8px; margin: 0">
+<input aria-label="New idea" value="" autocomplete="off" placeholder="Put an idea in. One line is enough." style="flex: 1; min-width: 0; height: 38px; box-sizing: border-box; padding: 0 14px; border: 1px solid #383B43; border-radius: 4px; background: #191A1D; color: #E3E5E8; font-size: 14px">
+<button type="submit" style="height: 38px; padding: 0 16px; border: 1px solid #383B43; border-radius: 4px; background: #2E3138; color: #E3E5E8; font-size: 14px; font-weight: 500">Add idea</button>
+</form>
+<button style="height: 38px; padding: 0 12px; border: 1px solid #383B43; border-radius: 4px; background: transparent; color: #E3E5E8; font-size: 14px">Since you left</button>
+<button style="height: 38px; padding: 0 12px; border: 1px solid #383B43; border-radius: 4px; background: transparent; color: #E3E5E8; font-size: 14px">Pause agents</button>
+<button style="height: 38px; padding: 0 14px; border: 0; border-radius: 4px; background: #E8925A; color: #111214; font-size: 14px; font-weight: 600">8 need you</button>
+</header>
+
+<main style="flex: 1; min-height: 0; display: flex; flex-wrap: wrap; overflow: auto">
+
+
+
+
+<section aria-label="Board" style="flex: 1 1 480px; min-width: 0; height: 100%; overflow: auto; box-sizing: border-box; padding: 16px 20px 32px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 10px 14px; border-radius: 4px; background: #232529">
+<span style="font-weight: 600; color: #AECBFA">Master agent</span><span style="flex: 1 1 320px">DELIVERY-COST, BUNDLES and 2 more can run now; the Builder picks the first when it is free. On hold: APPLE-PAY (waits for SAVE-CARD), GUEST (waits for GOOGLE).</span>
+</div>
+<div style="display: grid; grid-auto-flow: column; grid-auto-columns: minmax(164px, 1fr); gap: 8px; align-items: start">
+
+<div style="min-width: 0; display: flex; flex-direction: column; gap: 8px">
+<div style="padding: 0 4px 8px; border-bottom: 3px solid #7A808C"><h2 style="margin: 0; font-size: 14px; font-weight: 600">Idea 8</h2><span style="font-size: 12.5px; color: #A9AFBA">Scout sorts it</span></div>
+
+<button aria-pressed="false" style="display: flex; flex-direction: column; gap: 5px; padding: 10px; border: 1px solid #383B43; border-radius: 4px; background: #232529; color: #E3E5E8; text-align: left; font-size: 13.5px; line-height: 1.4">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #5CC8C2; overflow-wrap: anywhere">TRACKING</span>
+<span style="font-weight: 500">See where my order is</span>
+<span style="font-size: 12.5px; color: #B8BDC7">Suggested by Scout</span>
+</button>
+
+<button aria-pressed="false" style="display: flex; flex-direction: column; gap: 5px; padding: 10px; border: 1px solid #383B43; border-radius: 4px; background: #232529; color: #E3E5E8; text-align: left; font-size: 13.5px; line-height: 1.4">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #5CC8C2; overflow-wrap: anywhere">QUICK-BUY</span>
+<span style="font-weight: 500">Order again in one step</span>
+<span style="font-size: 12.5px; color: #B8BDC7">Suggested by Scout</span>
+</button>
+
+<button aria-pressed="false" style="display: flex; flex-direction: column; gap: 5px; padding: 10px; border: 1px solid #383B43; border-radius: 4px; background: #232529; color: #E3E5E8; text-align: left; font-size: 13.5px; line-height: 1.4">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #5CC8C2; overflow-wrap: anywhere">SIZE-HELP</span>
+<span style="font-weight: 500">Help choosing a size</span>
+<span style="font-size: 12.5px; color: #B8BDC7">Suggested by Scout</span>
+</button>
+
+<button aria-pressed="false" style="display: flex; flex-direction: column; gap: 5px; padding: 10px; border: 1px solid #383B43; border-radius: 4px; background: #232529; color: #E3E5E8; text-align: left; font-size: 13.5px; line-height: 1.4">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #5CC8C2; overflow-wrap: anywhere">SUBSCRIBE</span>
+<span style="font-weight: 500">Regular deliveries</span>
+<span style="font-size: 12.5px; color: #B8BDC7">Suggested by Scout</span>
+</button>
+
+<button aria-pressed="false" style="display: flex; flex-direction: column; gap: 5px; padding: 10px; border: 1px solid #383B43; border-radius: 4px; background: #232529; color: #E3E5E8; text-align: left; font-size: 13.5px; line-height: 1.4">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #5CC8C2; overflow-wrap: anywhere">LOCAL-PRICE</span>
+<span style="font-weight: 500">Prices in local currency</span>
+<span style="font-size: 12.5px; color: #B8BDC7">Suggested by Scout</span>
+</button>
+
+<button style="min-height: 40px; padding: 6px 10px; border: 1px dashed #5A606B; border-radius: 4px; background: transparent; color: #E3E5E8; text-align: left; font-size: 13.5px; font-weight: 500">… 3 more</button>
+</div>
+
+<div style="min-width: 0; display: flex; flex-direction: column; gap: 8px">
+<div style="padding: 0 4px 8px; border-bottom: 3px solid #E8925A"><h2 style="margin: 0; font-size: 14px; font-weight: 600">Discussion 2</h2><span style="font-size: 12.5px; color: #A9AFBA">You and Shaper</span></div>
+
+<button aria-pressed="false" style="display: flex; flex-direction: column; gap: 5px; padding: 10px; border: 1px solid #E8925A; border-radius: 4px; background: #232529; color: #E3E5E8; text-align: left; font-size: 13.5px; line-height: 1.4">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #5CC8C2; overflow-wrap: anywhere">REFERRAL</span>
+<span style="font-weight: 500">Referral credit</span>
+<span style="font-size: 12.5px; color: #F0A878">Needs your answer</span>
+</button>
+
+<button aria-pressed="false" style="display: flex; flex-direction: column; gap: 5px; padding: 10px; border: 1px solid #E8925A; border-radius: 4px; background: #232529; color: #E3E5E8; text-align: left; font-size: 13.5px; line-height: 1.4">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #5CC8C2; overflow-wrap: anywhere">RETRY</span>
+<span style="font-weight: 500">Clear messages for failed cards</span>
+<span style="font-size: 12.5px; color: #F0A878">Needs your answer</span>
+</button>
+
+
+</div>
+
+<div style="min-width: 0; display: flex; flex-direction: column; gap: 8px">
+<div style="padding: 0 4px 8px; border-bottom: 3px solid #7A808C"><h2 style="margin: 0; font-size: 14px; font-weight: 600">Decided 2</h2><span style="font-size: 12.5px; color: #A9AFBA">Master holds it</span></div>
+
+<button aria-pressed="false" style="display: flex; flex-direction: column; gap: 5px; padding: 10px; border: 1px solid #383B43; border-radius: 4px; background: #232529; color: #E3E5E8; text-align: left; font-size: 13.5px; line-height: 1.4">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #5CC8C2; overflow-wrap: anywhere">APPLE-PAY</span>
+<span style="font-weight: 500">Pay with Apple Pay</span>
+<span style="font-size: 12.5px; color: #B8BDC7">Waits for SAVE-CARD</span>
+</button>
+
+<button aria-pressed="false" style="display: flex; flex-direction: column; gap: 5px; padding: 10px; border: 1px solid #383B43; border-radius: 4px; background: #232529; color: #E3E5E8; text-align: left; font-size: 13.5px; line-height: 1.4">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #5CC8C2; overflow-wrap: anywhere">GUEST</span>
+<span style="font-weight: 500">Order first, sign up after</span>
+<span style="font-size: 12.5px; color: #B8BDC7">Waits for GOOGLE</span>
+</button>
+
+
+</div>
+
+<div style="min-width: 0; display: flex; flex-direction: column; gap: 8px">
+<div style="padding: 0 4px 8px; border-bottom: 3px solid #5B86D6"><h2 style="margin: 0; font-size: 14px; font-weight: 600">Ready 4</h2><span style="font-size: 12.5px; color: #A9AFBA">Builder can pick it</span></div>
+
+<button aria-pressed="false" style="display: flex; flex-direction: column; gap: 5px; padding: 10px; border: 1px solid #383B43; border-radius: 4px; background: #232529; color: #E3E5E8; text-align: left; font-size: 13.5px; line-height: 1.4">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #5CC8C2; overflow-wrap: anywhere">DELIVERY-COST</span>
+<span style="font-weight: 500">Show delivery cost earlier</span>
+<span style="font-size: 12.5px; color: #B8BDC7">Can run now</span>
+</button>
+
+<button aria-pressed="false" style="display: flex; flex-direction: column; gap: 5px; padding: 10px; border: 1px solid #383B43; border-radius: 4px; background: #232529; color: #E3E5E8; text-align: left; font-size: 13.5px; line-height: 1.4">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #5CC8C2; overflow-wrap: anywhere">BUNDLES</span>
+<span style="font-weight: 500">Buy products as a set</span>
+<span style="font-size: 12.5px; color: #B8BDC7">Can run now</span>
+</button>
+
+<button aria-pressed="false" style="display: flex; flex-direction: column; gap: 5px; padding: 10px; border: 1px solid #383B43; border-radius: 4px; background: #232529; color: #E3E5E8; text-align: left; font-size: 13.5px; line-height: 1.4">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #5CC8C2; overflow-wrap: anywhere">GIFT-NOTE</span>
+<span style="font-weight: 500">Add a note to a gift</span>
+<span style="font-size: 12.5px; color: #B8BDC7">Can run now</span>
+</button>
+
+<button aria-pressed="false" style="display: flex; flex-direction: column; gap: 5px; padding: 10px; border: 1px solid #383B43; border-radius: 4px; background: #232529; color: #E3E5E8; text-align: left; font-size: 13.5px; line-height: 1.4">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #5CC8C2; overflow-wrap: anywhere">ADDRESS-FIND</span>
+<span style="font-weight: 500">Find my address</span>
+<span style="font-size: 12.5px; color: #B8BDC7">Can run now</span>
+</button>
+
+
+</div>
+
+<div style="min-width: 0; display: flex; flex-direction: column; gap: 8px">
+<div style="padding: 0 4px 8px; border-bottom: 3px solid #5B86D6"><h2 style="margin: 0; font-size: 14px; font-weight: 600">Executing 3</h2><span style="font-size: 12.5px; color: #A9AFBA">Builder</span></div>
+
+<button aria-pressed="false" style="display: flex; flex-direction: column; gap: 5px; padding: 10px; border: 1px solid #383B43; border-radius: 4px; background: #232529; color: #E3E5E8; text-align: left; font-size: 13.5px; line-height: 1.4">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #5CC8C2; overflow-wrap: anywhere">COUPON-SPEED</span>
+<span style="font-weight: 500">Instant coupon checks</span>
+<span style="font-size: 12.5px; color: #B8BDC7">Builder is working</span>
+</button>
+
+<button aria-pressed="true" style="display: flex; flex-direction: column; gap: 5px; padding: 10px; border: 1px solid #FFFFFF; border-radius: 4px; background: #2A3550; color: #E3E5E8; text-align: left; font-size: 13.5px; line-height: 1.4">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #5CC8C2; overflow-wrap: anywhere">RESTOCK</span>
+<span style="font-weight: 500">Tell me when it is back</span>
+<span style="font-size: 12.5px; color: #F0A878">Failed its check twice</span>
+</button>
+
+<button aria-pressed="false" style="display: flex; flex-direction: column; gap: 5px; padding: 10px; border: 1px solid #E8925A; border-radius: 4px; background: #232529; color: #E3E5E8; text-align: left; font-size: 13.5px; line-height: 1.4">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #5CC8C2; overflow-wrap: anywhere">OTHER-CARD</span>
+<span style="font-weight: 500">Try another card right away</span>
+<span style="font-size: 12.5px; color: #F0A878">Builder asks you</span>
+</button>
+
+
+</div>
+
+<div style="min-width: 0; display: flex; flex-direction: column; gap: 8px">
+<div style="padding: 0 4px 8px; border-bottom: 3px solid #5B86D6"><h2 style="margin: 0; font-size: 14px; font-weight: 600">Checking 1</h2><span style="font-size: 12.5px; color: #A9AFBA">Validator</span></div>
+
+<button aria-pressed="false" style="display: flex; flex-direction: column; gap: 5px; padding: 10px; border: 1px solid #383B43; border-radius: 4px; background: #232529; color: #E3E5E8; text-align: left; font-size: 13.5px; line-height: 1.4">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #5CC8C2; overflow-wrap: anywhere">SAVE-CARD</span>
+<span style="font-weight: 500">Save a card for next time</span>
+<span style="font-size: 12.5px; color: #B8BDC7">Validator is working</span>
+</button>
+
+
+</div>
+
+<div style="min-width: 0; display: flex; flex-direction: column; gap: 8px">
+<div style="padding: 0 4px 8px; border-bottom: 3px solid #E8925A"><h2 style="margin: 0; font-size: 14px; font-weight: 600">Accept 1</h2><span style="font-size: 12.5px; color: #A9AFBA">You</span></div>
+
+<button aria-pressed="false" style="display: flex; flex-direction: column; gap: 5px; padding: 10px; border: 1px solid #E8925A; border-radius: 4px; background: #232529; color: #E3E5E8; text-align: left; font-size: 13.5px; line-height: 1.4">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #5CC8C2; overflow-wrap: anywhere">GOOGLE</span>
+<span style="font-weight: 500">Sign in with Google</span>
+<span style="font-size: 12.5px; color: #F0A878">Ready for you to accept</span>
+</button>
+
+
+</div>
+
+<div style="min-width: 0; display: flex; flex-direction: column; gap: 8px">
+<div style="padding: 0 4px 8px; border-bottom: 3px solid #5FA873"><h2 style="margin: 0; font-size: 14px; font-weight: 600">Done 17</h2><span style="font-size: 12.5px; color: #A9AFBA">Merged</span></div>
+
+<button aria-pressed="false" style="display: flex; flex-direction: column; gap: 5px; padding: 10px; border: 1px solid #383B43; border-radius: 4px; background: #232529; color: #E3E5E8; text-align: left; font-size: 13.5px; line-height: 1.4">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #5CC8C2; overflow-wrap: anywhere">CHECKOUT</span>
+<span style="font-weight: 500">Checkout</span>
+<span style="font-size: 12.5px; color: #B8BDC7">Merged</span>
+</button>
+
+<button aria-pressed="false" style="display: flex; flex-direction: column; gap: 5px; padding: 10px; border: 1px solid #383B43; border-radius: 4px; background: #232529; color: #E3E5E8; text-align: left; font-size: 13.5px; line-height: 1.4">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #5CC8C2; overflow-wrap: anywhere">ADDRESS</span>
+<span style="font-weight: 500">Shorter address form</span>
+<span style="font-size: 12.5px; color: #B8BDC7">Merged</span>
+</button>
+
+<button aria-pressed="false" style="display: flex; flex-direction: column; gap: 5px; padding: 10px; border: 1px solid #383B43; border-radius: 4px; background: #232529; color: #E3E5E8; text-align: left; font-size: 13.5px; line-height: 1.4">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #5CC8C2; overflow-wrap: anywhere">CART-SAVE</span>
+<span style="font-weight: 500">Keep the cart for next time</span>
+<span style="font-size: 12.5px; color: #B8BDC7">Merged</span>
+</button>
+
+<button aria-pressed="false" style="display: flex; flex-direction: column; gap: 5px; padding: 10px; border: 1px solid #383B43; border-radius: 4px; background: #232529; color: #E3E5E8; text-align: left; font-size: 13.5px; line-height: 1.4">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #5CC8C2; overflow-wrap: anywhere">CART-EDIT</span>
+<span style="font-weight: 500">Change amounts in the cart</span>
+<span style="font-size: 12.5px; color: #B8BDC7">Merged</span>
+</button>
+
+<button aria-pressed="false" style="display: flex; flex-direction: column; gap: 5px; padding: 10px; border: 1px solid #383B43; border-radius: 4px; background: #232529; color: #E3E5E8; text-align: left; font-size: 13.5px; line-height: 1.4">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #5CC8C2; overflow-wrap: anywhere">SEARCH</span>
+<span style="font-weight: 500">Find a product by name</span>
+<span style="font-size: 12.5px; color: #B8BDC7">Merged</span>
+</button>
+
+<button style="min-height: 40px; padding: 6px 10px; border: 1px dashed #5A606B; border-radius: 4px; background: transparent; color: #E3E5E8; text-align: left; font-size: 13.5px; font-weight: 500">… 12 more</button>
+</div>
+
+</div>
+</section>
+
+
+
+
+
+<aside aria-label="Document" style="flex: 0 1 540px; min-width: min(100%, 380px); height: 100%; overflow: auto; box-sizing: border-box; padding: 18px 26px 26px; background: #1E2024; border-left: 1px solid #2E3138; display: flex; flex-direction: column; gap: 18px">
+
+<div style="display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; align-items: center; gap: 10px"><span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #5CC8C2">RESTOCK</span><span style="padding: 1px 10px; border-radius: 10px; background: #E8925A; color: #111214; font-size: 12.5px; font-weight: 600">Executing</span><button aria-label="Close" style="margin-left: auto; width: 34px; height: 34px; border: 0; border-radius: 4px; background: transparent; color: #C5C9D0"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"></path></svg></button></div>
+<h1 style="margin: 0; font-family: 'Source Serif 4', Georgia, serif; font-size: 26px; font-weight: 600; line-height: 1.25; text-wrap: balance">Tell me when it is back</h1>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #A9AFBA; overflow-wrap: anywhere">intent/features/restock.md</span>
+</div>
+
+
+
+
+<div style="padding: 14px 16px; border: 1px solid #E8925A; border-radius: 4px; display: flex; flex-direction: column; gap: 10px">
+<h2 style="margin: 0; font-size: 16px; font-weight: 600">Guests have no email on file. What should happen?</h2>
+
+<button aria-pressed="true" style="display: flex; gap: 12px; padding: 10px 12px; border: 1px solid #8AB4F8; border-radius: 4px; background: #1F2A44; color: #E3E5E8; text-align: left; font-size: 14px; line-height: 1.45"><span aria-hidden="true" style="flex-shrink: 0; width: 14px; height: 14px; box-sizing: border-box; margin-top: 3px; border-radius: 7px; border: 4px solid #8AB4F8"></span><span><span style="display: block; font-weight: 600">Ask guests for an email</span><span style="color: #C5C9D0">One extra field, only when they press the button.</span></span></button>
+
+<button aria-pressed="false" style="display: flex; gap: 12px; padding: 10px 12px; border: 1px solid #383B43; border-radius: 4px; background: transparent; color: #E3E5E8; text-align: left; font-size: 14px; line-height: 1.45"><span aria-hidden="true" style="flex-shrink: 0; width: 14px; height: 14px; box-sizing: border-box; margin-top: 3px; border-radius: 7px; border: 1px solid #9DA3AE"></span><span><span style="display: block; font-weight: 600">Only for people with an account</span><span style="color: #C5C9D0">Simpler, but most visitors are guests.</span></span></button>
+
+<p style="margin: 0"><span style="font-weight: 600; color: #AECBFA">Recommendation: </span>ask guests. It is not in checkout, so it adds no step to paying.</p>
+<div style="display: flex; flex-wrap: wrap; gap: 10px"><button style="height: 40px; padding: 0 20px; border: 0; border-radius: 4px; background: #8AB4F8; color: #111214; font-size: 14px; font-weight: 600">Answer</button><button style="height: 40px; padding: 0 16px; border: 1px solid #4A4E58; border-radius: 4px; background: transparent; color: #E3E5E8; font-size: 14px; font-weight: 500">Stop this work</button></div>
+</div>
+
+
+
+
+
+<div style="display: flex; flex-direction: column; gap: 8px"><h2 style="margin: 0; font-size: 16px; font-weight: 600">What the Validator found</h2>
+<div style="display: flex; gap: 12px"><span style="flex: 0 0 70px; font-weight: 600; color: #F0A878">Failed</span><span><span style="display: block; font-family: 'JetBrains Mono', monospace; font-size: 12.5px; color: #A9AFBA">RESTOCK-1</span>Guests never got the email: we have no address for them. Two attempts.</span></div></div>
+
+
+
+
+
+
+
+
+
+
+
+<dl style="margin: 0; display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 8px 12px">
+<dt style="color: #A9AFBA">Agent</dt><dd style="margin: 0">Builder</dd>
+<dt style="color: #A9AFBA">Needs first</dt><dd style="margin: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px"><span>Nothing</span></dd>
+<dt style="color: #A9AFBA">Unlocks</dt><dd style="margin: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px"><span>Nothing</span></dd>
+<dt style="color: #A9AFBA">Master says</dt><dd style="margin: 0">Allowed to run. Everything it needs is done.</dd>
+</dl>
+
+
+
+
+<article style="border-top: 1px solid #2E3138; padding-top: 14px; font-family: 'Source Serif 4', Georgia, serif; font-size: 16px; line-height: 1.55; display: flex; flex-direction: column; gap: 8px">
+
+<div style="margin: 8px 0 0; padding-left: 0; font-size: 18px; font-weight: 600; color: #F1F2F4"><span>P</span><span>urpose</span></div>
+
+<div style="margin: 0; padding-left: 0; font-size: 16px; font-weight: 400; color: #D5D8DD"><span>T</span><span>ell me when it is back.</span></div>
+
+<div style="margin: 8px 0 0; padding-left: 0; font-size: 18px; font-weight: 600; color: #F1F2F4"><span>G</span><span>oal</span></div>
+
+<div style="margin: 0; padding-left: 0; font-size: 16px; font-weight: 400; color: #D5D8DD"><button style="display: inline; padding: 0; border: 0; background: transparent; color: #AECBFA; font-family: 'JetBrains Mono', monospace; font-size: 13px; text-decoration: underline dotted; text-underline-offset: 3px">GROW-ORDERS</button></div>
+
+<div style="margin: 8px 0 0; padding-left: 0; font-size: 18px; font-weight: 600; color: #F1F2F4"><span>S</span><span>pecs</span></div>
+
+<div style="margin: 0; padding-left: 0; font-size: 16px; font-weight: 400; color: #E3E5E8"><span>RESTOCK-1</span><span> </span><span>T</span><span>ell me when it is back.</span></div>
+
+<div style="margin: -4px 0 0; padding-left: 20px; font-size: 15px; font-weight: 400; color: #B8BDC7"><span>D</span><span>one when: an email goes out on the day it returns.</span></div>
+
+</article>
+
+
+
+<div style="margin-top: auto; display: flex; flex-direction: column; gap: 10px">
+
+<form style="display: flex; gap: 8px; margin: 0"><input aria-label="Message" value="" autocomplete="off" placeholder="Discuss or change this" style="flex: 1; min-width: 0; height: 42px; box-sizing: border-box; padding: 0 14px; border: 1px solid #4A4E58; border-radius: 4px; background: #191A1D; color: #E3E5E8; font-size: 14px"><button type="submit" style="height: 42px; padding: 0 16px; border: 1px solid #383B43; border-radius: 4px; background: #2E3138; color: #E3E5E8; font-size: 14px; font-weight: 500">Send</button></form>
+</div>
+</aside>
+
+</main>
+</div>
+</div></body></html>
+

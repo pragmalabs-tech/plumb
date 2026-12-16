@@ -270,3 +270,5 @@ Plumb's own ledger. Until the GitHub Action exists, whoever lands the work adds 
 | BOARD-1 | built | 2026-12-16 | commit 483b17c |
 | BOARD-2 | built | 2026-12-16 | commit 483b17c |
 | BOARD-3 | built | 2026-12-16 | commit 483b17c |
+| LOOK-1 | agreed | 2026-12-16 | commit 1db6a74 |
+| PAGE-6 | agreed | 2026-12-16 | commit 1db6a74 |
