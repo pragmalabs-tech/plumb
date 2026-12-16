@@ -12,6 +12,7 @@ publish = false
 # (docs/architecture.md §6 lists each one and why it earns its place).
 [workspace.dependencies]
 plumb-core = { path = "crates/plumb-core" }
+plumb-run = { path = "crates/plumb-run" }
 plumb-ui = { path = "crates/plumb-ui" }
 plumb-term = { path = "crates/plumb-term" }
 plumb-web = { path = "crates/plumb-web" }

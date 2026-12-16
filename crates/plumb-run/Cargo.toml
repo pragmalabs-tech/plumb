@@ -1,0 +1,15 @@
+[package]
+name = "plumb-run"
+description = "Starts and watches the agents: one copy of the repo and one `claude` per build."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+plumb-core.workspace = true
+serde = { workspace = true, features = ["derive"] }
+serde_json.workspace = true
+
+[lints]
+workspace = true

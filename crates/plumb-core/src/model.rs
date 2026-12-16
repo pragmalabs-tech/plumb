@@ -35,6 +35,8 @@ pub enum NodeKind {
     Vision,
     /// An idea in `ideas/`, in the words it was said (INBOX-1).
     Idea,
+    /// An agent's job, model, tools and limits, in `agents/` (RUN-7).
+    Agent,
     /// One mission in the vision. Goals name the one they serve (VISION-2).
     Mission,
 }
@@ -67,6 +69,7 @@ pub enum NodeData {
     Decision(DecisionData),
     Vision(VisionData),
     Idea(IdeaData),
+    Agent(AgentData),
     Mission(MissionData),
     /// Journeys and docs carry nothing beyond the common fields.
     None(Empty),
@@ -113,6 +116,58 @@ pub struct IdeaData {
     pub dropped: Option<String>,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub fields: BTreeMap<String, String>,
+}
+
+/// What an agent does and what it may use (RUN-7). Anything left out has Plumb's default.
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+pub struct AgentData {
+    /// One of [`AgentData::JOBS`].
+    pub job: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
+    /// None when the file doesn't say; an empty list turns every tool off.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tools: Option<Vec<String>>,
+    /// Folders outside its copy of the repo that its commands may write to.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub writes: Vec<String>,
+    /// The time limit for one feature.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub seconds: Option<u64>,
+    /// Everything under the title: what it's told, beside its job.
+    pub says: String,
+}
+
+impl AgentData {
+    pub const JOBS: [&str; 3] = ["builder", "validator", "master"];
+    /// Claude Code's own tools that an agent can have.
+    pub const TOOLS: [&str; 13] = [
+        "Read",
+        "Edit",
+        "Write",
+        "NotebookEdit",
+        "Bash",
+        "Glob",
+        "Grep",
+        "LSP",
+        "Skill",
+        "Agent",
+        "TodoWrite",
+        "WebFetch",
+        "WebSearch",
+    ];
+
+    /// `90s`, `45m` or `2h`, in seconds.
+    pub fn seconds(s: &str) -> Option<u64> {
+        let unit = match s.chars().last()? {
+            's' => 1,
+            'm' => 60,
+            'h' => 3600,
+            _ => return None,
+        };
+        let n: u64 = s.get(..s.len() - 1)?.trim().parse().ok()?;
+        n.checked_mul(unit).filter(|n| *n > 0)
+    }
 }
 
 /// The vision itself is the node's `summary`: the first paragraph after the title.
@@ -382,10 +437,11 @@ pub enum Code {
     BadCheck,
     NoCheck,
     NeedsCircle,
+    BadAgent,
 }
 
 impl Code {
-    pub const ALL: [Code; 24] = [
+    pub const ALL: [Code; 25] = [
         Code::Parse,
         Code::DuplicateId,
         Code::BrokenLink,
@@ -410,6 +466,7 @@ impl Code {
         Code::BadCheck,
         Code::NoCheck,
         Code::NeedsCircle,
+        Code::BadAgent,
     ];
 
     pub fn as_str(self) -> &'static str {
@@ -438,6 +495,7 @@ impl Code {
             Code::BadCheck => "bad-check",
             Code::NoCheck => "no-check",
             Code::NeedsCircle => "needs-circle",
+            Code::BadAgent => "bad-agent",
         }
     }
 
@@ -462,7 +520,8 @@ impl Code {
             | Code::NoMission
             | Code::BadCheck
             | Code::NoCheck
-            | Code::NeedsCircle => Severity::Error,
+            | Code::NeedsCircle
+            | Code::BadAgent => Severity::Error,
             _ => Severity::Warning,
         }
     }
@@ -558,7 +617,8 @@ mod tests {
                 "no-mission",
                 "bad-check",
                 "no-check",
-                "needs-circle"
+                "needs-circle",
+                "bad-agent"
             ]
         );
     }

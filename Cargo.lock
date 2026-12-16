@@ -5573,6 +5573,7 @@ version = "0.2.2"
 dependencies = [
  "lexopt",
  "plumb-core",
+ "plumb-run",
  "serde",
  "serde_json",
 ]
@@ -5587,6 +5588,15 @@ dependencies = [
  "serde_json",
  "sha2 0.11.0",
  "toml 1.2.3+spec-1.1.0",
+]
+
+[[package]]
+name = "plumb-run"
+version = "0.2.2"
+dependencies = [
+ "plumb-core",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

@@ -2,7 +2,7 @@
 //!
 //! Exit codes (format-spec §11.14): 0 no unignored errors, 1 errors, 2 usage or I/O failure.
 
-mod git;
+mod factory;
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -11,6 +11,7 @@ use std::process::ExitCode;
 use plumb_core::fixes;
 use plumb_core::model::NodeData;
 use plumb_core::{Graph, Issue, Node, Severity, Workspace};
+use plumb_run::git;
 
 const USAGE: &str = "\
 plumb: check a repo's intent files
@@ -24,6 +25,13 @@ Usage:
                                   ideas waiting
   plumb next    [PATH]            features ready to build, in order and why, then
                                   what the others wait for
+  plumb run     [FEATURE] [PATH]  an agent builds the first feature that is ready, or
+                                  the one named, in its own copy of the repo
+  plumb runs    [PATH]            each run: its step, its time, and what it needs
+  plumb stop    [FEATURE] [PATH]  end a run and keep its branch
+  plumb answer  <FEATURE> <WORDS> [PATH]
+                                  answer the Builder's question: your words go in
+                                  the spec on main, then the build goes on
   plumb diff    <A>..<B> [PATH]   specs added, changed and retired between two
                                   versions in git, status moves, decisions, notes
   plumb brief   <GOAL> [PATH] [--prompt]
@@ -65,6 +73,26 @@ enum Cmd {
         path: PathBuf,
     },
     Next {
+        path: PathBuf,
+    },
+    Run {
+        feature: Option<String>,
+        path: PathBuf,
+    },
+    RunWorker {
+        name: String,
+        path: PathBuf,
+    },
+    Runs {
+        path: PathBuf,
+    },
+    Stop {
+        feature: Option<String>,
+        path: PathBuf,
+    },
+    Answer {
+        feature: String,
+        words: String,
         path: PathBuf,
     },
     Diff {
@@ -172,6 +200,27 @@ fn parse_args() -> Result<Cmd, String> {
         Some("next") => Cmd::Next {
             path: path(arg("").ok()),
         },
+        Some("run") => {
+            let (feature, path) = feature_and_path(arg("").ok(), arg("").ok());
+            Cmd::Run { feature, path }
+        }
+        // Not in the help: `plumb run` starts it.
+        Some("run-worker") => Cmd::RunWorker {
+            name: arg("RUN")?,
+            path: path(arg("").ok()),
+        },
+        Some("runs") => Cmd::Runs {
+            path: path(arg("").ok()),
+        },
+        Some("stop") => {
+            let (feature, path) = feature_and_path(arg("").ok(), arg("").ok());
+            Cmd::Stop { feature, path }
+        }
+        Some("answer") => Cmd::Answer {
+            feature: arg("FEATURE")?,
+            words: arg("WORDS, in quotes,")?,
+            path: path(arg("").ok()),
+        },
         Some("diff") => Cmd::Diff {
             range: arg("A..B")?,
             path: path(arg("").ok()),
@@ -212,6 +261,16 @@ fn parse_args() -> Result<Cmd, String> {
         return Err(format!("too many arguments\n\n{USAGE}"));
     }
     Ok(cmd)
+}
+
+/// Both can be left out, so a first argument that is written like an ID is the feature.
+fn feature_and_path(a: Option<String>, b: Option<String>) -> (Option<String>, PathBuf) {
+    let is_id = a.as_deref().is_some_and(plumb_core::ids::is_upper_kebab);
+    let (feature, path) = match (a, b) {
+        (a, None) if !is_id => (None, a),
+        (a, b) => (a, b),
+    };
+    (feature, PathBuf::from(path.unwrap_or_else(|| ".".into())))
 }
 
 fn open(path: &Path) -> Result<Workspace, String> {
@@ -286,6 +345,30 @@ fn run(cmd: Cmd) -> Result<ExitCode, String> {
             let n = plumb_core::stage::next(ws.graph());
             w(write!(out, "{}", plumb_core::stage::to_text(&n)))?;
             Ok(ExitCode::SUCCESS)
+        }
+        Cmd::Run { feature, path } => {
+            let done = factory::run(&mut out, feature.as_deref(), &path)?;
+            Ok(ExitCode::from(u8::from(!done)))
+        }
+        Cmd::RunWorker { name, path } => {
+            plumb_run::work(&plumb_run::Store::open(&path)?, &name)?;
+            Ok(ExitCode::SUCCESS)
+        }
+        Cmd::Runs { path } => {
+            factory::runs(&mut out, &path)?;
+            Ok(ExitCode::SUCCESS)
+        }
+        Cmd::Stop { feature, path } => {
+            factory::stop(&mut out, feature.as_deref(), &path)?;
+            Ok(ExitCode::SUCCESS)
+        }
+        Cmd::Answer {
+            feature,
+            words,
+            path,
+        } => {
+            let done = factory::answer(&mut out, &feature, &words, &path)?;
+            Ok(ExitCode::from(u8::from(!done)))
         }
         Cmd::Diff { range, path } => {
             let (a, b) = range

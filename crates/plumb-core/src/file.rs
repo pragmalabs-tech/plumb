@@ -12,14 +12,15 @@ use crate::html::{self, Tok};
 use crate::ids::{self, TagKind};
 use crate::md::{self, FrontValue, Md};
 use crate::model::{
-    Check, Code, ComponentData, DecisionData, DesignData, DesignState, EdgeKind, FeatureData,
-    GoalData, Id, IdeaData, Issue, MissionData, Node, NodeData, NodeKind, RelPath, SpecData, Stage,
-    VisionData,
+    AgentData, Check, Code, ComponentData, DecisionData, DesignData, DesignState, EdgeKind,
+    FeatureData, GoalData, Id, IdeaData, Issue, MissionData, Node, NodeData, NodeKind, RelPath,
+    SpecData, Stage, VisionData,
 };
 use crate::text::{LineIndex, Pos};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FileKind {
+    Agent,
     Idea,
     Vision,
     Goal,
@@ -44,6 +45,7 @@ impl FileKind {
         };
         let parts: Vec<&str> = rel.split('/').collect();
         match parts.as_slice() {
+            ["agents", f] if f.ends_with(".md") => FileKind::Agent,
             ["ideas", f] if f.ends_with(".md") => FileKind::Idea,
             ["vision.md"] => FileKind::Vision,
             ["_foundation", "statuses.md"] => FileKind::Statuses,
@@ -217,6 +219,7 @@ pub fn parse_file(path: &str, text: &str, config: &Config) -> FileModel {
             let md = Md::parse(text);
             match kind {
                 FileKind::Vision => vision(text, &md, &ix, &mut file),
+                FileKind::Agent => agent(text, &md, &ix, &mut file),
                 FileKind::Idea => idea(text, &md, &ix, &mut file),
                 FileKind::Goal => goal(text, &md, &ix, &mut file),
                 FileKind::Feature => feature(text, &md, &ix, &mut file),
@@ -292,7 +295,11 @@ fn front_checked<'a>(
             start,
             format!(
                 "{} {what} file needs frontmatter between --- lines, with {}.",
-                if what == "idea" { "An" } else { "A" },
+                if matches!(what, "idea" | "agent") {
+                    "An"
+                } else {
+                    "A"
+                },
                 required.join(", ")
             ),
             vec![],
@@ -442,6 +449,71 @@ fn idea(text: &str, md: &Md, ix: &LineIndex, file: &mut FileModel) {
             became,
             dropped,
             fields: other_fields(front, &["id", "date", "goal", "became", "dropped"]),
+        }),
+    });
+}
+
+/// An agent (RUN-7). Only the keys below are known, so a typo can't quietly leave a tool on.
+fn agent(text: &str, md: &Md, ix: &LineIndex, file: &mut FileModel) {
+    let Some(front) = front_checked(md, &["id", "job"], "agent", file) else {
+        return;
+    };
+    let (Some((id, _)), Some((job, job_at))) = (front.scalar("id"), front.scalar("job")) else {
+        return;
+    };
+    let mut bad = |pos: Pos, message: String| {
+        file.issue(Code::BadAgent, pos, message, vec![id.into()]);
+    };
+    const KEYS: [&str; 6] = ["id", "job", "model", "tools", "writes", "time"];
+    for (k, _, pos) in &front.entries {
+        if !KEYS.contains(&k.as_str()) {
+            let keys = KEYS.join(", ");
+            bad(
+                *pos,
+                format!("{k} isn't something an agent has. Use {keys}."),
+            );
+        }
+    }
+    if !AgentData::JOBS.contains(&job) {
+        let jobs = AgentData::JOBS.join(", ");
+        bad(job_at, format!("{job} isn't a job. Use one of {jobs}."));
+    }
+    // `tools: []` turns them all off, which isn't the same as saying nothing.
+    let tools = front
+        .get("tools")
+        .map(|_| front.list("tools").unwrap_or_default());
+    for (t, pos) in tools.iter().flatten() {
+        if !AgentData::TOOLS.contains(&t.as_str()) {
+            let all = AgentData::TOOLS.join(", ");
+            bad(
+                *pos,
+                format!("{t} isn't a tool an agent can have. Use {all}."),
+            );
+        }
+    }
+    let seconds = front.scalar("time").and_then(|(t, pos)| {
+        let s = AgentData::seconds(t);
+        if s.is_none() {
+            bad(pos, format!("{t} isn't a time. Write it like 45m or 2h."));
+        }
+        s
+    });
+    let names = |l: Vec<(String, Pos)>| l.into_iter().map(|(s, _)| s).collect::<Vec<_>>();
+    let says_from = md.title().map_or(md.body_start, |h| h.range.end);
+    file.nodes.push(Node {
+        kind: NodeKind::Agent,
+        id: id.into(),
+        title: md.title().map(|h| h.text.clone()),
+        summary: None,
+        file: file.path.clone(),
+        span: whole(text, ix),
+        data: NodeData::Agent(AgentData {
+            job: job.to_owned(),
+            model: front.scalar("model").map(|(m, _)| m.to_owned()),
+            tools: tools.map(names),
+            writes: front.list("writes").map(names).unwrap_or_default(),
+            seconds,
+            says: text.get(says_from..).unwrap_or("").trim().to_owned(),
         }),
     });
 }

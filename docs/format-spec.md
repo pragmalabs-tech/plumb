@@ -23,6 +23,7 @@ intent/
   features/*.md     one feature per file, containing its specs
   decisions/*.md    one decision per file: the question, the options, the choice
   ideas/*.md        one idea per file, in the words it was said
+  agents/*.md       one agent per file: its job, model, tools and limits
   designs/*.html    one design per file
   designs/system/   tokens.css, components.js, one HTML page per component
 ```
@@ -72,6 +73,19 @@ Idea file (in `ideas/`):
 | `dropped` | no | why it was dropped |
 
 Everything under the frontmatter is the idea, kept as it was said.
+
+Agent file (in `agents/`):
+
+| Key | Required | Meaning |
+|---|---|---|
+| `id` | yes | `UPPER-KEBAB`, unique across the repo; `AGENT-` by convention |
+| `job` | yes | `builder`, `validator` or `master` |
+| `model` | no | the model, as Claude Code names it |
+| `tools` | no | the Claude Code tools it has, and no others |
+| `writes` | no | folders outside its copy of the repo that its commands may write to, such as a package cache |
+| `time` | no | its time limit for one feature, like `45m` or `2h` |
+
+The text under the title is told to the agent beside its job. No other key is allowed.
 
 Decision file (in `decisions/`, frontmatter required):
 
@@ -294,6 +308,7 @@ Each issue has a stable `code`, a severity, a position, a one-sentence message t
 | `bad-check` | error | A `Checked by:` that isn't one of the four forms |
 | `no-check` | error | A spec that is agreed and not yet built has no `Checked by:` |
 | `needs-circle` | error | Features that name each other in `needs:` in a circle. One issue per circle |
+| `bad-agent` | error | An agent file with a key, job, tool or time that isn't known |
 | `old-layout` | error | The intent folder is in the v0.1 layout (`why/`, `what/`). It replaces every other issue (§11.22) |
 
 To silence one issue, put `<!-- intent: ignore <code> -->` on the line above it (in Markdown or HTML). Ignored issues are still listed in JSON, with `"ignored": true`.
@@ -372,3 +387,5 @@ These close gaps found by checking the spec against `examples/shopfront`. Each o
 26. **Checks** (CHECKED-1..3). A test or screenshot name is one word; a command is the rest of the line, with backticks around it dropped. `no-check` looks at specs whose status is `agreed` or any status before `built`, so ideas and specs built before checks existed are left alone; `plumb plan` ends with how many built or live specs name no check. A line that can't be read gives `bad-check` only. Nothing runs the checks yet.
 27. **Stages** (STAGES-1..3). A feature's `stage` is worked out, never typed. With no specs it is `idea`. Otherwise, looking at its specs that aren't retired: `done` when every one is `built` or later; `discussion` when any is before `agreed`; else `decided` when something is in the way, or `ready`. In the way are: a feature in its `needs:` that isn't done, a spec in another feature that one of its unbuilt specs `Needs` and that isn't built, and an error (not ignored) on one of its unbuilt specs. `waits_for` in the graph lists them, or the specs not agreed yet. `plumb next` orders the ready features by the most important mission among their goals, then by how many unfinished features wait for them, then by the day their last spec was agreed, then by ID.
 28. **Ideas** (INBOX-1, INBOX-2). An idea waits, with `stage: idea` in the graph, until it has `became:` or `dropped:`; with both, `became:` counts. Its words are never linted: a `#word` or a link in them makes no edge and no `broken-link`. `goal:` gives a `mentions` edge, not `serves`, so a goal with only ideas is still an `orphan-goal`. `plumb plan` lists the ideas that wait.
+29. **Agents** (RUN-7). An agent with no file, or a key left out, has Plumb's default: the Builder has `Read`, `Edit`, `Write`, `Bash`, `Glob` and `Grep`, the others only read, and each has two hours. `tools: []` turns every tool off. Unlike other files, an unknown key is an issue, so that a typo can't quietly leave a tool on. Agents are read from `main` as it was when the build began.
+30. **Answers** (RUN-5). `plumb answer` adds the line `- Answer: WORDS (asked: QUESTION)` after the spec's last field. It is an unknown field, so it is kept and shown and never linted, except that an ID written with `#` in it must exist.

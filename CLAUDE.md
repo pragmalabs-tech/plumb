@@ -24,6 +24,7 @@ Milestones M1 to M6 in `docs/v1-scope.md`, one at a time. M1 (core + CLI) has no
 crates/
   plumb-core/   parse, model, link, lint, patch. No UI, no GPUI, no threads
   plumb-cli/    binary `plumb`: lint, graph --json, show <ID>, status <ID>
+  plumb-run/    the factory: copies of the repo, the worker, `claude`. No UI
   plumb-ui/     theme + primitives on GPUI. Never depends on plumb-core
   plumb-term/   terminal widget. Never depends on plumb-core
   plumb-app/    the desktop app, joins everything

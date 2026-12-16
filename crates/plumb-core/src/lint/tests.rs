@@ -1036,3 +1036,35 @@ mod ideas {
         );
     }
 }
+
+/// RUN-7, the file half: what an agent file says, and one issue for each thing it can't say.
+#[test]
+fn agent_files_are_read() {
+    use crate::model::NodeData;
+    const A: &str = "intent/agents/b.md";
+    let file = |front: &str| format!("---\nid: B\njob: builder\n{front}---\n\n# B\n\nBe brief.\n");
+    let ok = file("model: opus\ntools: [Read, Bash]\nwrites: [~/.cargo]\ntime: 45m\n");
+    let files = repo(OK_WHAT, "", &[(A, &ok)]);
+    assert_eq!(issues(&files), vec![]);
+    let pairs: Vec<_> = files
+        .iter()
+        .map(|(p, t)| (p.as_str(), t.as_str()))
+        .collect();
+    let ws = Workspace::in_memory(&pairs);
+    let Some(NodeData::Agent(a)) = ws.graph().node("B").map(|n| &n.data) else {
+        panic!("no agent")
+    };
+    assert_eq!(a.tools.as_deref().unwrap(), ["Read", "Bash"]);
+    assert_eq!((a.seconds, a.says.as_str()), (Some(2700), "Be brief."));
+    for (bad, col) in [
+        ("tols: [Read]\n", 7),
+        ("tools: [Read, Telnet]\n", 15),
+        ("time: soon\n", 7),
+    ] {
+        assert_eq!(
+            issues(&repo(OK_WHAT, "", &[(A, &file(bad))])),
+            vec![(Code::BadAgent, A.into(), 4, col)],
+            "{bad}"
+        );
+    }
+}

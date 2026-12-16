@@ -1,10 +1,16 @@
-//! Reads the intent as it was at a version in git, without touching the checkout (STEER-2).
+//! Every use of git: reading the intent at a version (STEER-2), and each build's own copy of
+//! the repo (RUN-2).
 
 use std::io::Write;
 use std::path::Path;
 use std::process::{Command, Stdio};
 
 use plumb_core::{Code, Config, Workspace};
+
+/// Runs git and gives its output without the last line end.
+pub fn text(repo: &Path, args: &[&str]) -> Result<String, String> {
+    git(repo, args).map(|o| String::from_utf8_lossy(&o).trim_end().to_owned())
+}
 
 fn git(repo: &Path, args: &[&str]) -> Result<Vec<u8>, String> {
     let out = Command::new("git")
@@ -16,7 +22,9 @@ fn git(repo: &Path, args: &[&str]) -> Result<Vec<u8>, String> {
     if out.status.success() {
         Ok(out.stdout)
     } else {
-        Err(String::from_utf8_lossy(&out.stderr).trim().to_owned())
+        // A merge conflict is told on stdout, everything else on stderr.
+        let said = [out.stderr, out.stdout].concat();
+        Err(String::from_utf8_lossy(&said).trim().to_owned())
     }
 }
 
@@ -118,4 +126,86 @@ pub fn workspace_at(repo: &Path, rev: &str) -> Result<Workspace, String> {
         ));
     }
     Ok(ws)
+}
+
+/// The branch that builds start from and Accept merges into.
+pub fn main_branch(repo: &Path) -> Result<&'static str, String> {
+    ["main", "master"]
+        .into_iter()
+        .find(|b| {
+            let name = format!("refs/heads/{b}");
+            git(repo, &["show-ref", "--verify", "--quiet", &name]).is_ok()
+        })
+        .ok_or_else(|| "this repo has no main branch".to_owned())
+}
+
+pub fn sha(repo: &Path, rev: &str) -> Result<String, String> {
+    text(
+        repo,
+        &[
+            "rev-parse",
+            "--verify",
+            "--end-of-options",
+            &format!("{rev}^{{commit}}"),
+        ],
+    )
+}
+
+/// A clone rather than a worktree: a worktree shares its branches and its stash with the
+/// owner's checkout, so a careless command in it could move `main`. The clone has no remote,
+/// so nothing in it can push.
+pub fn copy(repo: &Path, branch: &str, to: &Path) -> Result<(), String> {
+    let (from, dest) = (repo.display().to_string(), to.display().to_string());
+    git(
+        repo,
+        &["clone", "-q", "--local", "--branch", branch, &from, &dest],
+    )?;
+    git(to, &["remote", "remove", "origin"])?;
+    for key in ["user.name", "user.email"] {
+        if let Ok(v) = text(repo, &["config", key]) {
+            git(to, &["config", key, &v])?;
+        }
+    }
+    Ok(())
+}
+
+/// Puts the copy's branch into the owner's repo. Only the branch: no file of the checkout, and
+/// nothing is checked out.
+pub fn publish(repo: &Path, copy: &Path, branch: &str) -> Result<(), String> {
+    let both = format!("+refs/heads/{branch}:refs/heads/{branch}");
+    let from = copy.display().to_string();
+    git(
+        repo,
+        &[
+            "fetch",
+            "-q",
+            "--no-tags",
+            "--no-write-fetch-head",
+            &from,
+            &both,
+        ],
+    )
+    .map(drop)
+}
+
+/// Brings the owner's `main` into the copy's branch, and gives the commit it was at.
+pub fn take_main(repo: &Path, copy: &Path, main: &str) -> Result<String, String> {
+    let from = repo.display().to_string();
+    let r = format!("refs/heads/{main}");
+    git(copy, &["fetch", "-q", "--no-tags", &from, &r])?;
+    let at = sha(copy, "FETCH_HEAD")?;
+    if let Err(e) = git(copy, &["merge", "-q", "--no-edit", &at]) {
+        let _ = git(copy, &["merge", "--abort"]);
+        return Err(format!("{main} can't be brought into the build: {e}"));
+    }
+    Ok(at)
+}
+
+/// Commits whatever is left in the copy, if anything is.
+pub fn commit_rest(copy: &Path, message: &str) -> Result<(), String> {
+    if text(copy, &["status", "--porcelain"])?.is_empty() {
+        return Ok(());
+    }
+    git(copy, &["add", "-A"])?;
+    git(copy, &["commit", "-q", "-m", message]).map(drop)
 }

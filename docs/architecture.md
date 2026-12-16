@@ -22,6 +22,7 @@ Cargo.toml                 workspace, shared deps, release profile
 crates/
   plumb-core/              parse · model · link · lint · patch. Pure Rust, no UI, no threads, no I/O except `load`
   plumb-cli/               binary `plumb`: lint, graph, show, status
+  plumb-run/               the factory: one copy of the repo, one worker and one `claude` per build. No UI
   plumb-ui/                design system on GPUI: theme tokens, primitives, rich text, hover card. No intent types
   plumb-term/              terminal widget: PTY + grid on alacritty_terminal, drawn with GPUI. No intent types
   plumb-web/               the system web view (WKWebView) for design previews. No GPUI, no intent types; the only crate allowed `unsafe`
@@ -36,6 +37,8 @@ docs/  design/
 ```mermaid
 flowchart LR
   cli[plumb-cli] --> core[plumb-core]
+  cli --> run[plumb-run]
+  run --> core
   app[plumb-app] --> core
   app --> ui[plumb-ui]
   app --> term[plumb-term]
@@ -45,6 +48,16 @@ flowchart LR
 - `plumb-core` depends on no other Plumb crate and never on GPUI. CI enforces this: `cargo tree -p plumb-core -e normal | grep -q gpui` fails the build.
 - `plumb-ui`, `plumb-term` and `plumb-web` never depend on `plumb-core`. They take plain data (strings, ranges, colours) and callbacks. The app maps domain data to UI data in one place (`plumb-app/src/present.rs`).
 - Only `plumb-ui`, `plumb-term` and `plumb-app` touch GPUI, so GPUI's frequent breaking changes stay inside three crates.
+
+### plumb-run
+
+`plumb run` picks a feature, makes the copy and starts a **worker** (`plumb run-worker`, its own process group), then only watches it. The worker starts `claude -p`, reads its event stream and writes `run.json` after each step, so `plumb runs`, `plumb stop` and later the app need nothing but that file.
+
+- **The copy is a clone, not a worktree.** A worktree shares branches and the stash with the owner's checkout, so a careless command in it could move `main`. The clone's remote is removed, so nothing in it can push.
+- **Runs are kept in** `~/Library/Application Support/Plumb/runs/` and copies in `~/.plumb/builds/`, because many build tools fail in a path with a space. `PLUMB_STATE_DIR` moves both.
+- **What an agent can't do is set on the command line:** only its own tools are offered (and checked against what Claude Code says it has), only the project's settings are read, commands run in Claude Code's sandbox with no way out, and nothing can ask for permission. Claude Code calls that sandbox a guard against mistakes, not a security boundary.
+- **Processes** are found with `ps` and ended with `kill`, because unsafe code is forbidden. Each is remembered with its start time, so a number used again after a restart is never mistaken for ours.
+- **Tests** use a script in place of `claude` that plays a recorded session (`crates/plumb-cli/tests/factory.rs`).
 
 ## 4. plumb-core
 
@@ -145,7 +158,7 @@ Each one is here because writing it ourselves would be bigger or riskier.
 | `pulldown-cmark` (no default features) | core | CommonMark + GFM tables with byte offsets |
 | `saphyr` | core | YAML 1.2 with node positions (`MarkedYaml`), needed for edge positions in frontmatter (`goals: [GROW-ORDERS]` → col 9). `serde_yaml` is archived |
 | `sha2` | core | `Source hash` |
-| `serde`, `serde_json` | core, cli | the model and `--json` |
+| `serde`, `serde_json` | core, cli, run | the model, `--json`, and the record of each run |
 | `toml` | core | `intent.toml` |
 | `lexopt` | cli | Four subcommands do not need clap. Saves ~0.5 MB and compile time. *Changes CLAUDE.md's "clap"; recorded here* |
 | *none*: hand-written HTML scanner | core | Designs only need tags, attributes, comments and text. About 200 lines in `html.rs` replace `html5ever` and its ~10 crates, and give exact columns where html5ever gives only lines |

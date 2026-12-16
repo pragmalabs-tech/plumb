@@ -19,6 +19,19 @@ pub struct Config {
     pub lint: BTreeMap<String, String>,
     /// Folders of docs to list and read, repo-relative (DOCS-1, format-spec §8).
     pub docs: Vec<String>,
+    /// How to run the checks that specs name (VERIFY-1).
+    pub checks: Checks,
+}
+
+/// `[checks]`: `{name}` is the test or screenshot a spec names.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Checks {
+    pub test: Option<String>,
+    /// Text the output must have for the test to have run and passed; `{name}` alone when not
+    /// given. Most test tools succeed when no test has the name, so success isn't enough.
+    pub test_passed: Option<String>,
+    pub shot: Option<String>,
 }
 
 impl Default for Config {
@@ -29,6 +42,7 @@ impl Default for Config {
             evidence: BTreeMap::new(),
             lint: BTreeMap::new(),
             docs: vec!["docs".into()],
+            checks: Checks::default(),
         }
     }
 }
@@ -40,6 +54,7 @@ struct Raw {
     evidence: Option<BTreeMap<String, String>>,
     lint: Option<BTreeMap<String, String>>,
     docs: Option<Vec<String>>,
+    checks: Option<Checks>,
 }
 
 impl Config {
@@ -56,6 +71,7 @@ impl Config {
         if let Some(e) = raw.evidence {
             c.evidence.extend(e);
         }
+        c.checks = raw.checks.unwrap_or_default();
         if let Some(d) = raw.docs {
             c.docs = d
                 .iter()

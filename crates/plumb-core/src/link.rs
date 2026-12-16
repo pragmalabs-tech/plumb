@@ -191,7 +191,8 @@ pub fn build(
             | NodeKind::Rule
             | NodeKind::Decision
             | NodeKind::Mission
-            | NodeKind::Idea => &mut index.ids,
+            | NodeKind::Idea
+            | NodeKind::Agent => &mut index.ids,
             NodeKind::Design => &mut index.designs,
             NodeKind::Component => &mut index.components,
             NodeKind::Journey => &mut index.journeys,

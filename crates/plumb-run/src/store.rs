@@ -1,0 +1,217 @@
+//! What is known about each run, kept outside the repo next to the app's layout state
+//! (docs/factory.md). One folder per run: `run.json`, the owner's words and the logs.
+
+use std::fs::File;
+use std::path::{Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use serde::{Deserialize, Serialize};
+
+use crate::{git, proc};
+
+pub fn now() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs())
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Phase {
+    Build,
+    /// Handed over by the Builder.
+    Accept,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase", tag = "is")]
+pub enum State {
+    Working,
+    /// The Builder needs a what or a why from the owner (RUN-5).
+    Asks(Question),
+    /// The plan's usage limit is reached; work goes on at `until` (RUN-6).
+    Paused {
+        until: u64,
+    },
+    /// By the owner.
+    Stopped,
+    TimeUp,
+    /// The branch moves the goalposts (RUN-3).
+    Refused {
+        why: String,
+    },
+    /// `claude` ended without an answer, more than once.
+    Broke {
+        why: String,
+    },
+    /// Nothing more for an agent to do: the owner is next.
+    Waiting,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Question {
+    pub spec: String,
+    pub question: String,
+    pub suggestion: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Run {
+    pub feature: String,
+    pub title: String,
+    /// 1 for the feature's first run.
+    pub n: u32,
+    pub phase: Phase,
+    pub state: State,
+    /// What the agent is doing now.
+    pub step: String,
+    /// The commit of `main` that the branch has in it. Specs, agents and checks are read there.
+    pub base: String,
+    pub started: u64,
+    /// Seconds worked before the current stretch.
+    pub worked: u64,
+    /// When the current stretch began, while an agent works.
+    pub since: Option<u64>,
+    /// When the agent was last heard from. After a crash, the stretch ended here.
+    pub heard: u64,
+    /// `worked` when the time limit last began: going on by hand gives it the full time again.
+    pub limit_from: u64,
+    /// Claude Code's own session, to go on with instead of starting over.
+    pub session: Option<String>,
+    /// What the Builder is told next, beside the specs.
+    pub tell: Vec<String>,
+}
+
+impl Run {
+    pub fn name(&self) -> String {
+        format!("{}.{}", self.feature, self.n)
+    }
+
+    pub fn branch(&self) -> String {
+        format!("plumb/{}", self.feature)
+    }
+
+    pub fn seconds(&self) -> u64 {
+        self.worked + self.since.map_or(0, |s| now().saturating_sub(s))
+    }
+
+    /// Closes a stretch of work that took `seconds`.
+    pub fn rest(&mut self, state: State, seconds: u64) {
+        self.worked += seconds;
+        self.since = None;
+        self.state = state;
+    }
+}
+
+/// The runs of one repo.
+pub struct Store {
+    pub repo: PathBuf,
+    runs: PathBuf,
+    copies: PathBuf,
+}
+
+impl Store {
+    pub fn open(path: &Path) -> Result<Store, String> {
+        let repo = path
+            .canonicalize()
+            .map_err(|e| format!("{}: {e}", path.display()))?;
+        let top = git::text(&repo, &["rev-parse", "--show-toplevel"])
+            .map_err(|_| format!("{} isn't a git repo", repo.display()))?;
+        if Path::new(&top).canonicalize().ok().as_ref() != Some(&repo) {
+            return Err(format!("agents need the top folder of the repo, {top}"));
+        }
+        let name = repo.file_name().unwrap_or_default().to_string_lossy();
+        let hash = plumb_core::foundation::short_hash(&repo.display().to_string());
+        let key = format!("{name}-{hash}");
+        let (runs, copies) = folders()?;
+        let store = Store {
+            runs: runs.join(&key),
+            copies: copies.join(&key),
+            repo,
+        };
+        for d in [&store.runs, &store.copies] {
+            std::fs::create_dir_all(d).map_err(|e| format!("{}: {e}", d.display()))?;
+        }
+        Ok(store)
+    }
+
+    /// Held while a run is chosen and started, so two can't start at once.
+    pub fn lock(&self) -> Result<File, String> {
+        let p = self.runs.join("lock");
+        let f = File::create(&p).map_err(|e| format!("{}: {e}", p.display()))?;
+        f.lock().map_err(|e| format!("{}: {e}", p.display()))?;
+        Ok(f)
+    }
+
+    /// Where a run keeps its record and logs.
+    pub fn dir(&self, run: &Run) -> PathBuf {
+        self.runs.join(run.name())
+    }
+
+    /// The feature's own copy of the repo.
+    pub fn copy(&self, feature: &str) -> PathBuf {
+        self.copies.join(feature)
+    }
+
+    /// Every run, the oldest first.
+    pub fn all(&self) -> Vec<Run> {
+        let dirs = std::fs::read_dir(&self.runs).into_iter().flatten();
+        let mut out: Vec<Run> = dirs
+            .flatten()
+            .filter_map(|d| self.load(&d.file_name().to_string_lossy()).ok())
+            .collect();
+        out.sort_by(|a, b| (a.started, &a.feature, a.n).cmp(&(b.started, &b.feature, b.n)));
+        out
+    }
+
+    pub fn load(&self, name: &str) -> Result<Run, String> {
+        let p = self.runs.join(name).join("run.json");
+        let text = std::fs::read_to_string(&p).map_err(|e| format!("{}: {e}", p.display()))?;
+        serde_json::from_str(&text).map_err(|e| format!("{}: {e}", p.display()))
+    }
+
+    /// Written beside and moved into place, so a crash never leaves half a record.
+    pub fn save(&self, run: &Run) -> Result<(), String> {
+        let d = self.dir(run);
+        let (tmp, p) = (d.join("run.json.new"), d.join("run.json"));
+        std::fs::create_dir_all(&d)
+            .and_then(|()| std::fs::write(&tmp, serde_json::to_vec_pretty(run)?))
+            .and_then(|()| std::fs::rename(&tmp, &p))
+            .map_err(|e| format!("{}: {e}", p.display()))
+    }
+
+    /// The latest run of a feature.
+    pub fn of(&self, feature: &str) -> Option<Run> {
+        self.all().into_iter().rev().find(|r| r.feature == feature)
+    }
+
+    /// The process that works on a run, and all it has started.
+    pub fn processes(&self, run: &Run) -> proc::Seen {
+        let d = self.dir(run);
+        let mut seen = proc::load(&d.join("worker"));
+        seen.extend(proc::load(&d.join("pids")));
+        seen
+    }
+
+    pub fn is_live(&self, run: &Run) -> bool {
+        proc::load(&self.dir(run).join("worker"))
+            .iter()
+            .any(|(p, s)| proc::started(*p).as_ref() == Some(s))
+    }
+}
+
+/// The folders for runs and for copies. A copy isn't next to the runs on a Mac, because many
+/// build tools fail in a path with a space, as in "Application Support".
+fn folders() -> Result<(PathBuf, PathBuf), String> {
+    let var = |k: &str| std::env::var_os(k).map(PathBuf::from);
+    if let Some(d) = var("PLUMB_STATE_DIR") {
+        return Ok((d.join("runs"), d.join("builds")));
+    }
+    let home = var("HOME").ok_or("HOME isn't set")?;
+    let state = if cfg!(target_os = "macos") {
+        home.join("Library/Application Support/Plumb")
+    } else {
+        var("XDG_STATE_HOME").map_or_else(|| home.join(".local/state/plumb"), |x| x.join("plumb"))
+    };
+    Ok((state.join("runs"), home.join(".plumb/builds")))
+}

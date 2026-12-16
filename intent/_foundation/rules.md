@@ -10,9 +10,9 @@ What every Plumb spec must respect. Each rule comes from a section of the docs, 
 - **RULE-TOLERANT** One bad file never stops the rest from being read; its problem becomes an issue with a position.
   - Source: docs/format-spec.md#10-what-the-parser-must-guarantee
   - Source hash: 49c2502
-- **RULE-LOCAL-WRITES** Plumb writes only files under `intent/`, only when the person saves or approves, and never commits or pushes.
+- **RULE-LOCAL-WRITES** In the owner's checkout, Plumb writes only under `intent/`, and only when the owner saves, approves or answers; agents commit only on their own branch in their own copy of the repo; and nothing is ever pushed.
   - Source: docs/v1-scope.md#decided-defaults
-  - Source hash: d4694c7
+  - Source hash: 2537f47
 - **RULE-ONE-RESULT** Every control has exactly one result, written in the scope doc before it is built.
   - Source: docs/v1-scope.md#every-control-and-what-it-does
   - Source hash: eb7a3ba
@@ -36,13 +36,13 @@ What every Plumb spec must respect. Each rule comes from a section of the docs, 
   - Source hash: ae8a85e
 - **RULE-UI-APART** The look and the terminal know nothing about intent, so other views and other apps can reuse them.
   - Source: docs/architecture.md#dependency-direction
-  - Source hash: 87d1242
+  - Source hash: ad5aebe
 - **RULE-FEW-DEPS** Every dependency is listed with the reason it earns its place; anything else is written in a few lines or left out.
   - Source: docs/architecture.md#6-dependencies
-  - Source hash: ed36f31
+  - Source hash: 2e8a4d4
 - **RULE-FIX-SUGGESTED** Every issue, in any repo, comes with a suggested fix from the fix guide, the same in the command line, the app and the prompt for Claude.
   - Source: docs/fix-guide.md#fix-guide
-  - Source hash: 9dce058
+  - Source hash: 9ad601d
 - **RULE-SAFE-FIX** A suggested fix follows the format's writing rules: edit in place, retire rather than delete, never reuse a number, never touch files outside intent.
   - Source: docs/format-spec.md#9-writing-rules-for-people-and-agents
   - Source hash: 468a521

@@ -503,3 +503,22 @@ Read these features and say which need is the weakest, with the reason, or which
 Files: {{files}}
 {{rules}}
 ```
+
+## bad-agent
+
+**Means:** an agent's file has a key, a job, a tool or a time that Plumb doesn't know, so the agent wouldn't run as you meant.
+
+**Fix:** Correct the name, or remove the line to use Plumb's default.
+
+Ways to fix:
+1. Look for a typo: tools are written as Claude Code names them, like `Read` or `Bash`.
+2. If the setting is about what the agent should do, write it as text under the title instead.
+
+Never: turn on a tool only to make the issue go away.
+
+```text
+{{message}}
+Read the agent's file and say what was meant. Show me the corrected line before you edit, and don't give the agent more tools than it had.
+Files: {{files}}
+{{rules}}
+```

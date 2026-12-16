@@ -10,6 +10,7 @@ Every release of Plumb, newest first. Versions follow [semantic versioning](http
 
 ### Added
 
+- **Agents build what is ready.** `plumb run` starts the Claude Code CLI on the first feature in `plumb next`, in its own copy of the repo, so your checkout never changes. `plumb runs` shows how it goes, `plumb stop` ends it and keeps the branch, and `plumb answer` puts your answer to its question in the spec and lets it go on. It refuses a branch that changes an agreed spec, its check or the ledger; it has a time limit, waits out your plan's usage limit, and goes on after a crash. Set up its model, tools and time in `intent/agents/` (RUN-1..7; new code `bad-agent`).
 - Ideas live in `intent/ideas/`, one file each, in the words they were said. `plumb plan` lists the ones still waiting; `became:` or `dropped:` says how one ended (INBOX-1, INBOX-2).
 - A feature can say which features must be done before it, with `needs:`. Its stage (Idea, Discussion, Decided, Ready or Done) is worked out from its files and shown by `plumb show` and `plumb graph --json`. `plumb next` lists what to build next and why, then what the others wait for (STAGES-1..3; new code `needs-circle`).
 - `plumb diff A..B` lists what changed in the intent between two versions in git: specs added, changed and retired, status moves, decisions and notes (STEER-2).
