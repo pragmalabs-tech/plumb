@@ -39,8 +39,8 @@ Design links in v1 open the HTML file in the system browser. That's enough to pr
 ```
 
 - **Look**: Zed, not a web page. Dark, quiet chrome, 12–13 px Inter for UI, JetBrains Mono for code and IDs, and a serif (Source Serif 4) only for rendered prose. Colours are in `design/README.md`.
-- **Right dock**: a tab strip with two tabs. The first is the current view's panel (Links on Read, Intent on Source, Selected on Tree, Fix with Claude on Issues, Set up on Agents). The second is always **Terminal**. Board has no panel, so there the dock shows only when the terminal is open. The terminal is one session that persists across views; switching tabs or views never kills it.
-- **View switcher**: Read · Tree · Issues N · Designs (⌘1 to ⌘4) · Board · Agents.
+- **Right dock**: a tab strip with two tabs. The first is the current view's panel (Links on Read, Intent on Source, Selected on Tree, Fix with Claude on Issues, Set up on Agents). The second is always **Terminal**. Project and Board have no panel, so there the dock shows only when the terminal is open. The terminal is one session that persists across views; switching tabs or views never kills it.
+- **View switcher**: Read · Tree · Issues N · Designs · Project (⌘1 to ⌘5) · Board · Agents.
 
 ## Every control and what it does
 
@@ -141,6 +141,27 @@ The prompts come from `docs/fix-guide.md`, one section per issue code. The engin
 | **New design** on a spec that needs one | Writes `intent/designs/<spec-id>.html` with the design header and one state linked to the spec, then opens it in Source |
 | Picture on a card | Made by Quick Look from the HTML and cached in `~/Library/Caches/Plumb/`. The state names stand in while it is made, and on Linux |
 
+### Project view (M17, PROJECT-1 to PROJECT-6)
+
+One graph: the vision, its missions in order, their goals, and the features that serve them, each once, under the first goal it serves. What serves nothing hangs at the end. It looks like `design/factory/project.png`, and `design/README.md` lists what differs. Each kind has its own colour and column, a box is as tall as its whole name needs, and what holds others is beside the middle of them. Goals and missions say how many of their features are done. Each feature has its stage, the one `plumb show` gives, in words and in the colour of whose turn it is: yours (Discussion, Accept, and anything that asks you), an agent's (Ready, Executing, Checking), waiting (Idea, Decided) or done. Under its name are its first specs, each "proven" when it's built or the feature is in Accept, else "not yet". With no feature chosen, arrows on the right go from each feature that isn't done to the ones that wait for it. It's read from the same files as Board, as often.
+
+| Control | Result |
+|---|---|
+| Node | Click chooses it. Double-click, or Enter when it's chosen, opens its file in Read |
+| A chosen feature | Lines go to each feature it needs, around the left, and from each one that needs it, around the right. No other lines show, and the rest steps back. The bar above names them. A needed feature that is behind "… more" takes the place of one that isn't joined to it |
+| Click on the background, Esc | Chooses nothing, so the lines are again what holds what, and what waits for what |
+| … 14 more | Ends a goal with more than 6 features, and says how many are in each stage: the 6 are yours first, then an agent's, waiting and done. Click, or Enter when it's chosen, opens the list of all of them beside the graph. The goal has the white border then, and the graph makes room so that it, its mission and the vision are in view |
+| List: search | Keeps the features whose ID, title or stage has the words. Enter opens the chosen one, or the first |
+| List: a stage | Keeps the features in that stage. All shows every stage |
+| List: a feature | Click, ↑ or ↓ chooses it in the graph. Double-click opens its file in Read |
+| List: Close, Esc | Closes the list |
+| ↑ ↓ ← → | Chooses the node above or below, the one it's under, or the first one under it, and brings it into view |
+| Drag, scroll | Moves the graph |
+| ⌘ scroll, pinch, − and + (also as keys) | Zooms out or in. When words would be too small to read, only the colours show |
+| Fit, 0 | Shows all of it, or as much as fits at the smallest zoom |
+| The vision, chosen | Opens its missions in order beside the graph, each with ↑ and ↓. Close or Esc chooses nothing, so it closes |
+| ↑ ↓ on a mission or in that list, ⌥↑ ⌥↓ when it's chosen | Moves it one place in `intent/vision.md` and commits that on `main`, so the next pick follows it. Nothing else in the file changes, and a build that is running goes on. When it can't be committed (another branch is checked out, or the file has changes of its own) nothing changes, and the bar above says why. In a folder that isn't a git repo it's only written |
+
 ### Board view (M17, BOARD-1 to BOARD-3)
 
 A column for each stage, Idea to Done, with how many it has. Each feature and each waiting idea is in one of them, the one `plumb show` gives. It's read twice a second from the same files as `plumb show`, and whenever a file in `intent/` changes.
@@ -208,7 +229,7 @@ One look everywhere (`plumb_ui::Menu`): placed at the click and kept inside the 
 | ⌘O | Open repo folder |
 | ⌘P | Quick open by file name or ID (`CHECKOUT-5` jumps to the spec) |
 | ⌘/ | Rendered ↔ Source |
-| ⌘1 / ⌘2 / ⌘3 | Read / Tree / Issues |
+| ⌘1 / ⌘2 / ⌘3 / ⌘4 / ⌘5 | Read / Tree / Issues / Designs / Project |
 | ⌃` | Terminal |
 | ⌘⇧I | Insert context into the terminal |
 | ⌘S | Save |
@@ -222,6 +243,6 @@ These were open questions. They're decided now so the work isn't blocked; change
 - **Specs** live only inside feature files, under `## Specs`. There are no standalone spec files.
 - **Status** is read only from the ledger. In v1 the app reads it and lints it, but never writes it.
 - **Evidence** forms are `review PR #N`, `PR #N` and `deploy #N`. They're checked against the status for shape only; GitHub isn't called in v1.
-- **The app writes** only files under `intent/` that the person edits in Source. Fix with Claude edits on a branch. The app commits only when the owner sets up an agent, and only that agent's file; it never pushes.
+- **The app writes** only files under `intent/` that the person edits in Source. Fix with Claude edits on a branch. The app commits only when the owner sets up an agent or moves a mission, and only the agent's file or the vision; it never pushes.
 - **The factory writes** (DEC-ACCEPT-MERGES, RUN-2): each build has its own copy of the repo and its own branch, `plumb/FEATURE`, and commits there. In the owner's checkout only the owner's own words change anything: `plumb answer` commits them to the spec on `main`. The finished branch is put in the owner's repo without checking it out. `plumb accept` merges it into `main` on the owner's yes, adds the ledger rows in a commit of their own, and removes the copy and the branch (ACCEPT-1). Nothing is ever pushed.
 - **Layout state** (open tabs, dock width, folded folders) is the app's own, not the repo's. It is kept per repo in `~/Library/Application Support/Plumb/state.json` (`$XDG_STATE_HOME/plumb` on Linux), never inside the repo.

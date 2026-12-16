@@ -6,11 +6,13 @@ set -euo pipefail
 root=$(cd "$(dirname "$0")/../../.." && pwd)
 bin="$PLUMB_STATE_DIR/bin"
 
-feature() { # ID, title, what it needs, what it does
+feature() { # ID, title, what it needs, what it does, status, day, goal
+    # Another picture can ask for only some of them.
+    case " ${ONLY:-$1} " in *" $1 "*) ;; *) return 0 ;; esac
     cat > "intent/features/$(echo "$1" | tr '[:upper:]' '[:lower:]').md" <<END2
 ---
 id: $1
-goals: [GROW-ORDERS]
+goals: [$7]
 needs: [$3]
 ---
 
@@ -26,12 +28,12 @@ $4
 END2
     echo "| $1-1 | $5 | 2026-12-0$6 | PR #33$6 |" >> intent/_foundation/status.md
 }
-feature STORY "Order history" "" "A customer sees every order they made." agreed 1
-feature TRACK "Track a parcel" "" "A customer sees where their parcel is." agreed 2
-feature GIFT "Gift wrapping" "" "A customer can have an order wrapped." agreed 3
-feature REORDER "Order again" "STORY" "A customer orders the same things again." agreed 4
-feature NOTE "Gift note" "" "A customer adds a note to an order." agreed 5
-feature RECEIPT "Receipts by email" "" "A customer gets a receipt for each order." built 6
+feature STORY "Order history" "" "A customer sees every order they made." agreed 1 FEWER-TICKETS
+feature TRACK "Track a parcel" "" "A customer sees where their parcel is." agreed 2 FEWER-TICKETS
+feature GIFT "Gift wrapping" "" "A customer can have an order wrapped." agreed 3 GROW-ORDERS
+feature REORDER "Order again" "STORY" "A customer orders the same things again." agreed 4 GROW-ORDERS
+feature NOTE "Gift note" "" "A customer adds a note to an order." agreed 5 GROW-ORDERS
+feature RECEIPT "Receipts by email" "" "A customer gets a receipt for each order." built 6 FEWER-TICKETS
 mkdir -p intent/ideas
 n=0
 while read -r words; do
@@ -80,6 +82,7 @@ export PATH="$bin:$PATH"
 echo "\"$plumb\" stop || true" > "$PLUMB_STATE_DIR/after.sh"
 log="$PLUMB_STATE_DIR/run.log"
 for f in SIGNUP STORY; do
+    if [ "$f" = STORY ] && [ ! -f intent/features/story.md ]; then continue; fi
     # It ends without a build to accept, which isn't a success.
     "$plumb" run "$f" >> "$log" 2>&1 || true
 done

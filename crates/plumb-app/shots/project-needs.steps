@@ -1,0 +1,6 @@
+# One feature with two that it needs and two that it unlocks (PROJECT-3).
+view project
+wait 1500
+fit
+choose TRACK
+wait 500

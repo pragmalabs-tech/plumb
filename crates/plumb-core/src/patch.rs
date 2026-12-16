@@ -64,6 +64,30 @@ fn in_frontmatter(text: &str, ix: usize) -> bool {
     false
 }
 
+/// Puts two items of a list in each other's place (PROJECT-6). Each place keeps its own marker, so
+/// a numbered list stays numbered in order, and nothing else in the text changes.
+pub fn swap_items(text: &str, a: Range<usize>, b: Range<usize>) -> Option<String> {
+    let (a, b) = if a.start <= b.start { (a, b) } else { (b, a) };
+    if a.end > b.start {
+        return None;
+    }
+    // The item itself, without its marker or the space after it.
+    let body = |r: &Range<usize>| -> Option<Range<usize>> {
+        let item = text.get(r.clone())?;
+        let digits = item.len() - item.trim_start_matches(|c: char| c.is_ascii_digit()).len();
+        let rest = item
+            .get(digits..)?
+            .strip_prefix(['.', ')', '-', '*', '+'])?;
+        let start = item.len() - rest.trim_start_matches([' ', '\t']).len();
+        Some(r.start + start..r.start + item.trim_end().len())
+    };
+    let (a, b) = (body(&a)?, body(&b)?);
+    let first = text.get(a.clone())?;
+    let second = text.get(b.clone())?;
+    let swapped = replace(text, b, first)?;
+    replace(&swapped, a, second)
+}
+
 /// Sets one key of the frontmatter, and changes only that key's line (AGENTS-2). `None` takes the
 /// key out. A comment after the value stays. Returns `None` when the text has no closed
 /// frontmatter.
@@ -314,6 +338,30 @@ mod tests {
             Some(dos.replace("opus", "haiku"))
         );
         assert_eq!(set_key("# No frontmatter\n", "time", Some("1h")), None);
+    }
+
+    #[test]
+    fn items_change_places_and_keep_the_markers() {
+        let at = |t: &str, s: &str| t.find(s).unwrap();
+        let t = "# V\n\n1. **A** One,\n   and more.\n\n2. **B** Two.\n3. **C** Three.";
+        let (a, b, c) = (at(t, "1."), at(t, "2."), at(t, "3."));
+        assert_eq!(
+            swap_items(t, a..b, b..c).as_deref(),
+            Some("# V\n\n1. **B** Two.\n\n2. **A** One,\n   and more.\n3. **C** Three.")
+        );
+        // The order they're given in doesn't matter, and the last line has no end.
+        assert_eq!(
+            swap_items(t, c..t.len(), b..c).as_deref(),
+            Some("# V\n\n1. **A** One,\n   and more.\n\n2. **C** Three.\n3. **B** Two.")
+        );
+        let dashes = "- **A** One.\r\n- **B** Two.\r\n";
+        assert_eq!(
+            swap_items(dashes, 0..14, 14..28).as_deref(),
+            Some("- **B** Two.\r\n- **A** One.\r\n")
+        );
+        assert_eq!(swap_items(t, a..b, a..c), None);
+        assert_eq!(swap_items(t, 0..3, a..b), None);
+        assert_eq!(swap_items(t, a..b, b..900), None);
     }
 
     #[test]

@@ -23,6 +23,19 @@ pub mod color {
     pub const LINK_UNDERLINE: Rgb = 0x6B7FAF;
     pub const ID: Rgb = 0xF2B28A;
     pub const WARN: Rgb = 0xE8925A;
+    /// Names on a coloured box.
+    pub const TEXT_STRONG: Rgb = 0xF1F2F4;
+    /// Text beside a name, such as a spec's title.
+    pub const TEXT_SOFT: Rgb = 0xC5C9D0;
+    /// A sentence beside a name.
+    pub const TEXT_ASIDE: Rgb = 0xB8BDC7;
+    /// Text beside that, such as a spec's ID.
+    pub const TEXT_QUIET: Rgb = 0xA9AFBA;
+    pub const PROVEN: Rgb = 0x9FD3A8;
+    /// A button that is on.
+    pub const BG_ON: Rgb = 0x3B3F4A;
+    /// What holds what, in a graph.
+    pub const HOLDS: Rgb = 0x5A606B;
 }
 
 /// A pill's colours. The app maps statuses to tones; this crate knows only tones.
@@ -36,6 +49,14 @@ pub enum Tone {
     Neutral,
     /// Issues and clashes.
     Warn,
+    /// Whose turn something is, as `design/factory/` has it. Filled, so it calls the person.
+    Call,
+    /// Someone else is at work.
+    Busy,
+    /// Nothing happens yet.
+    Rest,
+    /// It's finished.
+    Good,
 }
 
 impl Tone {
@@ -47,6 +68,42 @@ impl Tone {
             Tone::Built => (0x2A2140, 0xD6C8F7),
             Tone::Live => (0x1B2A20, 0x9FD3A8),
             Tone::Warn => (0x3A2618, color::WARN),
+            Tone::Call => (color::WARN, color::BG_APP),
+            Tone::Busy => (0x2B4272, 0xD3E2FC),
+            Tone::Rest => (0x3B3F48, 0xE3E5E8),
+            Tone::Good => (0x24482F, 0xBFE8C8),
+        }
+    }
+
+    /// For a dot, which has no words on it.
+    pub const fn dot(self) -> Rgb {
+        match self {
+            Tone::Busy => 0x5B86D6,
+            Tone::Rest => 0x7A808C,
+            Tone::Good => 0x5FA873,
+            Tone::Call => color::WARN,
+            _ => self.colors().1,
+        }
+    }
+}
+
+/// What kind of thing a box or an ID is. The app says which kind has which hue.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Hue {
+    Grey,
+    Purple,
+    Blue,
+    Green,
+}
+
+impl Hue {
+    /// `(background of a box, its ID and heading)`.
+    pub const fn colors(self) -> (Rgb, Rgb) {
+        match self {
+            Hue::Grey => (0x2C2E33, color::TEXT_STRONG),
+            Hue::Purple => (0x2B2340, 0xC3ABF5),
+            Hue::Blue => (0x1B2943, 0x8AB4F8),
+            Hue::Green => (0x142D2D, 0x5CC8C2),
         }
     }
 }

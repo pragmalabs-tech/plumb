@@ -1,0 +1,6 @@
+# A goal with 20 features: 6 in the graph, and the list that "14 more" opens, with all 20
+# (PROJECT-4).
+view project
+wait 1500
+more GROW-ORDERS
+wait 800

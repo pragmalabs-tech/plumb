@@ -30,11 +30,29 @@ pub struct Board {
     /// The project's graph, copied once for each change of its files.
     graph: Option<(u64, Arc<Graph>)>,
     columns: Option<Vec<Column>>,
+    /// Goes up each time the columns change.
+    version: u64,
     /// Why the last look failed.
     unread: Option<String>,
     /// The long columns that show every card.
     whole: BTreeSet<Stage>,
     task: Option<Task<()>>,
+}
+
+impl Board {
+    /// The columns as last seen, with a number that tells them from the ones before.
+    pub fn known(&self) -> Option<(u64, &[Column])> {
+        Some((self.version, self.columns.as_deref()?))
+    }
+
+    /// The repo's runs. None in a folder that has none.
+    pub fn store(&self) -> Option<Arc<Store>> {
+        self.store.clone()
+    }
+
+    pub fn unread(&self) -> Option<String> {
+        self.unread.clone()
+    }
 }
 
 type Seen = (Option<Arc<Store>>, Result<Vec<Column>, String>);
@@ -84,7 +102,7 @@ impl Plumb {
                     .await;
                 let open = this.update(cx, |this, cx| {
                     this.board_seen(seen, cx);
-                    this.view == View::Board
+                    matches!(this.view, View::Project | View::Board)
                 });
                 if !open.unwrap_or(false) {
                     return;
@@ -103,6 +121,7 @@ impl Plumb {
             Err(e) => (b.columns.clone(), Some(e)),
         };
         if b.columns != columns || b.unread != unread {
+            b.version += 1;
             b.columns = columns;
             b.unread = unread;
             cx.notify();

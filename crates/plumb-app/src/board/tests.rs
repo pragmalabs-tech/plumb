@@ -1,111 +1,14 @@
-use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::time::Duration;
 
-use gpui_kit::{
-    Bounds, Entity, Modifiers, MouseButton, Pixels, TestAppContext, VisualTestContext, px,
-};
+use gpui_kit::{Entity, Modifiers, MouseButton, Pixels, TestAppContext, VisualTestContext, px};
 use plumb_run::board::STAGES;
-use plumb_run::store::{Hold, now};
-use plumb_run::{Phase, Question, State};
+use plumb_run::store::now;
+use plumb_run::{Phase, State};
 
 use super::{LONG, Plumb, View};
 use crate::agents::open;
-use crate::testing::{self, app, git, run, settle};
-
-const LEDGER: &str = "intent/_foundation/status.md";
-const NINE: usize = 9;
-
-/// A repo with something in every stage, also the ones that only a run or a hold gives, and more
-/// waiting ideas than a column shows.
-fn repo(name: &str) -> PathBuf {
-    let mut files: Vec<(String, String)> = Vec::new();
-    let mut ledger = "# L\n\n| Spec | Status | Since | Evidence |\n|---|---|---|---|\n".to_owned();
-    // The feature, its needs, and the status of each spec.
-    let features: [(&str, &str, &[&str]); 14] = [
-        ("EMPTY", "", &[]),
-        ("TALK", "", &["agreed", "idea"]),
-        ("ARGUE", "", &["idea", "idea", "idea"]),
-        ("BLOCKED", "FIRST, TALK", &["agreed"]),
-        ("WRONG", "", &["agreed"]),
-        ("HELD", "", &["agreed"]),
-        ("FIRST", "", &["agreed"]),
-        ("SECOND", "", &["agreed"]),
-        ("BUILDS", "", &["agreed"]),
-        ("ASKS", "", &["agreed"]),
-        ("CHECKS", "", &["agreed"]),
-        ("FAILED", "", &["agreed"]),
-        ("PROVEN", "", &["agreed"]),
-        ("OVER", "", &["built"]),
-    ];
-    for (id, needs, specs) in features {
-        let mut text = format!(
-            "---\nid: {id}\ngoals: [G]\nneeds: [{needs}]\n---\n\n# The {id} one\n\nA line.\n\n## Specs\n\n"
-        );
-        for (i, status) in specs.iter().enumerate() {
-            let i = i + 1;
-            text += &format!(
-                "- **{id}-{i}** It works.\n  - Done when: it does.\n  - Checked by: test a\n"
-            );
-            if id == "WRONG" {
-                text += "  - Design: nowhere\n";
-            }
-            if *status != "idea" {
-                ledger += &format!("| {id}-{i} | {status} | 2026-01-0{i} | PR #1 |\n");
-            }
-        }
-        files.push((format!("intent/features/{}.md", id.to_lowercase()), text));
-    }
-    for i in 1..=NINE {
-        files.push((
-            format!("intent/ideas/{i}.md"),
-            format!("---\nid: IDEA-{i}\ndate: 2026-01-0{i}\n---\n\nThought {i}.\n"),
-        ));
-    }
-    for (id, end) in [("IDEA-TAKEN", "became: OVER"), ("IDEA-GONE", "dropped: no")] {
-        files.push((
-            format!("intent/ideas/{id}.md"),
-            format!("---\nid: {id}\ndate: 2026-01-01\n{end}\n---\n\nAnother.\n"),
-        ));
-    }
-    files.push((LEDGER.into(), ledger));
-    let root = testing::repo(&format!("board-{name}"), &files);
-
-    let store = open(&root).unwrap();
-    let mut builds = run("BUILDS", Phase::Build, State::Working);
-    builds.step = "Edit cart.ts".into();
-    builds.since = Some(now() - 10 * 60);
-    let mut checks = run("CHECKS", Phase::Check, State::Working);
-    checks.step = "test a".into();
-    checks.since = Some(now());
-    checks.worked = 0;
-    let asks = State::Asks(Question {
-        question: "Which colour?".into(),
-        ..Question::default()
-    });
-    for r in [
-        builds,
-        checks,
-        run("ASKS", Phase::Build, asks),
-        run("FAILED", Phase::Check, State::Failed),
-        run("PROVEN", Phase::Accept, State::Waiting),
-    ] {
-        store.save(&r).unwrap();
-    }
-    let hold = Hold {
-        why: "It changes the same screen as FIRST.".into(),
-        lifted: false,
-    };
-    store
-        .save_holds(&BTreeMap::from([("HELD".to_owned(), hold)]))
-        .unwrap();
-    root
-}
-
-/// Where something is on the screen, when it's there.
-fn at(cx: &mut VisualTestContext, what: &str) -> Option<Bounds<Pixels>> {
-    cx.debug_bounds(Box::leak(what.to_owned().into_boxed_str()))
-}
+use crate::testing::{LEDGER, NINE, app, at, git, run, settle, stages};
 
 /// The columns on the screen that have this card, by where both are.
 fn columns_of(cx: &mut VisualTestContext, id: &str) -> Vec<&'static str> {
@@ -134,7 +37,7 @@ fn counts(cx: &mut VisualTestContext, want: [(&str, usize); 8]) {
 /// BOARD-1, the screen. That each column is the one `plumb show` gives is checked in plumb-cli.
 #[gpui_kit::test]
 fn every_feature_has_one_column(cx: &mut TestAppContext) {
-    let root = repo("columns");
+    let root = stages("board-columns", |_| "G");
     let (_, cx) = app(&root, View::Board, cx);
     // In order, side by side.
     let lefts: Vec<Pixels> = STAGES
@@ -204,7 +107,7 @@ fn every_feature_has_one_column(cx: &mut TestAppContext) {
 /// BOARD-2.
 #[gpui_kit::test]
 fn cards_say_why(cx: &mut TestAppContext) {
-    let root = repo("says");
+    let root = stages("board-says", |_| "G");
     let (app, cx) = app(&root, View::Board, cx);
     for (id, says) in [
         // Now: the step and the time.
@@ -279,7 +182,7 @@ fn run_file(root: &Path) -> String {
 /// BOARD-3.
 #[gpui_kit::test]
 fn cards_follow_the_run(cx: &mut TestAppContext) {
-    let root = repo("moves");
+    let root = stages("board-moves", |_| "G");
     let (app, cx) = app(&root, View::Board, cx);
     assert_eq!(columns_of(cx, "BUILDS"), ["Executing"]);
 

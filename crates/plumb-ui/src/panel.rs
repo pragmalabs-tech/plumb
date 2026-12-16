@@ -1,0 +1,108 @@
+//! The top of a page beside a view, as in `design/factory/`: the ID in its kind's colour, the
+//! state, the name in the serif, the file, and a button that closes it.
+
+use std::rc::Rc;
+
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::{
+    App, ClickEvent, FontWeight, InteractiveElement, IntoElement, ParentElement, RenderOnce,
+    SharedString, StatefulInteractiveElement, Styled, Window, div, px,
+};
+
+use crate::pill::Pill;
+use crate::theme::theme;
+use crate::tokens::{Hue, Tone, font};
+use crate::{Button, OnClick, tip};
+
+#[derive(IntoElement)]
+pub struct PanelHead {
+    id: SharedString,
+    hue: Hue,
+    title: SharedString,
+    file: SharedString,
+    pill: Option<(SharedString, Tone)>,
+    on_close: Option<OnClick>,
+}
+
+impl PanelHead {
+    pub fn new(
+        id: impl Into<SharedString>,
+        hue: Hue,
+        title: impl Into<SharedString>,
+        file: impl Into<SharedString>,
+    ) -> Self {
+        PanelHead {
+            id: id.into(),
+            hue,
+            title: title.into(),
+            file: file.into(),
+            pill: None,
+            on_close: None,
+        }
+    }
+
+    pub fn pill(mut self, label: impl Into<SharedString>, tone: Tone) -> Self {
+        self.pill = Some((label.into(), tone));
+        self
+    }
+
+    pub fn on_close(mut self, f: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
+        self.on_close = Some(Rc::new(f));
+        self
+    }
+}
+
+impl RenderOnce for PanelHead {
+    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+        let t = theme(cx);
+        let mono = || div().min_w_0().font_family(t.mono_font.clone());
+        div()
+            .flex()
+            .flex_none()
+            .flex_col()
+            .gap(px(6.))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(10.))
+                    .child(
+                        mono()
+                            .truncate()
+                            .text_size(px(13.))
+                            .text_color(t.hue(self.hue).1)
+                            .child(self.id),
+                    )
+                    .children(self.pill.map(|(l, tone)| Pill::new(l, tone).strong()))
+                    .child(div().flex_1())
+                    .when_some(self.on_close, |d, f| {
+                        d.child(
+                            div()
+                                .id("panel-close-tip")
+                                .flex_none()
+                                .tooltip(tip("Close · Esc"))
+                                .child(
+                                    Button::new("panel-close", "✕")
+                                        .ghost()
+                                        .tall(34.)
+                                        .on_click(move |e, w, cx| f(e, w, cx)),
+                                ),
+                        )
+                    }),
+            )
+            .child(
+                div()
+                    .font_family(t.prose_font.clone())
+                    .text_size(px(26.))
+                    .line_height(px(33.))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(self.title),
+            )
+            .child(
+                mono()
+                    .text_size(px(font::MONO_SIZE))
+                    .text_color(t.text_quiet)
+                    .child(self.file),
+            )
+    }
+}

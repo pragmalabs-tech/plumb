@@ -1,4 +1,4 @@
-//! A 24 px button with a 4 px radius.
+//! A button with a 4 px radius, 24 px high unless it's `tall`.
 
 use std::rc::Rc;
 
@@ -17,6 +17,8 @@ pub enum ButtonKind {
     Primary,
     Default,
     Ghost,
+    /// Only its border and its words.
+    Outline,
 }
 
 #[derive(IntoElement)]
@@ -25,6 +27,8 @@ pub struct Button {
     label: SharedString,
     kind: ButtonKind,
     keys: Option<SharedString>,
+    height: Option<f32>,
+    on: bool,
     disabled: bool,
     on_click: Option<OnClick>,
 }
@@ -36,6 +40,8 @@ impl Button {
             label: label.into(),
             kind: ButtonKind::Default,
             keys: None,
+            height: None,
+            on: false,
             disabled: false,
             on_click: None,
         }
@@ -60,6 +66,19 @@ impl Button {
         self
     }
 
+    /// A taller button with larger text, as in the factory's screens (`design/factory/`). One
+    /// with a single sign is square.
+    pub fn tall(mut self, height: f32) -> Self {
+        self.height = Some(height);
+        self
+    }
+
+    /// It's the one that is picked.
+    pub fn on(mut self, on: bool) -> Self {
+        self.on = on;
+        self
+    }
+
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
         self
@@ -77,6 +96,12 @@ impl RenderOnce for Button {
         let (bg, fg, border, hover) = match self.kind {
             ButtonKind::Primary => (t.accent, t.bg_app, t.accent, t.link),
             ButtonKind::Default => (t.bg_chrome, t.text, t.border_strong, t.bg_hover_row),
+            ButtonKind::Outline => (
+                gpui_kit::transparent_black(),
+                t.text,
+                t.border_strong,
+                t.bg_hover_row,
+            ),
             ButtonKind::Ghost => (
                 gpui_kit::transparent_black(),
                 t.text_muted,
@@ -84,7 +109,9 @@ impl RenderOnce for Button {
                 t.bg_hover_row,
             ),
         };
+        let bg = if self.on { t.bg_on } else { bg };
         let faint = t.text_faint;
+        let sign = self.label.chars().count() == 1;
         let mut b = div()
             .id(self.id)
             .flex_none()
@@ -99,6 +126,11 @@ impl RenderOnce for Button {
             .bg(bg)
             .text_color(fg)
             .text_size(px(12.))
+            .when_some(self.height, |d, h| {
+                d.h(px(h))
+                    .text_size(px(if sign { 16. } else { 13. }))
+                    .when(sign, |d| d.w(px(h)).px_0().justify_center())
+            })
             .child(self.label)
             .when_some(self.keys, |d, k| {
                 d.child(

@@ -149,3 +149,23 @@ fn every_feature_has_one_column() {
         assert!(!c.cards.is_empty(), "nothing is in {:?}", c.stage);
     }
 }
+
+/// PROJECT-1: these are the stages the Project view is checked against in plumb-app.
+#[test]
+fn project_matches_the_model() {
+    let shop = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/shopfront");
+    for (id, stage) in [
+        ("CHECKOUT", "Discussion"),
+        ("REFERRAL", "Decided"),
+        ("RETRY", "Discussion"),
+        ("SIGNUP", "Ready"),
+    ] {
+        let out = Command::new(env!("CARGO_BIN_EXE_plumb"))
+            .args(["show", id])
+            .arg(&shop)
+            .output()
+            .unwrap();
+        let show = String::from_utf8(out.stdout).unwrap();
+        assert!(show.contains(&format!("Stage: {stage}\n")), "{show}");
+    }
+}

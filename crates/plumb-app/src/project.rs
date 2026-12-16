@@ -167,6 +167,11 @@ impl Project {
             .is_some_and(|r| r.starts_with('/'))
     }
 
+    /// Reads one file again that Plumb itself wrote elsewhere than in `save`.
+    pub fn reread(&mut self, rel: &str, cx: &mut Context<Self>) {
+        self.apply(vec![self.abs(rel)], cx);
+    }
+
     /// Files changed on disk: re-read the ones that matter and rebuild.
     fn apply(&mut self, paths: Vec<PathBuf>, cx: &mut Context<Self>) {
         let started = Instant::now();

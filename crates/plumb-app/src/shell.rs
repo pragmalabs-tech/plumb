@@ -40,8 +40,9 @@ impl Plumb {
             View::Tree => 1,
             View::Issues => 2,
             View::Designs => 3,
-            View::Board => 4,
-            View::Agents => 5,
+            View::Project => 4,
+            View::Board => 5,
+            View::Agents => 6,
         };
         let has_project = self.project.is_some();
         title_bar(cx)
@@ -57,6 +58,7 @@ impl Plumb {
                             Segment::new("Tree"),
                             Segment::new("Issues").badge(issues.to_string()),
                             Segment::new("Designs"),
+                            Segment::new("Project"),
                             Segment::new("Board"),
                             Segment::new("Agents"),
                         ],
@@ -68,8 +70,9 @@ impl Plumb {
                             1 => Some(View::Tree),
                             2 => Some(View::Issues),
                             3 => Some(View::Designs),
-                            4 => Some(View::Board),
-                            5 => Some(View::Agents),
+                            4 => Some(View::Project),
+                            5 => Some(View::Board),
+                            6 => Some(View::Agents),
                             _ => None,
                         };
                         if let Some(v) = view {
@@ -91,7 +94,7 @@ impl Plumb {
                         })
                         .on_click(cx.listener(|this, _, w, cx| {
                             this.dock_open = !this.dock_shows();
-                            if this.dock_open && this.view == View::Board {
+                            if this.dock_open && !this.view.has_panel() {
                                 this.dock_tab = DockTab::Terminal;
                                 this.ensure_terminal(w, cx);
                             }
@@ -306,6 +309,7 @@ impl Plumb {
             View::Tree => self.render_tree(window, cx).into_any_element(),
             View::Issues => self.render_issues(window, cx).into_any_element(),
             View::Designs => self.render_designs(window, cx),
+            View::Project => self.render_project(window, cx),
             View::Board => self.render_board(cx),
             View::Agents => self.render_agents(cx),
         };
@@ -433,7 +437,7 @@ impl Plumb {
             (View::Tree, _) => Some("Selected"),
             (View::Issues, _) => Some("Fix with Claude"),
             (View::Designs, _) => Some("Design"),
-            (View::Board, _) => None,
+            (View::Project | View::Board, _) => None,
             (View::Agents, _) => Some("Set up"),
         };
         // Where the terminal's tab is.
@@ -453,7 +457,7 @@ impl Plumb {
                 (View::Tree, _) => self.render_selected_panel(window, cx).into_any_element(),
                 (View::Issues, _) => self.render_fix_panel(window, cx).into_any_element(),
                 (View::Designs, _) => self.render_design_panel(window, cx),
-                (View::Board, _) => div().into_any_element(),
+                (View::Project | View::Board, _) => div().into_any_element(),
                 (View::Agents, _) => self.render_agent_panel(cx),
             },
             DockTab::Terminal => self.render_terminals(window, cx).into_any_element(),
@@ -505,10 +509,10 @@ impl Plumb {
             .child(div().flex().flex_col().flex_1().min_h_0().child(body))
     }
 
-    /// Whether the dock is on screen. The Board has no panel of its own, and its columns need
-    /// the room, so there only the terminal opens it.
+    /// Whether the dock is on screen. Project and Board have no panel of their own, and need the
+    /// room, so there only the terminal opens it.
     pub fn dock_shows(&self) -> bool {
-        self.dock_open && (self.view != View::Board || self.dock_tab == DockTab::Terminal)
+        self.dock_open && (self.view.has_panel() || self.dock_tab == DockTab::Terminal)
     }
 
     /// The dock's width now: what the person dragged to, kept within half the window as it

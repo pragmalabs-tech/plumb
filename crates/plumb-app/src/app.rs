@@ -25,6 +25,7 @@ actions!(
         ShowTree,
         ShowIssues,
         ShowDesigns,
+        ShowProject,
         ToggleTerminal,
         InsertContext,
         Save,
@@ -45,6 +46,7 @@ pub fn keymap() -> Vec<KeyBinding> {
         KeyBinding::new("cmd-2", ShowTree, None),
         KeyBinding::new("cmd-3", ShowIssues, None),
         KeyBinding::new("cmd-4", ShowDesigns, None),
+        KeyBinding::new("cmd-5", ShowProject, None),
         KeyBinding::new("ctrl-`", ToggleTerminal, None),
         KeyBinding::new("ctrl-`", ToggleTerminal, Some("Input")),
         KeyBinding::new("ctrl-`", ToggleTerminal, Some("Terminal")),
@@ -66,8 +68,16 @@ pub enum View {
     Tree,
     Issues,
     Designs,
+    Project,
     Board,
     Agents,
+}
+
+impl View {
+    /// Whether it has a tab of its own in the dock, beside the terminal's.
+    pub fn has_panel(self) -> bool {
+        !matches!(self, View::Project | View::Board)
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -176,6 +186,7 @@ pub struct Plumb {
     pub fix: Option<crate::issues::FixDraft>,
     pub agents: crate::agents::Agents,
     pub board: crate::board::Board,
+    pub overview: crate::overview::Overview,
     pub terminals: crate::terminal::Terminals,
     pub flash_task: Option<Task<()>>,
     /// The code block whose Copy was just clicked, `(path, block)`, and the task that
@@ -230,6 +241,7 @@ impl Plumb {
             fix: None,
             agents: Default::default(),
             board: Default::default(),
+            overview: Default::default(),
             terminals: crate::terminal::Terminals::default(),
             flash_task: None,
             tick: None,
@@ -298,6 +310,7 @@ impl Plumb {
         self.project = Some(project);
         self.agents = Default::default();
         self.board = Default::default();
+        self.overview = Default::default();
         self.watch_view(cx);
         self.tabs.clear();
         self.error = None;
@@ -373,7 +386,7 @@ impl Plumb {
         }
         self.sync_terminal_ids(cx);
         self.reload_previews(cx);
-        if self.view == View::Board {
+        if matches!(self.view, View::Project | View::Board) {
             self.watch_board(cx);
         }
         cx.notify();
@@ -383,7 +396,7 @@ impl Plumb {
     fn watch_view(&mut self, cx: &mut Context<Self>) {
         match self.view {
             View::Agents => self.watch_agents(cx),
-            View::Board => self.watch_board(cx),
+            View::Project | View::Board => self.watch_board(cx),
             _ => {}
         }
     }
@@ -624,7 +637,7 @@ impl Plumb {
                     format!("{}:{}", i.file, i.pos.line),
                 ))
             }
-            View::Designs | View::Board | View::Agents => None,
+            View::Designs | View::Project | View::Board | View::Agents => None,
         }
     }
 
@@ -659,6 +672,9 @@ impl Plumb {
             self.dock_open = true;
         }
         self.watch_view(cx);
+        if view == View::Project {
+            self.overview.open();
+        }
         cx.notify();
     }
 
@@ -762,6 +778,7 @@ impl Render for Plumb {
             .on_action(cx.listener(|this, _: &ShowTree, _, cx| this.set_view(View::Tree, cx)))
             .on_action(cx.listener(|this, _: &ShowIssues, _, cx| this.set_view(View::Issues, cx)))
             .on_action(cx.listener(|this, _: &ShowDesigns, _, cx| this.set_view(View::Designs, cx)))
+            .on_action(cx.listener(|this, _: &ShowProject, _, cx| this.set_view(View::Project, cx)))
             .on_action(cx.listener(|this, _: &ToggleTerminal, w, cx| this.toggle_terminal(w, cx)))
             .on_action(cx.listener(|this, _: &NewTerminal, w, cx| {
                 this.add_terminal(None, w, cx);
