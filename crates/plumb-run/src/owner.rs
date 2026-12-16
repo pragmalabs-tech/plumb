@@ -327,6 +327,7 @@ pub fn answer(store: &Store, feature: &str, words: &str, plumb: &Path) -> Result
 }
 
 /// What the owner sees before accepting: each spec as they agreed it, with its result.
+#[derive(Debug, Clone, PartialEq)]
 pub struct Proven {
     pub run: Run,
     /// Each spec's text as written, beside its result.
@@ -368,6 +369,16 @@ pub fn proven(store: &Store, feature: &str) -> Result<Proven, String> {
         run,
         specs,
     })
+}
+
+/// The change itself, as `git diff main...plumb/ID` gives it.
+pub fn change(store: &Store, run: &Run) -> Result<String, String> {
+    let main = git::main_branch(&store.repo)?;
+    let range = format!("{main}...{}", run.branch());
+    git::text(
+        &store.repo,
+        &["diff", "--no-color", "--no-ext-diff", &range],
+    )
 }
 
 /// Merges the branch into `main` on this Mac, then records each spec as built by that merge

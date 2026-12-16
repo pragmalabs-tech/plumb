@@ -18,9 +18,12 @@ use plumb_ui::graph::{Line, Node, Part, WORDS, lines, more_box, serif_lines};
 use plumb_ui::tokens::size;
 use plumb_ui::{Button, ButtonKind, PanelHead, Pill, Tone, legend, mono, theme};
 
-use crate::app::{Goto, Plumb};
+use crate::app::{Goto, Plumb, View};
+use crate::page;
 use crate::present::{FEATURE, GOAL, MISSION, Turn, VISION, turn_tone};
-use whole::{COLUMNS, Key, Layout, PAD, Rect, SHOWN, WIDTH, Way, What, Whole};
+use crate::spot::spot;
+pub use whole::Whole;
+use whole::{COLUMNS, Key, Layout, PAD, Rect, SHOWN, WIDTH, Way, What};
 
 /// The legend and the buttons on one line, or with the words about the lines under them when the
 /// graph is narrower than this.
@@ -28,9 +31,6 @@ const HEADER_H: (f32, f32) = (66., 94.);
 const ONE_LINE: f32 = 890.;
 /// The headings of the columns, at zoom 1.
 const HEADS_H: f32 = 32.;
-/// The page beside the graph: this much of the room for both, in these limits.
-const SIDE_SHARE: f32 = 0.375;
-const SIDE_W: (f32, f32) = (380., 540.);
 /// This much of the graph stays in view beside a goal's page, as in the design: up to its goals,
 /// and enough of its features to read their IDs and "… 14 more".
 const WITH_PAGE: f32 = 900.;
@@ -164,7 +164,7 @@ impl Overview {
 }
 
 impl Plumb {
-    fn whole(&mut self, cx: &App) -> Option<Rc<Whole>> {
+    pub fn whole(&mut self, cx: &App) -> Option<Rc<Whole>> {
         let p = self.project.as_ref()?.read(cx);
         let (version, columns) = self.board.known()?;
         let now = (p.generation, version);
@@ -180,7 +180,7 @@ impl Plumb {
     }
 
     /// Opens a node's file in Read, at the node.
-    fn open_node(&mut self, id: &Id, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn open_node(&mut self, id: &Id, window: &mut Window, cx: &mut Context<Self>) {
         let file = self
             .project(cx)
             .and_then(|p| p.ws.graph().node(id))
@@ -191,9 +191,29 @@ impl Plumb {
         }
     }
 
+    /// The keys go back to the view when its page closes.
+    pub fn focus_view(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.view == View::Project {
+            self.overview.take_focus = true;
+        } else {
+            self.focus.focus(window, cx);
+        }
+    }
+
+    /// In Project the feature whose page is open is the chosen one, and stays in view.
+    pub fn show_open_page(&mut self, cx: &mut Context<Self>) {
+        if self.view == View::Project
+            && let Some(id) = self.page.open.clone()
+        {
+            self.overview.choose(Some(Key::Node(id)), true);
+            cx.notify();
+        }
+    }
+
     /// Enter or a double-click on what is chosen.
     fn open_chosen(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         match self.overview.chosen.clone() {
+            Some(Key::Node(id)) if self.is_feature(&id, cx) => self.open_page(&id, window, cx),
             Some(Key::Node(id)) => self.open_node(&id, window, cx),
             Some(Key::More(goal)) => self.open_list(goal, window, cx),
             None => {}
@@ -213,7 +233,12 @@ impl Plumb {
             return;
         }
         self.overview.choose(Some(key.clone()), false);
-        if count >= 2 || matches!(key, Key::More(_)) {
+        // One click opens a feature's page (PAGE-1). Any other page closes.
+        let is_feature = matches!(key, Key::Node(id) if self.is_feature(id, cx));
+        if !is_feature {
+            self.close_page(cx);
+        }
+        if is_feature || count >= 2 || matches!(key, Key::More(_)) {
             self.open_chosen(window, cx);
         }
         cx.notify();
@@ -246,8 +271,7 @@ impl Plumb {
                         _ => ids.first().map(|id| (*id).clone()),
                     };
                     if let Some(id) = chosen {
-                        this.overview.choose(Some(Key::Node(id.clone())), true);
-                        this.open_node(&id, w, cx);
+                        this.open_page(&id, w, cx);
                     }
                 }
                 _ => {}
@@ -359,10 +383,20 @@ impl Plumb {
                 let at = chosen.and_then(|k| Layout::new(&whole, chosen).at(k));
                 let to = Layout::new(&whole, None).step(at, way).cloned();
                 if let Some(to) = to {
+                    // An open page goes along, as far as there are features.
+                    if self.page.open.is_some() {
+                        match &to {
+                            Key::Node(id) if self.is_feature(id, cx) => {
+                                self.open_page(id, window, cx)
+                            }
+                            _ => self.close_page(cx),
+                        }
+                    }
                     self.overview.choose(Some(to), true);
                 }
             }
             (_, "enter") => self.open_chosen(window, cx),
+            (_, "escape") if self.page.open.is_some() => self.close_page(cx),
             (_, "escape") if self.overview.list.is_some() => self.close_list(cx),
             (_, "escape") => self.overview.choose(None, false),
             (_, "=" | "+") => self.overview.zoom_by(1.25),
@@ -451,9 +485,10 @@ impl Plumb {
             0.
         };
         let wide = (f32::from(window_size.width) - beside).max(1.);
-        let side = self.render_list(&whole, cx);
+        let side = self.render_page(window, cx);
+        let side = side.or_else(|| self.render_list(&whole, cx));
         let side = side.or_else(|| self.render_order(&whole, cx));
-        let side_w = (wide * SIDE_SHARE).clamp(SIDE_W.0, SIDE_W.1);
+        let side_w = page::width(wide);
         let side_w = if side.is_some() { side_w } else { 0. };
         let room_w = (wide - side_w).max(1.);
         let header_h = if room_w < ONE_LINE {
@@ -508,23 +543,11 @@ impl Plumb {
 
         let graph = self.render_graph(&whole, &lay, cx);
         let header = self.render_graph_header(&whole, cx);
-        let side = side.map(|page| {
-            div()
-                .flex_none()
-                .w(px(side_w))
-                .h_full()
-                .flex()
-                .flex_col()
-                .overflow_hidden()
-                .pt(px(18.))
-                .px(px(26.))
-                .gap(px(18.))
-                .bg(t.bg_panel)
-                .border_l_1()
-                .border_color(t.border)
-                .text_size(px(14.))
-                .child(page)
-        });
+        let side = side.map(|p| page::panel(side_w, p, cx));
+        if let Some(change) = self.render_change(cx) {
+            let both = div().flex_1().min_h_0().flex().child(change);
+            return both.children(side).into_any_element();
+        }
         div()
             .flex_1()
             .min_h_0()
@@ -581,6 +604,7 @@ impl Plumb {
                                 let moved = o.drag.take().is_some_and(|d| d.moved);
                                 if !std::mem::take(&mut o.hit) && !moved {
                                     o.choose(None, false);
+                                    this.close_page(cx);
                                 }
                                 cx.notify();
                             }))
@@ -731,6 +755,10 @@ impl Plumb {
                     .w(px(w))
                     .h(px(h))
                     .child(node)
+                    .children(s.key.as_ref().and_then(|k| match k {
+                        Key::Node(id) => spot(|| format!("node-{id}")),
+                        Key::More(_) => None,
+                    }))
                     .into_any_element(),
             );
         }
@@ -910,7 +938,7 @@ impl Plumb {
     }
 
     /// The file a node is in.
-    fn file_of(&self, id: &Id, cx: &App) -> String {
+    pub fn file_of(&self, id: &Id, cx: &App) -> String {
         let p = self.project(cx);
         let n = p.and_then(|p| p.ws.graph().node(id));
         n.map(|n| n.file.to_string()).unwrap_or_default()

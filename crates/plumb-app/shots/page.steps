@@ -1,0 +1,41 @@
+# PAGE-1 and PAGE-6. The large frame: a click on a card opened the feature's page beside the board,
+# with what the Builder does on it now, what it needs and unlocks, why it exists, and its spec with
+# its `Done when` and how it's checked.
+#
+# The six small frames under it are the other ways in, in this order, each taken from the same app:
+#   1 Project, before the click       2 a click on TRACK opened its page beside it
+#   3 a click on Source opened the file, as written
+#   4 ⌘P from there, TRACK typed      5 Enter opened the page
+#   6 Board without a page, before the click on the card
+# Each click is the mouse on what was drawn. After each, `expect` ends the app without a picture
+# unless the page or the file it names is on the screen.
+view project
+wait 1500
+fit
+wait 300
+expect page none
+keep
+press node-TRACK
+wait 1200
+expect page TRACK
+keep
+# The Source button, beside the file's name.
+click 1382 145
+expect source intent/features/track.md
+expect page none
+keep
+key cmd-p
+keys TRACK
+keep
+key enter
+wait 1200
+expect page TRACK
+keep
+key escape
+view board
+wait 1500
+expect page none
+keep
+press card-TRACK
+wait 1200
+expect page TRACK

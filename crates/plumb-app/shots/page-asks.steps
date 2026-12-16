@@ -1,0 +1,23 @@
+# PAGE-3 and PAGE-6. The large frame: the Builder's question on the page, with what it suggests and
+# room for another answer, to compare with `page-asks`.
+#
+# The two pages under it are from the same app, each as large as it is, after a click on its card:
+#   1 STORY, which failed its checks twice (`page-failed`)
+#   2 GIFT, which the Master holds for its own reason (`page-held`)
+view board
+wait 1500
+press card-STORY
+wait 1200
+expect page STORY
+keep page
+key escape
+expect page none
+press card-GIFT
+wait 1200
+expect page GIFT
+keep page
+key escape
+expect page none
+press card-SIGNUP
+wait 1200
+expect page SIGNUP

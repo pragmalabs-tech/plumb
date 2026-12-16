@@ -58,10 +58,10 @@ The shop in them is made up. Show what the files and runs say, and leave out wha
 | The graph stays where it is when a page opens | It moves only as far as needed to show what the design shows: the vision, the mission and the goal whole, and the starts of the features. In a narrower window it gets smaller too, and it's as before when the page closes | A window is lower than the design's 1400 px |
 | The headings move with the graph | They stay at the top | A long graph has parents far from its first feature |
 | − and + | Also Fit | It shows all of it again (`docs/v1-scope.md`) |
-| A chosen feature opens its page | Its file opens with a double-click; what it isn't joined to steps back | The page is PAGE's, and the lines are PROJECT-3's |
+| With a feature chosen, the rest stays as bright | What it isn't joined to steps back | The lines are PROJECT-3's |
 | With a feature chosen, the lines don't change | Only its own lines show, with arrows to what is needed, on both sides | PROJECT-3 |
-| A goal's page has its number and its text | Only its name, its file and its list | The page is PAGE's. The list is PROJECT-4's |
-| The vision's page has all its text, and a box to discuss it | Its missions in order, and its sentence | The rest is PAGE's and SHAPE's |
+| A goal's page has its number and its text | Only its name, its file and its list | No spec asks for the rest yet. The list is PROJECT-4's |
+| The vision's page has all its text, and a box to discuss it | Its missions in order, and its sentence | The rest is SHAPE's |
 | Missions move only on the vision's page | Also on a mission, with the mouse on it or when it's chosen | It was there first, and works with ⌥↑ and ⌥↓ |
 | The search looks at names and IDs | At stages too | PROJECT-4's list was built so |
 
@@ -77,7 +77,40 @@ The shop in them is made up. Show what the files and runs say, and leave out wha
 | The Master's line names every hold | Two, and how many more | The line stays short. Each card has its reason |
 | The whole board scrolls | Each column scrolls under its heading | Whose turn it is stays in view |
 | "… 3 more" opens nothing that is drawn | It shows the whole column, and then reads "Show fewer" | `docs/v1-scope.md` |
-| A card opens its page | It does nothing | The page is PAGE's |
+| A card opens its page | A feature's does, and an idea's doesn't | An idea has no page yet |
+
+### Where a feature's page differs
+
+In each picture the large frame is a screen to compare. Under it, `page` has six small ones: the other ways in, and Source. `page-asks` has the pages of a feature that failed twice and of one that the Master holds, and `page-accept` has those of one being checked and of one that waits for others, as large as they are. The `.steps` files in `crates/plumb-app/shots/` say what each is.
+
+| In the design | In Plumb | Why |
+|---|---|---|
+| "Discuss or change this" at the bottom, and "Change what this does" | Not there | They're SHAPE's |
+| Only the file's name under the title | A Source button beside it | The source is one click away (PAGE-1) |
+| "Executing" in orange when the Builder asks | "Executing · asks you" | Colour is never the only sign, as in Project |
+| An answer is a few options with a reason for each | What the Builder suggests, and "Something else" with a field | The Builder gives one suggestion, and any other answer can be typed (PAGE-3) |
+| "Stop this work" beside Answer | Not there | Nothing works while the Builder waits, and `plumb stop` refuses it too |
+| Nothing about which spec a question is about | One line that says so | The answer is written in that spec |
+| Steps in sentences ("Making the change") | What the agent did: the tool, and the file or command | It's what Claude Code tells, and what the card on Board says |
+| 2 steps done and 2 to come | The 6 newest, with the earlier ones a click away, and one to come | A real build has hundreds, and only what comes after it is known |
+| "$1.80 of the $5 limit" | "12 min of the 2 h 00 min limit" | Agents run on the owner's Claude plan |
+| While it's checked, "What the Validator found": each spec with Passed or Checking | "What the Validator is doing": the checks as steps, done and now, with the time and Stop | A check's result is known when all of them have run, and PAGE-2 has the steps, the time and Stop for every agent |
+| After two failed checks, a question with two options, a recommendation, Answer and "Stop this work" | "It failed its checks twice", a field for your words, and Send back | PAGE-5 has Send back there. Nobody asks or suggests anything then: the Builder has handed over, and the Validator only says what isn't proven |
+| "Executing" after two failed checks | "Checking · asks you" | It's the stage that `plumb show` gives, as on Board |
+| A picture is only looked at | A click opens it at its full size | A picture of a whole screen can't be read that small |
+| "Nothing else changed" in the recommendation | What only you can check, and how many commits `main` has since then | It's what `plumb accept` says. The rest is in the change |
+| Accept and Send back, side by side | Accept beside "See the change"; Send back under them, beside a field for your words | PAGE-4: the change is one click away, and the Builder gets your words |
+| Nothing to tick | What only you can check, each with its `Done when` | PAGE-4 |
+| A result is a sentence | Also each check, how it went and the line that shows it. When a check fails, only that | PAGE-4. The Validator judges only checks that passed |
+| One result after two failed checks, under "What the Validator found" | Both, under "… the first time" and "… the last time" | PAGE-5 |
+| A hold shows only in "Master says" | The same when it waits for others. The Master's own reason is also in a box with Lift | PAGE-5: the way out is beside the reason. Only the Master's own hold can be lifted |
+| "Hold. SAVE-CARD must be done first." | "Hold. Waits for SAVE-CARD." | The same words as on its card |
+| Nothing for a run that broke off, was stopped or ran out of time | The same box, with the reason and Go on | PAGE-5 |
+| Purpose has one sentence | The text under the title, and then what is under Purpose in the file | Most files say it in one of those |
+| A spec has its `Done when` | Every line under it, as written, and "nobody has said yet" where it names no `Done when` or no check | PAGE-1 |
+| An ID touches its stage under Needs first and Unlocks ("CHECKOUTDone") | A small gap between them | They are two words |
+| A link inside a sentence has dots under it | A thin line | GPUI draws only a solid or a wavy line under running text. The goal's ID stands alone, so its dots are painted |
+| "Nothing" and one line for an idea | Also the file's other parts, such as Not doing and Notes | It's the whole file to read |
 
 ### Where Agents differs
 
@@ -92,7 +125,7 @@ The shop in them is made up. Show what the files and runs say, and leave out wha
 | "Teach this agent something" | Not there | It comes with the Coach |
 | A skill's and a server's name is a sentence, and where it came from is under it | The name in the repo, and what it does or the command that starts it | It's what `.claude/skills/` and `.mcp.json` say (AGENTS-3, AGENTS-4) |
 | "Must never" is one sentence | One line for each thing | AGENTS-1 lists them all |
-| A row in Working on opens its page | It does nothing | The page is PAGE's |
+| A row in Working on opens its page | It does nothing | PAGE-1 opens it from Project, Board and ⌘P |
 | The Master: "Can run. Everything it needs is done." | "Can run.", with its place in the queue, and for a hold the reason on its card | The board and this page say the same |
 
 ## Screens

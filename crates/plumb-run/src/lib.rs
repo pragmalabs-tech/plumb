@@ -22,7 +22,7 @@ mod prompt;
 pub mod store;
 mod worker;
 
-pub use owner::{Proven, Started, accept, answer, lift, proven, send_back, start, stop};
+pub use owner::{Proven, Started, accept, answer, change, lift, proven, send_back, start, stop};
 pub use prompt::failures;
-pub use store::{Phase, Question, Run, State, Store};
+pub use store::{Hold, Phase, Question, Run, State, Store};
 pub use worker::work;

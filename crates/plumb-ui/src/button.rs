@@ -4,8 +4,8 @@ use std::rc::Rc;
 
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    App, ClickEvent, ElementId, InteractiveElement, IntoElement, ParentElement, RenderOnce,
-    SharedString, StatefulInteractiveElement, Styled, Window, div, px,
+    App, ClickEvent, ElementId, FontWeight, InteractiveElement, IntoElement, ParentElement,
+    RenderOnce, SharedString, StatefulInteractiveElement, Styled, Window, div, px,
 };
 
 use crate::OnClick;
@@ -111,6 +111,14 @@ impl RenderOnce for Button {
         };
         let bg = if self.on { t.bg_on } else { bg };
         let faint = t.text_faint;
+        // The buttons of a page have larger words and a clearer border.
+        let large = self.height.is_some_and(|h| h >= 38.);
+        let border = if large && self.kind == ButtonKind::Outline {
+            t.border_field
+        } else {
+            border
+        };
+        let primary = self.kind == ButtonKind::Primary;
         let sign = self.label.chars().count() == 1;
         let mut b = div()
             .id(self.id)
@@ -130,6 +138,15 @@ impl RenderOnce for Button {
                 d.h(px(h))
                     .text_size(px(if sign { 16. } else { 13. }))
                     .when(sign, |d| d.w(px(h)).px_0().justify_center())
+            })
+            .when(large, |d| {
+                d.text_size(px(14.))
+                    .px(px(if primary { 20. } else { 16. }))
+                    .font_weight(if primary {
+                        FontWeight::SEMIBOLD
+                    } else {
+                        FontWeight::MEDIUM
+                    })
             })
             .child(self.label)
             .when_some(self.keys, |d, k| {

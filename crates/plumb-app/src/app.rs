@@ -192,6 +192,8 @@ pub struct Plumb {
     pub agents: crate::agents::Agents,
     pub board: crate::board::Board,
     pub overview: crate::overview::Overview,
+    /// The feature's page beside Board or Project (PAGE-1).
+    pub page: crate::page::Page,
     pub terminals: crate::terminal::Terminals,
     pub flash_task: Option<Task<()>>,
     /// The code block whose Copy was just clicked, `(path, block)`, and the task that
@@ -247,6 +249,7 @@ impl Plumb {
             agents: Default::default(),
             board: Default::default(),
             overview: Default::default(),
+            page: Default::default(),
             terminals: crate::terminal::Terminals::default(),
             flash_task: None,
             tick: None,
@@ -316,6 +319,7 @@ impl Plumb {
         self.agents = Default::default();
         self.board = Default::default();
         self.overview = Default::default();
+        self.page = Default::default();
         self.watch_view(cx);
         self.tabs.clear();
         self.error = None;
@@ -554,6 +558,11 @@ impl Plumb {
 
     /// ⌘/: Rendered ↔ Source at the same what (SOURCE-1).
     pub fn toggle_source(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if matches!(self.view, View::Board | View::Project) {
+            // The file of the open page (PAGE-1).
+            self.page_source(window, cx);
+            return;
+        }
         if self.view != View::Read {
             return;
         }
@@ -683,6 +692,7 @@ impl Plumb {
         self.watch_view(cx);
         if view == View::Project {
             self.overview.open();
+            self.show_open_page(cx);
         }
         cx.notify();
     }
@@ -713,6 +723,10 @@ impl Plumb {
             cx.subscribe_in(&q, window, |this, _, ev: &QuickOpenEvent, window, cx| {
                 this.quick = None;
                 match ev {
+                    // A feature opens as its page; a file or a spec as what is written there.
+                    QuickOpenEvent::Open(_, Goto::Id(id)) if this.is_feature(id, cx) => {
+                        this.open_page(id, window, cx)
+                    }
                     QuickOpenEvent::Open(path, goto) => this.open(path, goto.clone(), window, cx),
                     QuickOpenEvent::Dismiss => this.focus.focus(window, cx),
                 }
@@ -782,6 +796,13 @@ impl Render for Plumb {
             .text_color(t.text)
             .font_family(t.ui_font.clone())
             .text_size(px(13.))
+            .on_key_down(cx.listener(|this, e: &KeyDownEvent, w, cx| {
+                let beside = matches!(this.view, View::Board | View::Project);
+                if e.keystroke.key == "escape" && beside && this.page.open.is_some() {
+                    this.close_page(cx);
+                    this.focus_view(w, cx);
+                }
+            }))
             .on_action(cx.listener(|this, _: &OpenFolder, w, cx| this.open_folder(w, cx)))
             .on_action(cx.listener(|this, _: &QuickOpenFile, w, cx| this.quick_open(w, cx)))
             .on_action(cx.listener(|this, _: &ToggleSource, w, cx| this.toggle_source(w, cx)))

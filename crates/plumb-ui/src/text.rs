@@ -1,8 +1,8 @@
 //! Text styles used everywhere: captions, mono, IDs, and a plain tooltip.
 
 use gpui_kit::{
-    AnyView, App, AppContext as _, Context, Div, FontWeight, IntoElement, ParentElement, Render,
-    SharedString, Styled, Window, div, px,
+    AnyView, App, AppContext as _, Bounds, Context, Div, FontWeight, IntoElement, ParentElement,
+    Render, SharedString, Styled, Window, canvas, div, fill, point, px, size,
 };
 
 use crate::theme::theme;
@@ -29,6 +29,29 @@ pub fn mono(text: impl Into<SharedString>, cx: &App) -> Div {
 /// An ID in mono, in the ID colour.
 pub fn id_label(text: impl Into<SharedString>, cx: &App) -> Div {
     mono(text, cx).text_color(theme(cx).id)
+}
+
+/// An ID that opens what it names: mono, in the link colour, over a dotted line. GPUI can only
+/// draw a solid or wavy line under text, so the dots are painted: 1 px each, 1 px apart.
+pub fn dotted_link(text: impl Into<SharedString>, cx: &App) -> Div {
+    let color = theme(cx).link;
+    let dots = canvas(
+        |_, _, _| {},
+        move |b, _, window, _| {
+            let mut x = b.left().floor();
+            while x < b.right() {
+                let dot = Bounds::new(point(x, b.top()), size(px(1.), px(1.)));
+                window.paint_quad(fill(dot, color));
+                x += px(2.);
+            }
+        },
+    );
+    mono(text, cx)
+        .relative()
+        .line_height(px(20.))
+        .text_color(color)
+        .cursor_pointer()
+        .child(dots.absolute().left_0().right_0().bottom(px(1.)).h(px(1.)))
 }
 
 /// A one-line tooltip.

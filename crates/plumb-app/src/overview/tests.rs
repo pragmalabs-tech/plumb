@@ -792,16 +792,18 @@ fn project_stays_fast(cx: &mut TestAppContext) {
     let Some(Key::Node(id)) = chosen(&app, cx) else {
         panic!("no feature");
     };
+    // A feature opens as its page, and its file from there (PAGE-1).
     keys(cx, "enter");
-    assert_eq!(
-        opens(&app, cx),
-        format!("intent/features/{}.md", id.to_lowercase())
-    );
-    keys(cx, "down down down down down down enter");
+    assert!(at(cx, &format!("page-{id}")).is_some());
+    cx.dispatch_action(crate::app::ToggleSource);
+    settle(cx);
+    let file = format!("intent/features/{}.md", id.to_lowercase());
+    assert_eq!(opens(&app, cx), file);
+    keys(cx, "escape down down down down down down enter");
     cx.simulate_input("F119");
     settle(cx);
     keys(cx, "enter");
-    assert_eq!(opens(&app, cx), "intent/features/f119.md");
+    assert!(at(cx, "page-F119").is_some());
 }
 
 /// PROJECT-6, the buttons and the keys. A real build that goes on is checked in plumb-cli.

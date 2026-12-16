@@ -3,6 +3,7 @@
 
 use std::collections::BTreeMap;
 use std::fs::File;
+use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -12,6 +13,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::check::Checked;
 use crate::{git, proc};
+
+/// Every step of a run, one on a line.
+const STEPS: &str = "steps.jsonl";
 
 pub fn now() -> u64 {
     SystemTime::now()
@@ -148,6 +152,13 @@ impl Run {
     }
 }
 
+/// One thing that was done in a run: what an agent did, or a check that ran (PAGE-2).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Step {
+    pub phase: Phase,
+    pub text: String,
+}
+
 /// A feature the Master held, and whether the owner has lifted that.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Hold {
@@ -233,6 +244,42 @@ impl Store {
 
     pub fn save(&self, run: &Run) -> Result<(), String> {
         write(&self.dir(run), "run.json", run)
+    }
+
+    /// Writes down what the run does now, after what it did before.
+    pub fn step(&self, run: &mut Run, text: String) -> Result<(), String> {
+        let p = self.dir(run).join(STEPS);
+        let step = Step {
+            phase: run.phase,
+            text: text.clone(),
+        };
+        let line = serde_json::to_string(&step).map_err(|e| e.to_string())?;
+        File::options()
+            .create(true)
+            .append(true)
+            .open(&p)
+            .and_then(|mut f| f.write_all(format!("{line}\n").as_bytes()))
+            .map_err(|e| format!("{}: {e}", p.display()))?;
+        run.step = text;
+        run.heard = now();
+        self.save(run)
+    }
+
+    /// The steps of what the run is at now, the newest last: the build's or the check's, and after
+    /// it was sent back only those since then.
+    pub fn steps(&self, run: &Run) -> Vec<String> {
+        let text = std::fs::read_to_string(self.dir(run).join(STEPS)).unwrap_or_default();
+        // A line that is half written yet is left out.
+        let all = text
+            .lines()
+            .rev()
+            .filter_map(|l| serde_json::from_str::<Step>(l).ok());
+        let mut out: Vec<String> = all
+            .take_while(|s| s.phase == run.phase)
+            .map(|s| s.text)
+            .collect();
+        out.reverse();
+        out
     }
 
     /// The newest run of a feature.

@@ -29,12 +29,18 @@ END2
     echo "| $1-1 | $5 | 2026-12-0$6 | PR #33$6 |" >> intent/_foundation/status.md
 }
 feature STORY "Order history" "" "A customer sees every order they made." agreed 1 FEWER-TICKETS
-feature TRACK "Track a parcel" "" "A customer sees where their parcel is." agreed 2 FEWER-TICKETS
+feature TRACK "Track a parcel" "RECEIPT" "A customer sees where their parcel is." agreed 2 FEWER-TICKETS
 feature GIFT "Gift wrapping" "" "A customer can have an order wrapped." agreed 3 GROW-ORDERS
-feature REORDER "Order again" "STORY" "A customer orders the same things again." agreed 4 GROW-ORDERS
+feature REORDER "Order again" "STORY, TRACK" "A customer orders the same things again." agreed 4 GROW-ORDERS
 feature KEEP "Keep the cart for next time" "" "A customer finds their cart as they left it." agreed 7 GROW-ORDERS
 feature NOTE "Gift note" "" "A customer adds a note to an order." agreed 5 GROW-ORDERS
 feature RECEIPT "Receipts by email" "" "A customer gets a receipt for each order." built 6 FEWER-TICKETS
+# What another picture needs besides.
+eval "${BEFORE:-}"
+# The feature that gets proven.
+export PROVES="${PROVES:-KEEP}"
+# Another picture can have TRACK handed over, with a check that goes on until it's taken.
+export CHECKS="${CHECKS:-}"
 mkdir -p intent/ideas
 n=0
 while read -r words; do
@@ -67,15 +73,23 @@ case $asked in
 *'Build the feature SIGNUP'*)
     answer '{"outcome":"question","spec":"ADDRESS-2","question":"Is a phone number needed for delivery?","suggestion":"No."}' ;;
 *'You are the Validator'*)
-    answer '{"specs":[{"id":"KEEP-1","proven":true,"why":"It fails without the change."}]}' ;;
+    answer '{"specs":[{"id":"'"$PROVES"'-1","proven":true,"why":"It fails without the change."}]}' ;;
 *'Build the feature STORY'*)
     answer '{"outcome":"done"}' ;;
-*'Build the feature KEEP'*)
-    touch done-KEEP
-    git add done-KEEP
-    git commit -q -m "Keep the cart"
+*"Build the feature ${CHECKS:-no one}"*)
+    touch "done-$CHECKS"
+    git add "done-$CHECKS"
+    git commit -q -m "Build it"
+    answer '{"outcome":"done"}' ;;
+*"Build the feature $PROVES"*)
+    touch "done-$PROVES"
+    git add "done-$PROVES"
+    git commit -q -m "Build it"
     answer '{"outcome":"done"}' ;;
 esac
+does() { echo '{"type":"assistant","message":{"content":[{"type":"tool_use","name":"'"$1"'","input":{'"$2"'}}]}}'; }
+does Read '"file_path":"intent/features/track.md"'
+does Grep '"pattern":"parcel"'
 echo '{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Edit","input":{"file_path":"src/parcel.ts"}}]}}'
 # Until shot.sh stops the run, or its folder is gone.
 while [ -f "$0" ]; do sleep 1; done
@@ -89,7 +103,7 @@ plumb="${CARGO_TARGET_DIR:-$root/target}/debug/plumb"
 export PATH="$bin:$PATH"
 echo "\"$plumb\" stop || true" > "$PLUMB_STATE_DIR/after.sh"
 log="$PLUMB_STATE_DIR/run.log"
-for f in SIGNUP STORY KEEP; do
+for f in SIGNUP STORY "$PROVES"; do
     # SIGNUP is in the shop already, in a file with another name.
     if [ "$f" != SIGNUP ] && [ ! -f "intent/features/$(echo "$f" | tr '[:upper:]' '[:lower:]').md" ]; then
         continue
@@ -99,7 +113,7 @@ for f in SIGNUP STORY KEEP; do
 done
 "$plumb" run TRACK >> "$log" 2>&1 &
 for _ in $(seq 100); do
-    if "$plumb" runs | grep -q 'Building · Edit'; then exit 0; fi
+    if "$plumb" runs | grep -q "${UNTIL:-Building · Edit}"; then exit 0; fi
     sleep 0.2
 done
 cat "$log"
