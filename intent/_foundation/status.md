@@ -215,3 +215,10 @@ Plumb's own ledger. Until the GitHub Action exists, whoever lands the work adds 
 | ACCEPT-1 | agreed | 2026-12-16 | commit 19bc422 |
 | ACCEPT-2 | agreed | 2026-12-16 | commit 19bc422 |
 | MASTER-1 | agreed | 2026-12-16 | commit 19bc422 |
+| RUN-1 | built | 2026-12-16 | commit b6c096c |
+| RUN-2 | built | 2026-12-16 | commit b6c096c |
+| RUN-3 | built | 2026-12-16 | commit b6c096c |
+| RUN-4 | built | 2026-12-16 | commit b6c096c |
+| RUN-5 | built | 2026-12-16 | commit b6c096c |
+| RUN-6 | built | 2026-12-16 | commit b6c096c |
+| RUN-7 | built | 2026-12-16 | commit b6c096c |
