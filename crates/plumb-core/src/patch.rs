@@ -177,8 +177,8 @@ pub fn set_in_list(text: &str, key: &str, now: &[String], item: &str, on: bool) 
     set_key(text, key, Some(&format!("[{}]", list.join(", "))))
 }
 
-/// As it is when it reads the same in YAML, else in quotes.
-fn quoted(s: &str) -> String {
+/// A value for the frontmatter: as it is when it reads the same in YAML, else in quotes.
+pub fn quoted(s: &str) -> String {
     let plain = s.starts_with(|c: char| c.is_ascii_alphabetic())
         && s.chars()
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | '/'))

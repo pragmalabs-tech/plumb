@@ -136,6 +136,72 @@ fn note_lines(text: &str) -> Vec<&str> {
         .unwrap_or_default()
 }
 
+/// One part of a spec that changed. Empty where it wasn't there.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Field {
+    /// `Text`, or the field's name.
+    pub name: String,
+    pub before: String,
+    pub now: String,
+}
+
+/// What changed in one spec: its text and each of its fields.
+fn changed(
+    (old, on, os): (&Workspace, &Node, &SpecData),
+    (new, n, s): (&Workspace, &Node, &SpecData),
+) -> Vec<Field> {
+    let mut before: BTreeMap<String, String> = fields(old, on, os).into_iter().collect();
+    let mut out = Vec::new();
+    for (name, now) in fields(new, n, s) {
+        let before = before.remove(&name).unwrap_or_default();
+        if before != now {
+            out.push(Field { name, before, now });
+        }
+    }
+    out.extend(before.into_iter().map(|(name, before)| Field {
+        name,
+        before,
+        now: String::new(),
+    }));
+    out
+}
+
+/// Every spec of a feature that isn't as it was, with each part of it that changed (SHAPE-3). A
+/// spec that is new has nothing before, and one that is gone or retired has nothing now.
+pub fn changed_specs(old: &Workspace, new: &Workspace, feature: &str) -> Vec<(String, Vec<Field>)> {
+    let (was, is) = (specs(old.graph()), specs(new.graph()));
+    let text = |before: &str, now: &str| {
+        vec![Field {
+            name: "Text".to_owned(),
+            before: before.to_owned(),
+            now: now.to_owned(),
+        }]
+    };
+    let mut out: Vec<(u32, String, Vec<Field>)> = Vec::new();
+    let line = |n: &Node| n.span.map_or(0, |s| s.line);
+    for (id, (n, s)) in &is {
+        if *s.feature != *feature {
+            continue;
+        }
+        let fields = match (was.get(id), is_retired(s)) {
+            (Some((_, os)), true) if !is_retired(os) => text(&os.text, ""),
+            (_, true) => continue,
+            (Some((on, os)), false) => changed((old, on, os), (new, n, s)),
+            (None, false) => text("", &s.text),
+        };
+        if !fields.is_empty() {
+            out.push((line(n), (*id).to_owned(), fields));
+        }
+    }
+    for (id, (n, s)) in &was {
+        if *s.feature == *feature && !is.contains_key(id) && !is_retired(s) {
+            out.push((line(n), (*id).to_owned(), text(&s.text, "")));
+        }
+    }
+    out.sort();
+    out.into_iter().map(|(_, id, f)| (id, f)).collect()
+}
+
 /// What changed from `old` to `new`, each group in file order.
 pub fn diff(old: &Workspace, new: &Workspace) -> Diff {
     let mut d = Diff::default();
@@ -173,25 +239,14 @@ pub fn diff(old: &Workspace, new: &Workspace) -> Diff {
             d.retired.push(entry(retired_why(s)));
             continue;
         }
-        let before: BTreeMap<String, String> = fields(old, on, os).into_iter().collect();
-        let after = fields(new, n, s);
         let mut lines = Vec::new();
-        for (k, now) in &after {
-            let then = before.get(k).map_or("", String::as_str);
-            if then != now {
-                lines.push(format!("{k}:"));
-                if !then.is_empty() {
-                    lines.push(format!("  - {then}"));
-                }
-                if !now.is_empty() {
-                    lines.push(format!("  + {now}"));
-                }
+        for f in changed((old, on, os), (new, n, s)) {
+            lines.push(format!("{}:", f.name));
+            if !f.before.is_empty() {
+                lines.push(format!("  - {}", f.before));
             }
-        }
-        for (k, then) in &before {
-            if !after.iter().any(|(a, _)| a == k) {
-                lines.push(format!("{k}:"));
-                lines.push(format!("  - {then}"));
+            if !f.now.is_empty() {
+                lines.push(format!("  + {}", f.now));
             }
         }
         if is_retired(os) && !is_retired(s) {
@@ -363,6 +418,26 @@ mod tests {
         assert_eq!(d.status[0].lines, ["agreed → built (PR #3)"]);
         assert_eq!(d.decisions[0].lines, ["Pick", "Choice: A."]);
         assert_eq!(d.notes[0].lines, ["+ New note."]);
+    }
+
+    /// SHAPE-3.
+    #[test]
+    fn a_changed_spec_gives_both_texts() {
+        let old = feature(
+            "- **F-1** Pay.\n  - Done when: paid.\n- **F-2** Go.\n",
+            "N.",
+        );
+        let new = feature(
+            "- **F-1** Pay fast.\n  - Done when: paid.\n- **F-2** Go.\n",
+            "N.",
+        );
+        let all = changed_specs(&ws(&old, LEDGER, &[]), &ws(&new, LEDGER, &[]), "F");
+        let field = Field {
+            name: "Text".into(),
+            before: "Pay.".into(),
+            now: "Pay fast.".into(),
+        };
+        assert_eq!(all, [("F-1".to_owned(), vec![field])]);
     }
 
     #[test]

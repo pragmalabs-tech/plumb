@@ -58,7 +58,7 @@ impl Ctx<'_> {
 fn default_statuses() -> Vec<StatusDef> {
     [
         ("idea", None),
-        ("agreed", Some("review PR #N")),
+        ("agreed", Some("review PR #N or commit SHA")),
         ("built", Some("PR #N or commit SHA")),
         ("live", Some("deploy #N")),
         ("retired", None),

@@ -34,7 +34,7 @@ pub fn moved(base: &Workspace, branch: &Workspace) -> Vec<String> {
 }
 
 /// A spec's own lines, from its bullet to the last of its fields, and where they start.
-fn block<'a>(ws: &'a Workspace, id: &str) -> Option<(String, u32, &'a str)> {
+pub(crate) fn block<'a>(ws: &'a Workspace, id: &str) -> Option<(String, u32, &'a str)> {
     let n = ws.graph().node(id)?;
     let span = n.span?;
     let text = ws.text(&n.file)?.get(span.range())?;

@@ -6,7 +6,8 @@
 # NAME.steps has one step on a line (see crates/plumb-app/src/shot.rs); # starts a comment.
 # NAME.sh, when there is one, prepares the copy first. It runs inside it, with PLUMB_STATE_DIR
 # set to the state the app will open with, so it can make runs or change files. What it leaves
-# running, it ends in an after.sh that it writes to that folder.
+# running, it ends in an after.sh that it writes to that folder. The programs it puts in that
+# folder's bin/ are found before any other, so the app's own workers run a stand-in for `claude`.
 #
 # Usage: scripts/shot.sh NAME OUT.png
 set -euo pipefail
@@ -35,6 +36,8 @@ export PLUMB_STATE_DIR="$work/state"
 if [ -f "$shots/$name.sh" ]; then
     (cd "$work/shopfront" && bash "$shots/$name.sh")
 fi
+
+export PATH="$work/state/bin:$PATH"
 
 cargo build -q -p plumb-app --features shot --manifest-path "$root/Cargo.toml"
 app="${CARGO_TARGET_DIR:-$root/target}/debug/plumb-app"

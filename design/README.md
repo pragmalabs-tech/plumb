@@ -29,10 +29,10 @@ The HTML of the four v1 screens (Read, Source, Tree, Issues) lives with Plumb's 
 The shop in them is made up. Show what the files and runs say, and leave out what doesn't exist:
 
 - Money ("$1.80 of the $5 limit") is time: agents run on the owner's Claude plan.
-- Scout, Shaper and Coach, and the words about them, come when those agents do. Until then an idea waits for a feature.
+- Scout and Coach, and the words about them, come when those agents do. Until then an idea waits for the owner to discuss it.
 - "Teach this agent something", with Add skill, comes with the Coach.
 - The list of files on the left isn't on these screens, and Project, Board and Agents don't show it. It stays beside an open file until DESK.
-- A part that another feature's spec covers comes with that feature: the top bar with DESK, the discussion box with SHAPE.
+- A part that another feature's spec covers comes with that feature: the top bar with DESK.
 
 ### Where all three differ
 
@@ -61,7 +61,7 @@ The shop in them is made up. Show what the files and runs say, and leave out wha
 | With a feature chosen, the rest stays as bright | What it isn't joined to steps back | The lines are PROJECT-3's |
 | With a feature chosen, the lines don't change | Only its own lines show, with arrows to what is needed, on both sides | PROJECT-3 |
 | A goal's page has its number and its text | Only its name, its file and its list | No spec asks for the rest yet. The list is PROJECT-4's |
-| The vision's page has all its text, and a box to discuss it | Its missions in order, and its sentence | The rest is SHAPE's |
+| The vision's page has all its text, and a box to discuss it | Its missions in order, and its sentence | SHAPE discusses ideas and features, and no spec asks for the rest yet |
 | Missions move only on the vision's page | Also on a mission, with the mouse on it or when it's chosen | It was there first, and works with ⌥↑ and ⌥↓ |
 | The search looks at names and IDs | At stages too | PROJECT-4's list was built so |
 
@@ -69,7 +69,7 @@ The shop in them is made up. Show what the files and runs say, and leave out wha
 
 | In the design | In Plumb | Why |
 |---|---|---|
-| "Scout sorts it" over Idea, and "You and Shaper" over Discussion | "Nobody yet", and "You" | Those agents don't exist yet |
+| "Scout sorts it" over Idea | "Nobody yet" | Scout doesn't exist yet |
 | "Suggested by Scout" on an idea | "Waits for a feature" | The same |
 | "Needs your answer", "Builder is working", "Can run now", "Merged" | What exactly: the question, the step and its time, "Next to build", the day it was done | BOARD-2 |
 | A build that failed twice is in Executing | It's in Checking | It's the stage that `plumb show` gives (BOARD-1) |
@@ -77,7 +77,6 @@ The shop in them is made up. Show what the files and runs say, and leave out wha
 | The Master's line names every hold | Two, and how many more | The line stays short. Each card has its reason |
 | The whole board scrolls | Each column scrolls under its heading | Whose turn it is stays in view |
 | "… 3 more" opens nothing that is drawn | It shows the whole column, and then reads "Show fewer" | `docs/v1-scope.md` |
-| A card opens its page | A feature's does, and an idea's doesn't | An idea has no page yet |
 
 ### Where a feature's page differs
 
@@ -85,7 +84,8 @@ In each picture the large frame is a screen to compare. Under it, `page` has six
 
 | In the design | In Plumb | Why |
 |---|---|---|
-| "Discuss or change this" at the bottom, and "Change what this does" | Not there | They're SHAPE's |
+| "Discuss or change this" is always there | Not while the Shaper works or asks, or while the feature is built | A question has its own field, and what is built can't change under the Builder |
+| "Change what this does" | Not there | The field at the bottom does it: Send shows what depends on it first |
 | Only the file's name under the title | A Source button beside it | The source is one click away (PAGE-1) |
 | "Executing" in orange when the Builder asks | "Executing · asks you" | Colour is never the only sign, as in Project |
 | An answer is a few options with a reason for each | What the Builder suggests, and "Something else" with a field | The Builder gives one suggestion, and any other answer can be typed (PAGE-3) |
@@ -112,11 +112,35 @@ In each picture the large frame is a screen to compare. Under it, `page` has six
 | A link inside a sentence has dots under it | A thin line | GPUI draws only a solid or a wavy line under running text. The goal's ID stands alone, so its dots are painted |
 | "Nothing" and one line for an idea | Also the file's other parts, such as Not doing and Notes | It's the whole file to read |
 
+### Where a discussion differs
+
+The large frame of `page-discuss` is the Shaper's question. Under it are two pages as large as they are: what depends on a feature before it's opened again (`page-change`), and that page after the Shaper changed a spec.
+
+| In the design | In Plumb | Why |
+|---|---|---|
+| "Discussion" in orange when the Shaper asks | "Discussion · asks you" | Colour is never the only sign, as in Project |
+| Only the choices | "Recommended" beside one of them, and it's picked at first | SHAPE-2: the recommended one is marked |
+| No room for another answer in the box | "Something else", with a field | SHAPE-2 |
+| Nothing the Shaper says beside its question | One or two sentences under the question | The owner hears what it wrote |
+| Drop it on every discussion | Only for what began as an idea. Something that was agreed has "Leave it as it was" | The idea is what keeps the reason, and what was agreed goes back to what it was |
+| Nothing for Agree | A box "Is this what you want?" with Agree, and lint's errors over it | SHAPE-4 |
+| Drop it asks nothing | It asks for the reason first | SHAPE-4 |
+| Only a spec's sentence has Before and Now | Also its `Done when` and its other lines, each with its name | SHAPE-3 |
+| "These depend on it" | The features that need it, and the specs linked to its specs | SHAPE-5 |
+| "What customers have today keeps working until you accept the new version" | "What is merged stays as it is until you accept the new version". For what isn't built yet, that nothing starts while it's discussed | Not every product has customers |
+| An idea that fits no mission has "Fits no mission" on its card, Scout as its agent and a box with Drop it and "Discuss it anyway" | The same page, with "What should come of it?", the field and Drop it. Once it's discussed and serves no goal, the Shaper asks which goal it should serve or whether to drop it | Scout finds the goal before anyone asks, and it doesn't exist yet |
+| "These depend on it" names the features once | A feature that only needs it through a spec is named, and so is that spec | SHAPE-5 lists both |
+| "Its specs go back to you to agree again" | "Each spec that changes comes back to you to agree again" | What is built and stays as it was stays built |
+| "Finished" as the agent of a feature that is done, and "Finished. Features that need it may start." | "Nobody. It's merged." and "Nothing more. It's done." | The page said so before |
+| Send looks the same when there is nothing to send | It's paler then, as every button that is off | It can't be pressed |
+| The message is one line | The field grows to 6 lines, and has a blue border while you type | What and why take more than a line |
+| "The Scout is looking for the goal this serves" | "Not known yet. The Shaper looks for the goal it serves." | The same |
+
 ### Where Agents differs
 
 | In the design | In Plumb | Why |
 |---|---|---|
-| Six agents | Master, Builder and Validator | Scout, Shaper and Coach don't exist yet |
+| Six agents | Master, Shaper, Builder and Validator | Scout and Coach don't exist yet |
 | A build that failed twice is in the Builder's list | It isn't | What an agent has is the same as in `plumb runs`, and that build waits for you (AGENTS-1) |
 | "Builder is working" | The step and its time, as in `plumb runs`. In the pictures the time is left out | AGENTS-1. Two pictures must be the same |
 | "Opus 5.5" | "Opus", and "Default" when its file names none | The names in the file always mean the newest one |

@@ -8,7 +8,8 @@ use plumb_core::model::{Id, NodeData, Stage, Wait};
 use plumb_core::stage::{self, MASTER};
 
 use crate::crew::Doing;
-use crate::store::{Run, State, Store};
+use crate::shape;
+use crate::store::{Phase, Run, State, Store};
 
 /// Every stage in order, one column each.
 pub const STAGES: [Stage; 8] = [
@@ -53,7 +54,10 @@ pub fn board(
         s.overlay_with(&mut g, &runs)?;
     }
     // The newest run of each feature. `all` gives the oldest first.
-    let runs: BTreeMap<&str, &Run> = runs.iter().map(|r| (r.feature.as_str(), r)).collect();
+    let mut runs: BTreeMap<&str, &Run> = runs.iter().map(|r| (r.feature.as_str(), r)).collect();
+    // What is being discussed isn't being built, so the talk is what happens now.
+    let talks = store.map(shape::open).unwrap_or_default();
+    runs.extend(talks.iter().map(|(r, t)| (t.about(r), r)));
     let ready: Vec<Id> = stage::next(&g).ready.into_iter().map(|r| r.id).collect();
     let mut done_on: BTreeMap<&str, &str> = BTreeMap::new();
     for n in &g.nodes {
@@ -80,7 +84,9 @@ pub fn board(
                 };
                 let first = i.said.lines().find(|l| !l.trim().is_empty());
                 title = first.unwrap_or("").trim_start_matches('#').trim().into();
-                (stage, ("Waits for a feature".into(), false))
+                let says = runs.get(&*n.id).and_then(|r| now(r, live(r)));
+                let waits = || ("Waits for a feature".into(), false);
+                (stage, says.unwrap_or_else(waits))
             }
             NodeData::Feature(f) => {
                 let run = runs.get(&*n.id).filter(|_| f.stage != Stage::Done);
@@ -127,6 +133,10 @@ fn now(r: &Run, live: bool) -> Option<(String, bool)> {
     if !r.is_open() && !(live && r.is_going()) {
         return None;
     }
+    // Then it's the specs that wait, as in a feature nobody has talked about.
+    if r.phase == Phase::Shape && r.state == State::Waiting {
+        return None;
+    }
     Some(match &r.state {
         State::Asks(q) => {
             let q = q.question.split_whitespace().collect::<Vec<_>>().join(" ");
@@ -155,6 +165,8 @@ fn waits(id: &str, stage: Stage, on: &[Wait], ready: &[Id], done: Option<&str>) 
     match stage {
         Stage::Idea => "Waits for its first spec".into(),
         Stage::Discussion => match on {
+            // Opened again: what it was doesn't count until the owner says so.
+            [one] if *one.id == *id => "Waits for you to agree it again".into(),
             [one] => format!("Waits for you to agree {}", one.id),
             all => format!("Waits for you to agree {} specs", all.len()),
         },

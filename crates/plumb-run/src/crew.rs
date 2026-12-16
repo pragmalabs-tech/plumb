@@ -7,7 +7,7 @@ use plumb_core::{Workspace, patch};
 use crate::agent::{Agent, agent};
 use crate::kit::{self, Server, Skill};
 use crate::store::{Phase, Run, State, Store};
-use crate::{git, owner};
+use crate::{git, owner, shape};
 
 pub struct Crew {
     /// The commit of `main` it was read from.
@@ -62,6 +62,7 @@ impl Doing {
                     Phase::Build => "Building",
                     Phase::Check => "Checking",
                     Phase::Accept => "Accept",
+                    Phase::Shape => "Shaping",
                 };
                 format!("{what} · {}", r.step)
             }
@@ -77,6 +78,7 @@ impl Doing {
             State::Refused { .. } => "Refused: it changes what you agreed".into(),
             State::Failed => "Failed its checks twice, waits for you".into(),
             State::Broke { .. } => "Broke".into(),
+            State::Waiting if r.phase == Phase::Shape => "Waits for you to agree it".into(),
             State::Waiting => "Built, waits for you".into(),
             State::Held { .. } => "Held by the Master".into(),
             State::Merged { commit } => format!("Accepted as {commit}"),
@@ -105,26 +107,44 @@ pub fn time(s: u64) -> String {
     }
 }
 
+/// The talks that are open, each under the ID that it's about now, and whether the Shaper is at it.
+pub fn talks(store: &Store) -> Vec<(Run, bool)> {
+    let open = shape::open(store).into_iter();
+    open.map(|(mut r, t)| {
+        let live = r.is_going() && store.is_live(&r);
+        r.feature = t.about(&r).to_owned();
+        (r, live)
+    })
+    .collect()
+}
+
 /// What each agent does now, beside its job: the runs that are in its hands. One that rests with
 /// the owner, such as a build that waits to be accepted, is in nobody's.
 pub fn now(store: &Store) -> Vec<(&'static str, Doing)> {
-    let mut runs = store.all();
+    let runs = store.all().into_iter();
+    let live = |r: Run| {
+        let live = r.is_going() && store.is_live(&r);
+        (r, live)
+    };
+    let mut runs: Vec<(Run, bool)> = runs.map(live).collect();
+    runs.extend(talks(store));
     runs.reverse();
     runs.iter()
-        .filter(|r| {
+        .filter(|(r, _)| {
             matches!(
                 r.state,
                 State::Working | State::Paused { .. } | State::Asks(_)
             )
         })
-        .filter_map(|r| {
+        .filter_map(|(r, live)| {
             let job = match r.phase {
                 Phase::Master => "master",
                 Phase::Build => "builder",
                 Phase::Check => "validator",
+                Phase::Shape => "shaper",
                 Phase::Accept => return None,
             };
-            Some((job, Doing::new(r, store.is_live(r))))
+            Some((job, Doing::new(r, *live)))
         })
         .collect()
 }

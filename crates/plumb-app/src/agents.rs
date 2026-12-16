@@ -29,7 +29,7 @@ const LOOK: Duration = Duration::from_secs(1);
 /// The models to pick from, by the names that always mean the newest one.
 const MODELS: [&str; 4] = ["haiku", "sonnet", "opus", "fable"];
 /// The jobs from the top of the list down.
-const ORDER: [&str; 3] = ["master", "builder", "validator"];
+const ORDER: [&str; 4] = ["master", "shaper", "builder", "validator"];
 const TIMES: [&str; 6] = ["15m", "30m", "45m", "1h", "2h", "4h"];
 
 #[derive(Default)]

@@ -1,6 +1,6 @@
 //! Dev only (feature `shot`): play `PLUMB_STEPS` and save frames to `PLUMB_SHOT` (a folder).
 //! Steps are separated by `|`: `open PATH`, `goto ID`, `view read|tree|issues|designs|project|board|agents`, `source`,
-//! `hover LABEL`, `select ID`, `choose ID`, `feature ID`, `press card-ID|node-ID` (the mouse, where it was drawn), `expect page ID|none` and `expect source PATH` (no picture unless it's so), `keep` (this frame shows small under the picture) or `keep page` (the open page shows there as large as it is), `more GOAL`, `fit`, `fold KEY`, `dock WIDTH`, `save`, `link LABEL N`, `menu WHAT ARG`, `focus panel`, `key NAME`, `issue N`, `type TEXT`, `wait MS`, `ready`, `move X Y`, `drag X1 Y1 X2 Y2`, `click X Y [N|s]`, `rclick X Y`, `page JS` (prints what the
+//! `hover LABEL`, `select ID`, `choose ID`, `feature ID`, `press card-ID|node-ID` or a button or field of the page by its name (the mouse, where it was drawn), `expect page ID|none`, `expect source PATH` and `expect button NAME` (no picture unless it's so), `until` with the same words (waits for it, at most 20 s), `keep` (this frame shows small under the picture) or `keep page` (the open page shows there as large as it is), `more GOAL`, `fit`, `fold KEY`, `dock WIDTH`, `save`, `link LABEL N`, `menu WHAT ARG`, `focus panel`, `key NAME`, `issue N`, `type TEXT`, `wait MS`, `ready`, `move X Y`, `drag X1 Y1 X2 Y2`, `click X Y [N|s]`, `rclick X Y`, `page JS` (prints what the
 //! design's page gives), `pstate N`, `width N`, `shot NAME`, `quit`.
 
 use std::path::PathBuf;
@@ -34,6 +34,7 @@ fn is_so(what: &str, view: &Entity<Plumb>, cx: &App) -> bool {
     match what.split_once(' ') {
         Some(("page", "none")) => !open.is_some_and(shows),
         Some(("page", id)) => open == Some(id) && shows(id),
+        Some(("button", name)) => spot::at(name).is_some(),
         Some(("source", path)) => {
             let tab = this.tabs.get(this.active);
             this.view == View::Read && tab.is_some_and(|t| t.path == path && t.mode == Mode::Source)
@@ -74,7 +75,18 @@ pub fn run(view: Entity<Plumb>, window: &mut Window, cx: &mut App) {
                     let p = b.center();
                     (cmd, arg) = ("click", format!("{} {}", p.x.as_f32(), p.y.as_f32()));
                 }
-                if cmd == "expect" {
+                if cmd == "until" {
+                    for _ in 0..200 {
+                        if cx.update(|_, cx| is_so(&arg, &view, cx)).unwrap_or(false) {
+                            break;
+                        }
+                        cx.background_executor()
+                            .timer(Duration::from_millis(100))
+                            .await;
+                        let _ = cx.update(draw);
+                    }
+                }
+                if matches!(cmd, "expect" | "until") {
                     if !cx.update(|_, cx| is_so(&arg, &view, cx)).unwrap_or(false) {
                         give_up(format!(
                             "expected {arg}, and the screen shows something else"

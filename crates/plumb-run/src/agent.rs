@@ -32,6 +32,7 @@ impl Agent {
         match self.job.as_str() {
             "builder" => "Builds a ready feature, in its own copy of the repo.",
             "validator" => "Says whether the checks really prove each spec.",
+            "shaper" => "Talks an idea through with you, and writes its specs.",
             _ => "Looks at what is ready, and holds what would go wrong.",
         }
     }
@@ -41,6 +42,7 @@ impl Agent {
         match self.job.as_str() {
             "builder" => "Code, tests and docs, in its own copy of the repo and on its own branch.",
             "validator" => "Nothing. The copy it looks at is thrown away.",
+            "shaper" => "The file of the feature you discuss. It's a draft until you agree it.",
             _ => "Only what waits: it can hold a feature, and says why.",
         }
     }
@@ -52,6 +54,7 @@ impl Agent {
             "validator" => {
                 "Never. What isn’t proven goes back to the Builder once, then comes to you."
             }
+            "shaper" => "A what or a why is yours to choose. It asks one question at a time.",
             _ => "Never. You can lift what it holds.",
         }
     }
@@ -72,6 +75,12 @@ impl Agent {
                 "Change what it checks",
                 "Accept for you",
             ],
+            // shape.rs: only the feature's file is taken from its copy, and only Agree commits it.
+            "shaper" => &[
+                "Agree a spec for you",
+                "Change another feature, the vision or the ledger",
+                "Change anything outside intent/",
+            ],
             // master.rs: its answer can only hold, and the copy is cleaned after it.
             _ => &[
                 "Start what Plumb holds back",
@@ -91,6 +100,7 @@ pub fn agent(ws: &Workspace, job: &str) -> Agent {
     let file: AgentData = file.unwrap_or_default();
     let usual: &[&str] = match job {
         "builder" => &["Read", "Edit", "Write", "Bash", "Glob", "Grep"],
+        "shaper" => &["Read", "Edit", "Write", "Glob", "Grep"],
         _ => &["Read", "Glob", "Grep"],
     };
     Agent {

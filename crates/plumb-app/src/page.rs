@@ -3,7 +3,10 @@
 //! ⌘P, and looks like `design/factory/page-*.png`.
 //!
 //! What a run says is read in the background with the board, twice a second. Every button does what
-//! the command of the same name does, by calling the same function of `plumb-run`.
+//! the command of the same name does, by calling the same function of `plumb-run`. What is said to
+//! the Shaper is in `page/talk.rs`.
+
+mod talk;
 
 use std::collections::BTreeSet;
 use std::path::PathBuf;
@@ -13,11 +16,13 @@ use std::sync::Arc;
 use gpui_kit::component::input::{InputEvent, Textarea, TextareaState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use plumb_core::Graph;
 use plumb_core::model::{Id, NodeData, Stage};
 use plumb_core::render::{Block, BlockKind, Doc, LinkTo};
 use plumb_run::board::{Card, minutes};
 use plumb_run::check::{Checked, Outcome, Proof};
 use plumb_run::crew::Doing;
+use plumb_run::shape::{self, Agreeing, Talk};
 use plumb_run::{Hold, Phase, Proven, Question, Run, Started, State, Store, git};
 use plumb_ui::page::{ask_box, fact, outcome, part_head};
 use plumb_ui::{
@@ -77,23 +82,46 @@ pub struct Seen {
     time: String,
     hold: Option<Hold>,
     proven: Option<Result<Proven, String>>,
-    /// What `proven` was read from.
+    /// What `proven` or `agreeing` was read from.
     at: String,
+    /// What is being discussed. Then `run` is the Shaper's.
+    talk: Option<Talk>,
+    /// What Agree would do, when that is the owner's to press.
+    agreeing: Option<Result<Agreeing, String>>,
 }
 
-/// Reads it. `had` is the last one, so that the proof isn't worked out again for nothing.
+/// Reads it. `had` is the last one, so that the proof isn't worked out again for nothing. `g` is
+/// what the files say, and `files` another number each time they change.
 pub fn look(
     store: &Store,
     id: &Id,
+    (g, files): (&Graph, u64),
     live: impl Fn(&Run) -> bool,
     had: Option<&Seen>,
 ) -> Result<Seen, String> {
-    let last = store.last(id);
-    let is_live = last.as_ref().is_some_and(live);
-    let run = last.filter(|r| r.is_open() || is_live);
+    let (run, talk) = match shape::talk(store, id) {
+        Some((r, t)) => (Some(r), Some(t)),
+        None => (store.last(id), None),
+    };
+    let is_live = run.as_ref().is_some_and(live);
+    let run = run.filter(|r| r.is_open() || is_live);
     let waits = run.as_ref().filter(|r| r.state == State::Waiting);
-    let (mut at, mut proven) = (String::new(), None);
-    if let Some(r) = waits {
+    let (mut at, mut proven, mut agreeing) = (String::new(), None, None);
+    let stage = g.node(id).and_then(|n| match &n.data {
+        NodeData::Feature(f) => Some(f.stage),
+        _ => None,
+    });
+    let undecided = match &talk {
+        Some(_) => stage.is_some() && waits.is_some(),
+        None => stage == Some(Stage::Discussion),
+    };
+    if undecided {
+        at = format!("{files} {}", git::sha(&store.repo, "HEAD")?);
+        agreeing = match had {
+            Some(h) if h.at == at && h.run == run => h.agreeing.clone(),
+            _ => Some(shape::agreeing(store, id)),
+        };
+    } else if let Some(r) = waits.filter(|_| talk.is_none()) {
         let head = git::text(&store.repo, &["log", "-1", "--format=%H %D"])?;
         at = format!("{} {head}", r.name());
         proven = match had {
@@ -112,6 +140,8 @@ pub fn look(
         run,
         proven,
         at,
+        talk,
+        agreeing,
     })
 }
 
@@ -124,6 +154,13 @@ enum Act {
     Accept,
     SendBack(String),
     Lift,
+    /// Says something to the Shaper, or answers it.
+    Discuss(String),
+    Agree,
+    /// With the reason.
+    Drop(String),
+    /// Puts a feature back as it was before it was opened again.
+    Leave,
 }
 
 /// What is typed on the page: an answer, or what should be different.
@@ -143,6 +180,12 @@ pub struct Page {
     words: Option<Words>,
     /// The owner picked their own words over what the Builder suggests.
     own_words: bool,
+    /// The choice that is picked in the Shaper's question. None is the one it recommends.
+    picked: Option<usize>,
+    /// What depends on the feature shows, before it's opened again.
+    reopening: bool,
+    /// The reason to drop it is asked.
+    dropping: bool,
     /// What only a person can check and the owner has, for one version of the work.
     ticked: (String, BTreeSet<(String, String)>),
     /// Every step shows.
@@ -212,6 +255,13 @@ fn act(store: &Store, id: &str, act: Act) -> Result<(), String> {
         Act::Stop => plumb_run::stop(store, Some(id)).map(drop),
         Act::Lift => plumb_run::lift(store, id).map(drop),
         Act::Accept => plumb_run::accept(store, id).map(drop),
+        Act::GoOn if shape::talk(store, id).is_some() => {
+            shape::go_on(store, id, &plumb(store)?).map(started)
+        }
+        Act::Discuss(w) => shape::discuss(store, id, &w, &plumb(store)?).map(started),
+        Act::Agree => shape::agree(store, id).map(drop),
+        Act::Drop(why) => shape::drop_it(store, id, &why),
+        Act::Leave => shape::leave(store, id),
         Act::GoOn => plumb_run::start(store, Some(id), &plumb(store)?).map(started),
         Act::Answer(w) => plumb_run::answer(store, id, &w, &plumb(store)?).map(started),
         Act::SendBack(w) => plumb_run::send_back(store, id, &w, &plumb(store)?).map(started),
@@ -224,15 +274,21 @@ impl Plumb {
         node.is_some_and(|n| matches!(n.data, NodeData::Feature(_)))
     }
 
-    /// Opens a feature's page beside Board or Project; from any other view, in Project.
+    /// What has a page: a feature, and an idea until it has become one.
+    pub fn has_page(&self, id: &str, cx: &App) -> bool {
+        self.is_feature(id, cx) || self.is_idea(id, cx)
+    }
+
+    /// Opens a feature's page, or an idea's, beside Board or Project; from any other view, in Project.
     pub fn open_page(&mut self, id: &Id, window: &mut Window, cx: &mut Context<Self>) {
-        if !self.is_feature(id, cx) {
+        if !self.has_page(id, cx) {
             return;
         }
         if !matches!(self.view, View::Board | View::Project) {
             self.set_view(View::Project, cx);
         }
         if self.page.open.as_ref() != Some(id) {
+            self.looked_at_page(cx);
             self.page = Page {
                 open: Some(id.clone()),
                 busy: self.page.busy,
@@ -250,6 +306,7 @@ impl Plumb {
 
     pub fn close_page(&mut self, cx: &mut Context<Self>) {
         if self.page.open.is_some() {
+            self.looked_at_page(cx);
             self.page = Page {
                 busy: self.page.busy,
                 ..Page::default()
@@ -265,6 +322,7 @@ impl Plumb {
             if self.page.run().is_none_or(|r| r.state != State::Waiting) {
                 self.page.change = None;
             }
+            self.follow_talk(cx);
             cx.notify();
         }
     }
@@ -273,9 +331,15 @@ impl Plumb {
         let (Some(id), Some(store)) = (self.page.open.clone(), self.board.store()) else {
             return;
         };
-        if self.page.busy || matches!(what, Act::Accept) && !self.page.may_accept() {
+        if self.page.busy
+            || matches!(what, Act::Accept) && !self.page.may_accept()
+            || matches!(what, Act::Agree) && !self.page.may_agree()
+        {
             return;
         }
+        let seen = self.page.seen.as_ref();
+        let talk = seen.and_then(|s| s.talk.clone()).unwrap_or_default();
+        let dropped = matches!(what, Act::Drop(_));
         self.page.busy = true;
         self.page.refused = None;
         cx.notify();
@@ -287,13 +351,20 @@ impl Plumb {
                 .await;
             let _ = this.update(cx, |this, cx| {
                 this.page.busy = false;
-                this.reread_after(&id, &at, cx);
+                this.reread_after(&id, &talk, &at, cx);
                 if this.page.open.as_ref() == Some(&id) {
                     if done.is_ok() {
                         this.page.change = None;
                         // What was typed has been used.
                         this.page.words = None;
                         this.page.own_words = false;
+                        this.page.picked = None;
+                        this.page.reopening = false;
+                        this.page.dropping = false;
+                    }
+                    if dropped && done.is_ok() {
+                        // There is nothing left to decide about it.
+                        this.close_page(cx);
                     }
                     this.page.refused = done.err();
                 }
@@ -306,7 +377,7 @@ impl Plumb {
 
     /// The feature's file and the ledger are what an answer and a merge write: they're on screen
     /// at once, without waiting for the file watcher.
-    fn reread_after(&mut self, id: &Id, at: &std::path::Path, cx: &mut Context<Self>) {
+    fn reread_after(&mut self, id: &Id, talk: &Talk, at: &std::path::Path, cx: &mut Context<Self>) {
         let Some(project) = self.project.clone().filter(|p| p.read(cx).root == at) else {
             return;
         };
@@ -315,7 +386,8 @@ impl Plumb {
                 p.ws.graph().node(id).map(|n| n.file.to_string()),
                 Some(format!("{}/_foundation/status.md", p.ws.config().root)),
             ];
-            for f in files.into_iter().flatten() {
+            let talked = talk::talk_files(talk, &p.ws);
+            for f in files.into_iter().flatten().chain(talked) {
                 p.reread(&f, cx);
             }
         });
@@ -328,11 +400,23 @@ impl Plumb {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
+        let t = theme(cx).clone();
+        // As high as the buttons beside it.
+        let high = if hint == talk::MESSAGE { 42. } else { 40. };
         let show = |input: &Entity<TextareaState>| {
             let name = || "words".to_owned();
-            let field = div().debug_selector(name).flex_1().min_w_0();
+            let field = div().debug_selector(name).relative().flex_1().min_w_0();
             field
-                .child(Textarea::new(input).text_size(px(14.)).min_h(px(40.)))
+                .children(spot(|| "words".into()))
+                .child(
+                    Textarea::new(input)
+                        .text_size(px(14.))
+                        .min_h(px(high))
+                        // With the 10 it has inside.
+                        .px(px(4.))
+                        .bg(t.bg_editor)
+                        .border_color(t.border_field),
+                )
                 .into_any_element()
         };
         if let Some(w) = self.page.words.as_ref().filter(|w| w.hint == hint) {
@@ -497,17 +581,21 @@ impl Plumb {
         // Whether it can be pressed, so a test can tell that it's shown.
         let state = format!("{id} is {}", if can { "on" } else { "off" });
         div().debug_selector(move || state).flex_none().child(
-            div().debug_selector(move || id.into()).child(
-                Button::new(id, label)
-                    .kind(kind)
-                    .tall(if id == "stop" || id == "close-change" {
-                        38.
-                    } else {
-                        40.
-                    })
-                    .disabled(!can)
-                    .on_click(cx.listener(move |this, _, w, cx| f(this, w, cx))),
-            ),
+            div()
+                .debug_selector(move || id.into())
+                .relative()
+                .children(spot(|| id.into()))
+                .child(
+                    Button::new(id, label)
+                        .kind(kind)
+                        .tall(match id {
+                            "stop" | "close-change" => 38.,
+                            "send" => 42.,
+                            _ => 40.,
+                        })
+                        .disabled(!can)
+                        .on_click(cx.listener(move |this, _, w, cx| f(this, w, cx))),
+                ),
         )
     }
 
@@ -521,12 +609,14 @@ impl Plumb {
         let Some(whole) = self.whole(cx) else {
             return Some(div().child("Reading the feature…").into_any_element());
         };
+        if self.is_idea(&id, cx) {
+            return self.render_idea(&id, window, cx);
+        }
         let Some(f) = whole.feature(&id) else {
             // Its file is gone.
             self.close_page(cx);
             return None;
         };
-        let t = theme(cx).clone();
         let file = self.file_of(&id, cx);
         let (label, tone) = (f.label(), turn_tone(turn(f.stage, f.asks)));
         let head = PanelHead::new(id.to_string(), FEATURE, f.title.clone(), file.clone())
@@ -540,18 +630,17 @@ impl Plumb {
         let seen = self.page.seen();
         let run = seen.as_ref().and_then(|s| s.run.clone());
         let run = run.filter(|_| stage != Stage::Done);
-        let mut parts: Vec<AnyElement> = Vec::new();
-        if let Some(why) = &self.page.refused {
-            let words = div().debug_selector(|| "page-refused".into());
-            parts.push(
-                words
-                    .text_color(t.warn)
-                    .child(why.clone())
-                    .into_any_element(),
-            );
+        let mut parts = self.refused_part(cx);
+        let talks = seen.as_ref().is_some_and(|s| s.talk.is_some());
+        let agreed = !talks && !matches!(stage, Stage::Idea | Stage::Discussion);
+        if self.page.reopening && agreed {
+            parts.push(self.reopen_box(&id, stage, cx));
         }
-        if let (Some(seen), Some(run)) = (&seen, &run) {
-            parts.extend(self.run_parts(seen, run, window, cx));
+        match (&seen, &run) {
+            (Some(seen), Some(run)) if !talks => {
+                parts.extend(self.run_parts(seen, run, window, cx));
+            }
+            _ => parts.extend(self.talk_parts(seen.as_deref(), stage, window, cx)),
         }
         let hold = seen.as_ref().and_then(|s| s.hold.clone());
         if let Some(h) = hold.as_ref().filter(|h| !h.lifted && run.is_none()) {
@@ -572,32 +661,55 @@ impl Plumb {
         }
         parts.push(self.facts(&id, stage, &whole, hold.as_ref(), cx));
         parts.push(self.article(&id, &file, cx));
-        Some(
-            div()
-                .flex_1()
-                .min_h_0()
-                .flex()
-                .flex_col()
-                .gap(px(18.))
-                .line_height(relative(1.5))
-                .relative()
-                .children(spot(|| format!("page-{id}")))
-                .debug_selector(move || format!("page-{id}"))
-                .child(head)
-                .child(
-                    div()
-                        .id("page")
-                        .flex_1()
-                        .min_h_0()
-                        .overflow_y_scroll()
-                        .flex()
-                        .flex_col()
-                        .gap(px(18.))
-                        .pb(px(26.))
-                        .children(parts),
-                )
-                .into_any_element(),
-        )
+        let message = self.may_talk().then(|| self.message(agreed, window, cx));
+        Some(self.page_frame(&id, head, parts, message))
+    }
+
+    /// Why the last press did nothing.
+    fn refused_part(&self, cx: &App) -> Vec<AnyElement> {
+        let words = div().debug_selector(|| "page-refused".into());
+        let why = self.page.refused.clone().map(|why| {
+            let lines = why.lines().map(|l| div().child(l.to_owned()));
+            let lines = lines.collect::<Vec<_>>();
+            words.text_color(theme(cx).warn).children(lines)
+        });
+        why.map(IntoElement::into_any_element).into_iter().collect()
+    }
+
+    /// A page: its head, what scrolls under it, and what stays at the bottom.
+    fn page_frame(
+        &self,
+        id: &Id,
+        head: PanelHead,
+        parts: Vec<AnyElement>,
+        bottom: Option<AnyElement>,
+    ) -> AnyElement {
+        let id = id.clone();
+        div()
+            .flex_1()
+            .min_h_0()
+            .flex()
+            .flex_col()
+            .gap(px(18.))
+            .line_height(relative(1.5))
+            .relative()
+            .children(spot(|| format!("page-{id}")))
+            .debug_selector(move || format!("page-{id}"))
+            .child(head)
+            .child(
+                div()
+                    .id("page")
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_y_scroll()
+                    .flex()
+                    .flex_col()
+                    .gap(px(18.))
+                    .pb(px(26.))
+                    .children(parts),
+            )
+            .children(bottom)
+            .into_any_element()
     }
 
     /// What the run needs from the owner, then what it does or what was found.
@@ -760,6 +872,7 @@ impl Plumb {
             Phase::Master => ("Master", "master", "The Builder starts, if nothing clashes"),
             Phase::Build => ("Builder", "builder", "Hand over to the Validator"),
             Phase::Check | Phase::Accept => ("Validator", "validator", "You accept it"),
+            Phase::Shape => ("Shaper", "shaper", "You agree it, or say more"),
         };
         let (now, done) = match seen.steps.split_last() {
             _ if matches!(run.state, State::Paused { .. }) => {
@@ -1079,7 +1192,12 @@ impl Plumb {
         let needs = list("needs", whole.needs(id).cloned().collect(), cx);
         let unlocks = list("unlocks", whole.unlocks(id).cloned().collect(), cx);
         let card = self.board.card(id);
-        let master = master_says(stage, card, hold);
+        let first: Vec<&str> = whole
+            .needs(id)
+            .filter(|n| whole.feature(n).is_some_and(|f| f.stage != Stage::Done))
+            .map(|n| &**n)
+            .collect();
+        let master = master_says(stage, card, hold, &first);
         let says = format!("master: {master}");
         let agent = match stage {
             Stage::Decided => "Held by Master",
@@ -1380,12 +1498,17 @@ fn first_sentence(text: &str) -> &str {
         .map_or(text, str::trim)
 }
 
-fn master_says(stage: Stage, card: Option<&Card>, hold: Option<&Hold>) -> String {
+fn master_says(stage: Stage, card: Option<&Card>, hold: Option<&Hold>, first: &[&str]) -> String {
     let waits = card.map_or("", |c| c.says.trim_end_matches('.'));
     match (stage, hold) {
         (Stage::Decided, Some(h)) if !h.lifted => format!("Hold. {}", h.why),
         (Stage::Decided, _) => format!("Hold. {waits}."),
-        (Stage::Idea | Stage::Discussion, _) => format!("Not yet. {waits}."),
+        (Stage::Idea | Stage::Discussion, _) if first.is_empty() => {
+            "Not decided yet. Nothing else is in its way.".into()
+        }
+        (Stage::Idea | Stage::Discussion, _) => {
+            format!("Not decided yet. {} must be done first.", first.join(", "))
+        }
         (Stage::Done, _) => "Nothing more. It's done.".into(),
         (_, Some(_)) => "Allowed to run. You lifted its hold.".into(),
         _ => "Allowed to run. Everything it needs is done.".into(),

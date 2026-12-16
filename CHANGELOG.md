@@ -6,6 +6,7 @@ Every release of Plumb, newest first. Versions follow [semantic versioning](http
 
 ### Changed
 
+- A spec can be agreed with `commit SHA` as evidence too, where `intent.toml` doesn't say which evidence counts (SHAPE-4).
 - **Intent format v0.3.** A repo has a vision, `intent/vision.md`, with its missions in order, and every goal names the one it serves with `mission:`. An agreed spec must say how it will be checked, with `Checked by:` (CHECKED-1..3; new codes `bad-check` and `no-check`). `plumb plan` counts the built specs that name no check. Run `plumb migrate` on an older repo: it adds a starting vision and changes only files in `intent/` (VISION-1..5). New lint codes: `no-vision`, `unwritten-vision`, `no-mission`, `orphan-mission`.
 
 ### Added
@@ -19,6 +20,7 @@ Every release of Plumb, newest first. Versions follow [semantic versioning](http
 - **See the whole project as one graph.** The new Project view (⌘5) shows the vision, its missions in order, their goals and every feature with its stage, in the colour of whose turn it is: yours, the agents', waiting or done. Each kind has its own colour, a feature's box has its first specs with whether each is proven, and lines on the right show what is still waiting for what. Choose a feature to see what it needs and what it unlocks. A goal with many features shows the ones that matter now, and "… more" opens a list to search and filter beside the graph, which makes room for it. Move and zoom it, or walk it with the arrow keys. Move a mission up or down, on its box or in the list that opens with the vision, and the next pick follows; a build that is running goes on. Board's stages are coloured by whose turn it is too (PROJECT-1..6).
 - **Project, Board and Agents look like the agreed design.** They use the whole window, without the list of files. Board has a line that says what may be built now and what is on hold, says over each column who has it, and marks in orange every card that waits for you. Agents has the agents on the left and one agent's page beside them, with everything you can change about it, what it may change, and when it stops and asks. A mission's box is only as tall as its words (LOOK-1).
 - **One page to read, decide and follow a feature.** Click a card on Board or a feature in Project, or find it with ⌘P, and its page opens beside them: why it exists, its specs with how each is checked, and what it needs and unlocks. While an agent works you see each step and can stop it. When the Builder asks, you take its suggestion or type another answer. In Accept each spec has its result, its proof and the Validator's words; tick what only you can check, look at the change, then accept it or send it back. What failed twice, broke off or is held says why, with the way out beside it. Each button does exactly what its command does (PAGE-1..6).
+- **Discuss an idea until it is decided.** Click an idea on Board and say what you want. The Shaper writes it as a feature with specs, and asks one question at a time, with choices and the one it recommends; pick one or type your own answer. What it changed since you looked shows before, now and why. Agree commits the feature and records its specs as agreed, Drop keeps the idea with your reason. To change something that was agreed, say so on its page: first you see what depends on it, and what is merged stays until you accept the new version. Set the Shaper up with `job: shaper` in `intent/agents/` (SHAPE-1..5).
 - **A screenshot can prove a spec.** `Checked by: shot NAME` takes a picture of the running app with the command you set under `[checks]`, and the Validator looks at it (SHOTS-1, SHOTS-2).
 - `plumb check [ID]` runs the checks that specs name and gives each spec its own result and proof. Say how to run a test under `[checks]` in `intent.toml`.
 - Ideas live in `intent/ideas/`, one file each, in the words they were said. `plumb plan` lists the ones still waiting; `became:` or `dropped:` says how one ended (INBOX-1, INBOX-2).
@@ -27,6 +29,7 @@ Every release of Plumb, newest first. Versions follow [semantic versioning](http
 
 ### Fixed
 
+- The fields on a page are darker than the page, as in the design, and Send is a filled button (SHAPE-2).
 - The page of a feature that failed twice has a field as wide as the page beside Send back, and says that the Builder has it next; one on hold always says that the Master holds it (PAGE-6).
 - The Master's line on Board has its name beside the first line of what it says, not the last (PAGE-6).
 - A picture taken with `shot NAME` shows the screen it names even when another window covers Plumb, instead of the first frame the app drew (LOOK-1).

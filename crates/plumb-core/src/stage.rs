@@ -165,6 +165,79 @@ pub fn with_runs(g: &mut Graph, runs: &BTreeMap<String, Stage>) {
     }
 }
 
+/// Puts every feature that is being discussed back in Discussion, whatever its specs were
+/// (SHAPE-5). What names one in its `needs:` and could start waits for it. Nothing here can start
+/// a feature.
+pub fn with_talks(g: &mut Graph, talks: &BTreeSet<String>) {
+    let mut waits: BTreeMap<Id, Vec<Wait>> = BTreeMap::new();
+    for e in g.edges.iter().filter(|e| e.kind == EdgeKind::Needs) {
+        if talks.contains(&*e.to) {
+            waits.entry(e.from.clone()).or_default().push(Wait {
+                id: e.to.clone(),
+                why: "not done".to_owned(),
+            });
+        }
+    }
+    for n in &mut g.nodes {
+        let NodeData::Feature(f) = &mut n.data else {
+            continue;
+        };
+        if talks.contains(&*n.id) {
+            if f.stage != Stage::Discussion {
+                f.stage = Stage::Discussion;
+                f.waits_for = vec![Wait {
+                    id: n.id.clone(),
+                    why: "being discussed".to_owned(),
+                }];
+            }
+        } else if f.stage == Stage::Ready
+            && let Some(w) = waits.remove(&n.id)
+        {
+            f.stage = Stage::Decided;
+            f.waits_for = w;
+        }
+    }
+}
+
+/// What depends on a feature (SHAPE-5).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Depends {
+    /// Every feature that needs it, or a spec of it.
+    pub features: Vec<Id>,
+    /// Every spec of another feature that is linked to it or to a spec of it.
+    pub specs: Vec<Id>,
+}
+
+pub fn depends(g: &Graph, feature: &str) -> Depends {
+    let mut of: BTreeMap<&str, &str> = BTreeMap::new();
+    for n in &g.nodes {
+        if let NodeData::Spec(s) = &n.data
+            && !s.retired
+            && &*s.status != "retired"
+        {
+            of.entry(&n.id).or_insert(&s.feature);
+        }
+    }
+    let ours = |id: &str| id == feature || of.get(id) == Some(&feature);
+    let other = |id: &str| of.get(id).is_some_and(|f| *f != feature);
+    let mut specs: BTreeSet<Id> = BTreeSet::new();
+    for e in g.edges.iter().filter(|e| e.kind != EdgeKind::Contains) {
+        if ours(&e.to) && other(&e.from) {
+            specs.insert(e.from.clone());
+        }
+        // Two specs that clash do so both ways, whichever says it.
+        if e.kind == EdgeKind::Clashes && ours(&e.from) && other(&e.to) {
+            specs.insert(e.to.clone());
+        }
+    }
+    let needs = feature_needs(g).into_iter();
+    let needs = needs.filter(|(_, to)| to.iter().any(|t| **t == *feature));
+    Depends {
+        features: needs.map(|(from, _)| from).collect(),
+        specs: specs.into_iter().collect(),
+    }
+}
+
 /// A feature that can be built now, with the reason for its place in the order.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Ready {

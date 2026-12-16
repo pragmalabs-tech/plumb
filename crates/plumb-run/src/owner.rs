@@ -198,7 +198,7 @@ fn go_on(store: &Store, mut run: Run, plumb: &Path) -> Result<Started, String> {
 
 /// Starts the worker, apart from this terminal, and writes down which process it is before
 /// anything else can ask.
-fn send(store: &Store, run: &mut Run, plumb: &Path) -> Result<Child, String> {
+pub(crate) fn send(store: &Store, run: &mut Run, plumb: &Path) -> Result<Child, String> {
     use std::os::unix::process::CommandExt;
     run.state = State::Working;
     store.save(run)?;
@@ -220,9 +220,22 @@ fn send(store: &Store, run: &mut Run, plumb: &Path) -> Result<Child, String> {
     Ok(child)
 }
 
-/// Ends a run and everything it started, and keeps its branch (RUN-4).
+/// Ends a run and everything it started, and keeps its branch (RUN-4). The Shaper's work on an
+/// idea or a feature ends the same way, and the talk is kept.
 pub fn stop(store: &Store, feature: Option<&str>) -> Result<Run, String> {
     let _lock = store.lock()?;
+    let talk = feature.and_then(|f| crate::shape::talk(store, f));
+    if let Some((run, _)) = talk.filter(|(r, _)| r.is_going()) {
+        proc::end(&mut store.processes(&run));
+        let mut run = store.load(&run.name())?;
+        if !run.is_going() {
+            return Err("the Shaper had just finished its work".into());
+        }
+        let worked = run.since.map_or(0, |s| run.heard.saturating_sub(s));
+        run.rest(State::Stopped, worked);
+        store.save(&run)?;
+        return Ok(run);
+    }
     let run = match feature {
         Some(f) => store.last(f).ok_or(format!("{f} has no run"))?,
         None => store
@@ -451,13 +464,13 @@ pub fn accept(store: &Store, feature: &str) -> Result<Run, String> {
     Ok(run)
 }
 
-fn ledger(repo: &Path) -> Result<String, String> {
+pub(crate) fn ledger(repo: &Path) -> Result<String, String> {
     let ws = Workspace::open(repo).map_err(|e| e.to_string())?;
     Ok(format!("{}/_foundation/status.md", ws.config().root))
 }
 
 /// New rows go after the last row of the ledger's table, which can have text below it.
-fn add_rows(text: &str, rows: &str) -> String {
+pub(crate) fn add_rows(text: &str, rows: &str) -> String {
     let mut end = 0;
     let mut at = 0;
     for l in text.split_inclusive('\n') {

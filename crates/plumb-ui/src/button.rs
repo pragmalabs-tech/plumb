@@ -118,6 +118,12 @@ impl RenderOnce for Button {
         } else {
             border
         };
+        // There it's filled, and lighter than the page it's on.
+        let bg = if large && self.kind == ButtonKind::Default && !self.on {
+            t.border
+        } else {
+            bg
+        };
         let primary = self.kind == ButtonKind::Primary;
         let sign = self.label.chars().count() == 1;
         let mut b = div()
