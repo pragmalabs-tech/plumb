@@ -93,9 +93,9 @@ The shop in them is made up. Show what the files and runs say, and leave out wha
 | 2 steps done and 2 to come | The 6 newest, with the earlier ones a click away, and one to come | A real build has hundreds, and only what comes after it is known |
 | "$1.80 of the $5 limit" | "12 min of the 2 h 00 min limit" | Agents run on the owner's Claude plan |
 | While it's checked, what passed and what is being checked | The checks as steps, done and now | The results are known when all of them have run |
-| The picture is small, in the middle | As wide as the page | It's a picture of a whole screen more often than not, and has to be read |
+| A picture is only looked at | A click opens it at its full size | A picture of a whole screen can't be read that small |
 | "Nothing else changed" in the recommendation | What only you can check, and how many commits `main` has since then | It's what `plumb accept` says. The rest is in the change |
-| Accept and Send back, side by side | Accept beside "See the change"; Send back under a field for your words | PAGE-4: the change is one click away, and the Builder gets your words |
+| Accept and Send back, side by side | Accept beside "See the change"; Send back under them, beside a field for your words | PAGE-4: the change is one click away, and the Builder gets your words |
 | Nothing to tick | What only you can check, each with its `Done when` | PAGE-4 |
 | A result is a sentence | Also each check, how it went and the line that shows it | PAGE-4 |
 | One result after two failed checks | Both | PAGE-5 |

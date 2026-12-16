@@ -191,6 +191,7 @@ It opens beside Board or Project, from a card, a node or ⌘P, and stays when yo
 | Answer | `plumb answer`, with the answer that is picked. It's off while that one is empty |
 | What only you can check | Ticks it, or takes the tick away. A tick counts for this version of the work only |
 | Accept | `plumb accept`: merges it into `main` on this Mac and records its specs. It's off until everything that only you can check is ticked. Nothing is pushed |
+| A picture that a check took | Click opens it at its full size in the Mac's own viewer |
 | See the change | Shows `git diff main...plumb/FEATURE` in the place of the board or the graph. Close brings that back |
 | What should be different? and Send back | `plumb send-back`, with your words as typed. It's off while the field is empty. It's there in Accept, and when the checks failed twice |
 | Go on | `plumb run FEATURE`: lets work go on that broke off, that you stopped, whose time ran out, or whose branch was refused. The reason is over it |

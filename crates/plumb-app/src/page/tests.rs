@@ -120,6 +120,13 @@ fn proven(r: &mut Run) {
         ),
         result("CART-2", "hand: Owner", Outcome::Person, "", None),
     ]];
+    let picture = concat!(env!("CARGO_MANIFEST_DIR"), "/shots/sign-up.png");
+    r.tries[0][0].proofs.push(Proof {
+        check: "shot cart".into(),
+        outcome: Outcome::Passed,
+        shows: picture.into(),
+        picture: Some(picture.into()),
+    });
 }
 
 type App = Entity<Plumb>;
@@ -448,6 +455,8 @@ fn accept_from_the_page(cx: &mut TestAppContext) {
         "found: test cart_is_kept: passed",
         "found: shows test cart_is_kept ... ok",
         "found: It fails without the change.",
+        "picture-sign-up.png",
+        "found: shot cart: passed",
         "found: CART-2 You check",
         "tick-CART-2-hand: Owner is off",
     ] {

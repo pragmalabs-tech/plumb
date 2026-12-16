@@ -36,6 +36,7 @@ const STEPS: usize = 6;
 /// The words beside a step, and beside a result.
 const STEP_W: f32 = 52.;
 const RESULT_W: f32 = 70.;
+const PICTURE_H: f32 = 180.;
 
 pub fn width(wide: f32) -> f32 {
     (wide * SHARE).clamp(WIDTH.0, WIDTH.1)
@@ -326,7 +327,7 @@ impl Plumb {
     ) -> AnyElement {
         let show = |input: &Entity<TextareaState>| {
             let name = || "words".to_owned();
-            let field = div().debug_selector(name).flex_none();
+            let field = div().debug_selector(name).flex_1().min_w_0();
             field.child(Textarea::new(input)).into_any_element()
         };
         if let Some(w) = self.page.words.as_ref().filter(|w| w.hint == hint) {
@@ -632,8 +633,14 @@ impl Plumb {
                         .child(said(
                             "Say what should be different, and the Builder goes on from there.",
                         ))
-                        .child(field)
-                        .child(div().flex().child(back))
+                        .child(
+                            div()
+                                .flex()
+                                .items_start()
+                                .gap(px(10.))
+                                .child(div().flex().child(field))
+                                .child(back),
+                        )
                         .into_any_element(),
                 ];
                 let last = run.tries.len();
@@ -897,15 +904,21 @@ impl Plumb {
         );
         let back = self.send_back_button(cx);
         let mut out = Vec::new();
-        out.extend(top.clone().map(|p| picture(p, cx)));
+        out.extend(top.clone().map(picture));
         out.push(
             ask_box("Does the result match what you wanted?", cx)
                 .children(advice)
                 .children(wrong)
                 .children(ticks)
                 .child(div().flex().gap(px(10.)).child(accept).child(change))
-                .child(field)
-                .child(div().flex().child(back))
+                .child(
+                    div()
+                        .flex()
+                        .items_start()
+                        .gap(px(10.))
+                        .child(field)
+                        .child(back),
+                )
                 .into_any_element(),
         );
         if !results.is_empty() {
@@ -984,7 +997,7 @@ impl Plumb {
                             .text_color(t.text_quiet)
                             .children(lines.collect::<Vec<_>>())
                     }))
-                    .children(below.map(|p| picture(p, cx)))
+                    .children(below.map(picture))
             });
             let what = div()
                 .debug_selector(move || says)
@@ -1276,21 +1289,28 @@ fn field_line(says: String, cx: &App) -> Div {
         .child(says)
 }
 
-/// A picture that a check took, on the design's light ground.
-fn picture(path: PathBuf, _: &App) -> AnyElement {
+/// A picture that a check took, on the design's light ground. A click opens it at its full size.
+fn picture(path: PathBuf) -> AnyElement {
     let name = path.file_name().unwrap_or_default().to_string_lossy();
     let name = format!("picture-{name}");
+    let file = path.clone();
     div()
+        .id(ElementId::Name(name.clone().into()))
         .debug_selector(move || name)
         .flex_none()
         .w_full()
         .p(px(20.))
+        .flex()
+        .justify_center()
         .rounded(px(4.))
         .bg(plumb_ui::theme::c(plumb_ui::tokens::color::PICTURE))
+        .cursor_pointer()
+        .tooltip(plumb_ui::tip("Open the picture"))
+        .on_click(move |_, _, cx| cx.open_with_system(&file))
         .child(
             img(path)
                 .w_full()
-                .max_h(px(420.))
+                .h(px(PICTURE_H))
                 .object_fit(ObjectFit::Contain),
         )
         .into_any_element()
