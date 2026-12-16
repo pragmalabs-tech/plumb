@@ -295,3 +295,9 @@ Plumb's own ledger. Until the GitHub Action exists, whoever lands the work adds 
 | START-6 | agreed | 2026-12-16 | commit bec05ea |
 | START-7 | agreed | 2026-12-16 | commit bec05ea |
 | START-8 | agreed | 2026-12-16 | commit bec05ea |
+| PAGE-1 | built | 2026-12-16 | commit aebb166 |
+| PAGE-2 | built | 2026-12-16 | commit aebb166 |
+| PAGE-3 | built | 2026-12-16 | commit aebb166 |
+| PAGE-4 | built | 2026-12-16 | commit aebb166 |
+| PAGE-5 | built | 2026-12-16 | commit aebb166 |
+| PAGE-6 | built | 2026-12-16 | commit aebb166 |
