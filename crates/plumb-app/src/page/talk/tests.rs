@@ -233,7 +233,20 @@ fn idea_becomes_specs(cx: &mut TestAppContext) {
         );
     let answer = r#"{"feature":"WISH","says":"I wrote three specs.","changes":[]}"#;
     acts.turn(1, &with(bad.leak()), answer);
-    acts.turn(2, &with(good), answer);
+    // The second has all of that, and brings an error of its own: its goal isn't there.
+    let broken = good.replace("goals: [G]", "goals: [NO-GOAL]");
+    acts.turn(2, &with(broken.leak()), answer);
+    acts.turn(3, &with(good), answer);
+    // When it's asked again, what the owner has of the drafts before is written down.
+    for n in [2, 3] {
+        let turn = acts.0.join(format!("turn.{n}"));
+        let does = std::fs::read_to_string(&turn).unwrap();
+        let look = format!(
+            "git -C '{}' status --porcelain -uall > \"$ACTS/owner.{n}\"\n",
+            root.display()
+        );
+        std::fs::write(&turn, look + &does).unwrap();
+    }
 
     // The idea's page has its words, and a place to talk.
     let (app, cx) = opened(&root, "IDEA-WISH", cx);
@@ -261,7 +274,21 @@ fn idea_becomes_specs(cx: &mut TestAppContext) {
     ] {
         assert!(told.contains(part), "{part} in {told}");
     }
-    assert_eq!(acts.asked(), 2);
+    // A goal, a check and a Done when aren't enough: it was told the new error, and only that one.
+    let told = acts.told(3);
+    let (_, told) = told.split_once("# What to answer now").unwrap();
+    let (_, told) = told.split_once("can't be used yet:").unwrap();
+    assert!(told.contains("intent/features/wish.md:3: "), "{told}");
+    assert!(told.contains("NO-GOAL"), "{told}");
+    for other in ["names no goal", "has no `", "M-NOWHERE"] {
+        assert!(!told.contains(other), "{other} in {told}");
+    }
+    assert_eq!(acts.asked(), 3);
+    // The owner got neither of those drafts.
+    for n in [2, 3] {
+        let had = std::fs::read_to_string(acts.0.join(format!("owner.{n}"))).unwrap();
+        assert_eq!(had, "", "before try {n}");
+    }
 
     // One message made a feature with a goal, and a check for each spec.
     let ws = Workspace::open(&root).unwrap();
@@ -291,7 +318,7 @@ fn idea_becomes_specs(cx: &mut TestAppContext) {
     now.sort();
     assert_eq!(now, [WISH, IDEA]);
     assert_eq!(head(&root), main);
-    let copy = std::fs::read_to_string(acts.0.join("cwd.2")).unwrap();
+    let copy = std::fs::read_to_string(acts.0.join("cwd.3")).unwrap();
     assert!(!Path::new(copy.trim()).starts_with(&root));
 
     // The page is the feature's now, with its specs and what the Shaper said.
@@ -310,12 +337,12 @@ fn idea_becomes_specs(cx: &mut TestAppContext) {
 
     // And it's where the talk goes on.
     acts.turn(
-        3,
+        4,
         &[],
         r#"{"says":"A friend is who has the link.","changes":[]}"#,
     );
     says(cx, &store, &acts, "WISH", "Who is a friend?");
-    let told = acts.told(3);
+    let told = acts.told(4);
     for part in [
         "Friends should see it",
         "I wrote three specs.",
