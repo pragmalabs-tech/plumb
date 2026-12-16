@@ -267,3 +267,6 @@ Plumb's own ledger. Until the GitHub Action exists, whoever lands the work adds 
 | AGENTS-2 | built | 2026-12-16 | commit a88b25c |
 | AGENTS-3 | built | 2026-12-16 | commit a88b25c |
 | AGENTS-4 | built | 2026-12-16 | commit a88b25c |
+| BOARD-1 | built | 2026-12-16 | commit 483b17c |
+| BOARD-2 | built | 2026-12-16 | commit 483b17c |
+| BOARD-3 | built | 2026-12-16 | commit 483b17c |
