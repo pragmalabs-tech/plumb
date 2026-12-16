@@ -42,7 +42,7 @@ pub use segmented::{Segment, Segmented};
 pub use select::Select;
 pub use select_text::{Picked, Selectable};
 pub use tab_strip::{TabItem, TabStrip};
-pub use text::{caption, id_label, mono, tip};
+pub use text::{caption, dotted_link, id_label, mono, tip};
 pub use theme::{Theme, theme};
 pub use tokens::{Hue, Tone};
 

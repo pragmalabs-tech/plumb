@@ -239,7 +239,8 @@ pub fn says(who: impl Into<SharedString>, words: impl Into<SharedString>, cx: &A
     div()
         .flex_none()
         .flex()
-        .items_baseline()
+        // Beside the first line: GPUI's baseline of several lines is the last one's.
+        .items_start()
         .gap(px(12.))
         .px(px(14.))
         .py(px(10.))

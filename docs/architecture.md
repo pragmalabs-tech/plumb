@@ -197,7 +197,7 @@ A small design system. It takes plain data and callbacks, so any GPUI app could 
 | Module | Provides | Used by |
 |---|---|---|
 | `theme` | `Theme` (a GPUI `Global`) built from `design/README.md`: colours, sizes, fonts. `Theme::dark()` only in v1 | everything |
-| `text` | `caption()`, `mono()`, `prose()` text styles | everything |
+| `text` | `caption()`, `mono()`, `prose()` text styles; `dotted_link()`, an ID that opens what it names | everything |
 | `pill` | `Pill { tone }`, tones `idea/agreed/built/live/neutral/warn`, and `call/busy/rest/good` for whose turn it is; `strong` for the factory's screens; `legend` is a dot with words | status pills, inlays, tree, hover |
 | `id_label` | mono ID in the `id` colour | everywhere an ID shows |
 | `button` | 24 px button, 4 px radius, `Primary/Default/Ghost/Outline`; `tall` for the factory's screens, with larger words from 38 px | hover card, Fix tab, chips, a feature's page |

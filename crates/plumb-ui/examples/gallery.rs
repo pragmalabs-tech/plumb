@@ -5,8 +5,8 @@ use gpui_kit::*;
 use plumb_ui::tokens::{Tone, color, size as sz};
 use plumb_ui::{
     Button, Chip, HoverCard, Look, Pill, RichText, Row, Segment, Segmented, Span, TabItem,
-    TabStrip, TextBase, board, caption, graph, id_label, mono, status_bar, theme, title_bar,
-    title_bar_control,
+    TabStrip, TextBase, board, caption, dotted_link, graph, id_label, mono, status_bar, theme,
+    title_bar, title_bar_control,
 };
 
 /// Two runs of selectable text share the window's selection (READ-12).
@@ -220,6 +220,12 @@ impl Render for Gallery {
                                         .accent(true)
                                         .child(id_label("CHECKOUT-5", cx))
                                         .child("clash"),
+                                )
+                                .child(
+                                    Row::new("r6")
+                                        .depth(1)
+                                        .child(dotted_link("CHECKOUT", cx))
+                                        .child("a link"),
                                 )
                                 .child(
                                     Row::new("r5").depth(1).child("status.md").badge(

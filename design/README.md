@@ -81,6 +81,8 @@ The shop in them is made up. Show what the files and runs say, and leave out wha
 
 ### Where a feature's page differs
 
+In the picture `page`, the large frame is the screen to compare. The six small ones under it show the other ways in and Source; `crates/plumb-app/shots/page.steps` says what each is.
+
 | In the design | In Plumb | Why |
 |---|---|---|
 | "Discuss or change this" at the bottom, and "Change what this does" | Not there | They're SHAPE's |
@@ -103,6 +105,8 @@ The shop in them is made up. Show what the files and runs say, and leave out wha
 | Nothing for a run that broke off, was stopped or ran out of time | The same box, with the reason and Go on | PAGE-5 |
 | Purpose has one sentence | The text under the title, and then what is under Purpose in the file | Most files say it in one of those |
 | A spec has its `Done when` | Every line under it, as written, and "nobody has said yet" where it names no `Done when` or no check | PAGE-1 |
+| An ID touches its stage under Needs first and Unlocks ("CHECKOUTDone") | A small gap between them | They are two words |
+| A link inside a sentence has dots under it | A thin line | GPUI draws only a solid or a wavy line under running text. The goal's ID stands alone, so its dots are painted |
 | "Nothing" and one line for an idea | Also the file's other parts, such as Not doing and Notes | It's the whole file to read |
 
 ### Where Agents differs

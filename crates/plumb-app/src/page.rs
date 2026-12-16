@@ -328,7 +328,9 @@ impl Plumb {
         let show = |input: &Entity<TextareaState>| {
             let name = || "words".to_owned();
             let field = div().debug_selector(name).flex_1().min_w_0();
-            field.child(Textarea::new(input)).into_any_element()
+            field
+                .child(Textarea::new(input).text_size(px(14.)).min_h(px(40.)))
+                .into_any_element()
         };
         if let Some(w) = self.page.words.as_ref().filter(|w| w.hint == hint) {
             return show(&w.input);
@@ -935,7 +937,10 @@ impl Plumb {
             return Default::default();
         };
         let done = s.done_when.as_ref();
-        let done = done.map_or_else(String::new, |d| format!("Done when {d} · "));
+        let done = done.map_or_else(String::new, |d| {
+            // A dot follows: what it's checked by.
+            format!("Done when {} · ", d.trim_end_matches('.'))
+        });
         (s.text.clone(), done)
     }
 
@@ -1118,23 +1123,11 @@ impl Plumb {
             let links = goals.into_iter().map(|g| {
                 let name = format!("goal-{g}");
                 let says = name.clone();
-                let link = RichText::new(
-                    ElementId::Name(name.into()),
-                    g.to_string(),
-                    vec![plumb_ui::Span {
-                        range: 0..g.len(),
-                        look: Look::Link,
-                        link: Some(0),
-                        ..Default::default()
-                    }],
-                    TextBase::mono(cx).size(13.).color(t.link),
-                );
-                let me = cx.entity().downgrade();
-                div()
+                plumb_ui::dotted_link(g.to_string(), cx)
+                    .id(ElementId::Name(name.into()))
                     .debug_selector(move || says)
-                    .child(link.on_click(move |_, w, cx| {
-                        let _ = me.update(cx, |this, cx| this.open_node(&g, w, cx));
-                    }))
+                    .text_size(px(13.))
+                    .on_click(cx.listener(move |this, _, w, cx| this.open_node(&g, w, cx)))
             });
             let links = links.collect::<Vec<_>>();
             out.push(
