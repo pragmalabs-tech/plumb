@@ -27,3 +27,5 @@ The first Board and Agents did what their specs said and still weren't what the 
 ## Notes
 
 A feature's page has the same spec in PAGE-6. The top bar is DESK's: until it is built, the old one stays.
+
+The list of files on the left isn't in the design, so Project, Board and Agents don't show it (the owner, 2026-12-16): Plumb has read the files already, and the graph shows what is in them. It stays beside an open file until DESK-6, and opening a node's file still works.

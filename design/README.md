@@ -31,6 +31,7 @@ The shop in them is made up. Show what the files and runs say, and leave out wha
 - Money ("$1.80 of the $5 limit") is time: agents run on the owner's Claude plan.
 - Scout, Shaper and Coach, and the words about them, come when those agents do. Until then an idea waits for a feature.
 - "Teach this agent something", with Add skill, comes with the Coach.
+- The list of files on the left isn't on these screens. It stays beside an open file until DESK.
 - A part that another feature's spec covers comes with that feature: the top bar with DESK, the discussion box with SHAPE.
 
 ## Screens
