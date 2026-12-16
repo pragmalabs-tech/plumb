@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use gpui_kit::{Entity, Modifiers, TestAppContext, VisualTestContext, px, size};
 use plumb_run::check::{Checked, Outcome, Proof};
@@ -343,6 +343,161 @@ fn page_follows_the_run(cx: &mut TestAppContext) {
     assert_eq!(with_time(stopped), with_time(by_command));
     assert!(at(cx, "stop").is_none());
     sees(cx, "go-on is on");
+
+    // The same with a real worker, which runs a stand-in for `claude`. Go on starts the app's own,
+    // and the command's way starts its twin.
+    let (acts, twin_acts) = (Acts::new(&root), Acts::new(&twin_root));
+    click(cx, "go-on");
+    let mut by_hand = plumb_run::start(&twin, Some("CART"), &worker(&twin_root))
+        .unwrap()
+        .worker;
+    std::thread::spawn(move || by_hand.wait());
+    assert!(at(cx, "page-refused").is_none());
+    let pids = [acts.pids(&store), twin_acts.pids(&twin)];
+    for (pid, what) in pids.iter().flatten() {
+        assert!(is_alive(pid), "{what} doesn't run");
+    }
+
+    // Each step it takes is on the page within a second, with the ones before it.
+    let steps = ["Read cart.ts", "Edit cart.ts", "Bash npm test"];
+    for (i, step) in steps.iter().enumerate() {
+        assert!(at(cx, &format!("Now: {step}")).is_none());
+        acts.take(i);
+        // The page's clock goes as fast as the worker's.
+        let (began, mut told) = (Instant::now(), Duration::ZERO);
+        while at(cx, &format!("Now: {step}")).is_none() {
+            std::thread::sleep(Duration::from_millis(20));
+            let real = began.elapsed();
+            assert!(real < Duration::from_secs(1), "{step} took too long");
+            cx.executor().advance_clock(real - told);
+            told = real;
+            settle(cx);
+        }
+        for before in &steps[..i] {
+            sees(cx, &format!("Done: {before}"));
+        }
+        twin_acts.take(i);
+        twin_acts.until(|| twin.load("CART.1").unwrap().step == *step, step);
+    }
+
+    // Stop ends the worker, `claude` and all it started, and leaves what `plumb stop` leaves.
+    click(cx, "stop");
+    for (pid, what) in &pids[0] {
+        assert!(!is_alive(pid), "{what} still runs after Stop");
+    }
+    plumb_run::stop(&twin, Some("CART")).unwrap();
+    for (pid, what) in &pids[1] {
+        assert!(!is_alive(pid), "{what} still runs after `plumb stop`");
+    }
+    let (stopped, by_command) = (left(&root, &store), left(&twin_root, &twin));
+    assert_eq!(stopped.0.state, State::Stopped);
+    assert_eq!(with_time(stopped), with_time(by_command));
+    assert_eq!(store.steps(&store.load("CART.1").unwrap()), steps);
+    assert!(at(cx, "stop").is_none());
+    sees(cx, "go-on is on");
+}
+
+/// What the stand-in for `claude` does (intent/features/run.md, Notes): it plays a session, one
+/// step each time the test lets it. It has a child it waits for, and one whose parent has ended.
+const CLAUDE: &str = r#"#!/bin/sh
+[ ! -f "$ACTS/over" ] || exit 1
+cat > /dev/null
+echo '{"type":"system","subtype":"init","session_id":"s","tools":["StructuredOutput"]}'
+(sleep 300 & echo $! > "$ACTS/orphan"; sleep 2)
+sleep 300 & echo $! > "$ACTS/child"
+echo $$ > "$ACTS/claude"
+does() {
+  while [ ! -f "$ACTS/take.$1" ]; do [ ! -f "$ACTS/over" ] || exit 1; sleep 0.02; done
+  echo '{"type":"assistant","message":{"content":[{"type":"tool_use","name":"'"$2"'","input":{'"$3"'}}]}}'
+}
+does 0 Read '"file_path":"cart.ts"'
+does 1 Edit '"file_path":"cart.ts"'
+does 2 Bash '"command":"npm test"'
+wait
+"#;
+
+/// The folder that a worker's `claude` is played from.
+struct Acts(PathBuf);
+
+/// A test that fails halfway leaves no worker behind: the stand-in ends, each time it's asked. It
+/// stays there itself, or the worker would find the person's own `claude`.
+impl Drop for Acts {
+    fn drop(&mut self) {
+        let _ = std::fs::write(self.0.join("over"), "");
+    }
+}
+
+impl Acts {
+    /// From now on the repo's worker is this app's own `run-worker`, with the stand-in on its
+    /// PATH and no other `claude`.
+    fn new(root: &Path) -> Acts {
+        let acts = root.with_extension("acts");
+        std::fs::create_dir_all(&acts).unwrap();
+        let me = std::env::current_exe().unwrap();
+        // The test's program starts `the_worker` below, with what a worker is given before it.
+        let start = format!(
+            "#!/bin/sh\nexport ACTS='{0}' PATH='{0}/bin:/usr/bin:/bin' PLUMB_STATE_DIR='{1}'\nexec '{2}' \"$@\" page::tests::the_worker --exact --ignored --nocapture\n",
+            acts.display(),
+            root.with_extension("state").display(),
+            me.display(),
+        );
+        std::fs::create_dir_all(acts.join("bin")).unwrap();
+        for (file, text) in [(worker(root), &*start), (acts.join("bin/claude"), CLAUDE)] {
+            std::fs::write(&file, text).unwrap();
+            std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        Acts(acts)
+    }
+
+    fn until(&self, f: impl Fn() -> bool, what: &str) {
+        let began = Instant::now();
+        while !f() {
+            assert!(began.elapsed() < Duration::from_secs(20), "no {what}");
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+
+    /// The worker and everything it has started, once it's all there.
+    fn pids(&self, store: &Store) -> Vec<(String, &'static str)> {
+        let dir = store.dir(&store.load("CART.1").unwrap());
+        let all = [
+            (dir.join("worker"), "the worker"),
+            (self.0.join("claude"), "claude"),
+            (self.0.join("child"), "its child"),
+            (self.0.join("orphan"), "what it left behind"),
+        ];
+        all.map(|(file, what)| {
+            let pid = || {
+                let text = std::fs::read_to_string(&file).unwrap_or_default();
+                let whole = text.ends_with('\n');
+                whole.then(|| text.split_whitespace().next().unwrap_or("").to_owned())
+            };
+            self.until(|| pid().is_some(), what);
+            (pid().unwrap(), what)
+        })
+        .into()
+    }
+
+    /// Lets it take its next step.
+    fn take(&self, step: usize) {
+        std::fs::write(self.0.join(format!("take.{step}")), "").unwrap();
+    }
+}
+
+fn is_alive(pid: &str) -> bool {
+    let mut ps = std::process::Command::new("ps");
+    let out = ps.args(["-o", "stat=", "-p", pid]).output().unwrap();
+    let stat = String::from_utf8_lossy(&out.stdout).trim().to_owned();
+    !stat.is_empty() && !stat.starts_with('Z')
+}
+
+/// Not a test: `plumb-app run-worker RUN REPO`, for the workers that [`Acts`] starts.
+#[test]
+#[ignore = "a worker of page_follows_the_run"]
+fn the_worker() {
+    if let Some(done) = crate::worker() {
+        done.unwrap();
+    }
 }
 
 fn asks(suggestion: &str) -> State {
