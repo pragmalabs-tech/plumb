@@ -9,6 +9,7 @@ use std::time::{Duration, Instant};
 
 use plumb_run::Store;
 use plumb_run::crew::{self, Change};
+use plumb_run::order::move_mission;
 
 /// Keeps what it was given, says which tools it has as Claude Code does, then plays `N.sh` for
 /// the Builder's Nth call, `vN.sh` for the Validator's and `mN.sh` for the Master's. With no
@@ -1647,4 +1648,79 @@ fn servers_are_per_agent() {
         out.contains("Claude Code gave the builder mcp__docs__find, which is off"),
         "{out}"
     );
+}
+
+/// PROJECT-6, on a real build. The buttons are checked in plumb-app.
+#[test]
+fn missions_can_be_reordered() {
+    let f = Factory::new("order");
+    let ready = f.read("intent/features/READY.md");
+    f.write("intent/features/SOON.md", &ready.replace("READY", "SOON"));
+    let ledger = f.read("intent/_foundation/status.md");
+    f.write(
+        "intent/_foundation/status.md",
+        &format!("{ledger}| SOON-1 | agreed | 2026-01-02 | PR #1 |\n| SOON-2 | agreed | 2026-01-02 | PR #1 |\n"),
+    );
+    f.git(&["add", "-A"]);
+    f.git(&["commit", "-q", "-m", "Agree SOON"]);
+    f.plays(
+        1,
+        &format!(
+            "echo $$ > \"$FAKE/self\"; until [ -f \"$FAKE/go\" ]; do sleep 0.05; done\n{BUILDS}"
+        ),
+    );
+    let mut build = f.start(&["run"]);
+    let pid = f.wait_for("self");
+    let next = || {
+        let (code, out) = f.plumb(&["next"]);
+        assert_eq!(code, 0, "{out}");
+        let order = out
+            .lines()
+            .filter(|l| l.starts_with("  1. ") || l.starts_with("  2. "));
+        let ids = order.filter_map(|l| l.split_whitespace().nth(1));
+        ids.map(str::to_owned).collect::<Vec<_>>()
+    };
+    assert_eq!(next(), ["SOON", "LATER"]);
+
+    let store = Store::open_in(&f.repo(), &f.dir.join("state")).unwrap();
+    let vision = f.read("intent/vision.md");
+    let mut before = f.checkout();
+    move_mission(&f.repo(), Some(&store), "M-TWO", true).unwrap();
+    // Only the order, in only that file, and it's committed: the next pick reads `main`.
+    assert_eq!(
+        f.read("intent/vision.md"),
+        vision.replace(
+            "1. **M-ONE** A.\n2. **M-TWO** B.",
+            "1. **M-TWO** B.\n2. **M-ONE** A."
+        )
+    );
+    let mut after = f.checkout();
+    for all in [&mut before, &mut after] {
+        all.retain(|k, _| !k.ends_with("intent/vision.md") && !k.contains("rev-parse"));
+    }
+    assert_eq!(after, before);
+    let last = f.git(&["log", "-1", "--format=%s", "--name-only"]);
+    assert_eq!(last, "Move M-TWO up\n\nintent/vision.md\n");
+    assert_eq!(next(), ["LATER", "SOON"]);
+
+    // It can't be moved past the ends, nor over changes of the owner's own.
+    move_mission(&f.repo(), Some(&store), "M-TWO", true).unwrap();
+    assert_eq!(next(), ["LATER", "SOON"]);
+    let now = f.read("intent/vision.md");
+    f.write("intent/vision.md", &now.replace("Why.", "Why not."));
+    let no = move_mission(&f.repo(), Some(&store), "M-TWO", false).unwrap_err();
+    assert!(no.contains("has changes that aren't committed"), "{no}");
+    f.write("intent/vision.md", &now);
+
+    // The build never noticed, and ends as it would have.
+    assert!(is_alive(&pid), "the build was stopped");
+    assert!(f.plumb(&["runs"]).1.starts_with("READY  Building"));
+    std::fs::write(f.dir.join("fake/go"), "").unwrap();
+    assert!(build.wait().unwrap().success());
+    assert_eq!(f.calls(), 1);
+    assert!(f.plumb(&["show", "READY"]).1.contains("Stage: Accept"));
+
+    f.plays(2, BUILDS);
+    let (_, out) = f.plumb(&["run"]);
+    assert!(out.starts_with("LATER starts"), "{out}");
 }

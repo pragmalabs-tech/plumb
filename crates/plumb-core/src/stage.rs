@@ -180,6 +180,30 @@ pub struct Next {
     pub waiting: Vec<Waiting>,
 }
 
+/// The features each feature needs: the ones it names itself, and the ones its specs need a spec
+/// of. Whether they are done doesn't matter.
+pub fn feature_needs(g: &Graph) -> BTreeMap<Id, BTreeSet<Id>> {
+    let mut feature_of: BTreeMap<&str, &Id> = BTreeMap::new();
+    for n in &g.nodes {
+        match &n.data {
+            NodeData::Feature(_) => feature_of.insert(&n.id, &n.id),
+            NodeData::Spec(s) => feature_of.insert(&n.id, &s.feature),
+            _ => None,
+        };
+    }
+    let mut out: BTreeMap<Id, BTreeSet<Id>> = BTreeMap::new();
+    for e in g.edges.iter().filter(|e| e.kind == EdgeKind::Needs) {
+        if let (Some(from), Some(to)) = (feature_of.get(&*e.from), feature_of.get(&*e.to))
+            && from != to
+        {
+            out.entry((*from).clone())
+                .or_default()
+                .insert((*to).clone());
+        }
+    }
+    out
+}
+
 /// The order to build in: the missions' order, then what unblocks the most, then the oldest
 /// agreement, then the ID.
 pub fn next(g: &Graph) -> Next {
@@ -202,33 +226,27 @@ pub fn next(g: &Graph) -> Next {
             _ => None,
         })
         .collect();
-    let mut feature_of: BTreeMap<&str, &Id> = BTreeMap::new();
     let mut agreed_on: BTreeMap<&str, &str> = BTreeMap::new();
     for n in &g.nodes {
-        if let NodeData::Spec(s) = &n.data {
-            feature_of.insert(&n.id, &s.feature);
-            if !s.retired
-                && &*s.status == "agreed"
-                && let Some(since) = s.status_since.as_deref()
-            {
-                let d = agreed_on.entry(&s.feature).or_insert(since);
-                *d = (*d).max(since);
-            }
+        if let NodeData::Spec(s) = &n.data
+            && !s.retired
+            && &*s.status == "agreed"
+            && let Some(since) = s.status_since.as_deref()
+        {
+            let d = agreed_on.entry(&s.feature).or_insert(since);
+            *d = (*d).max(since);
         }
     }
-    let mut waiters: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
-    for e in g.edges.iter().filter(|e| e.kind == EdgeKind::Needs) {
-        let up = |id: &Id| {
-            feature_of
-                .get(&**id)
-                .map_or_else(|| id.clone(), |f| (*f).clone())
-        };
-        let (from, to) = (up(&e.from), up(&e.to));
-        if from != to
-            && let (Some(from), Some(to)) = (g.node(&from), g.node(&to))
-            && matches!(&from.data, NodeData::Feature(f) if f.stage != Stage::Done)
+    // How many unfinished features wait for each.
+    let mut waiters: BTreeMap<Id, usize> = BTreeMap::new();
+    let needs = feature_needs(g);
+    for n in &g.nodes {
+        if let NodeData::Feature(f) = &n.data
+            && f.stage != Stage::Done
         {
-            waiters.entry(&to.id).or_default().insert(&from.id);
+            for to in needs.get(&n.id).into_iter().flatten() {
+                *waiters.entry(to.clone()).or_default() += 1;
+            }
         }
     }
 
@@ -250,7 +268,7 @@ pub fn next(g: &Graph) -> Next {
                     .filter_map(|x| goals.get(&**x))
                     .min()
                     .cloned(),
-                unblocks: waiters.get(&*n.id).map_or(0, BTreeSet::len),
+                unblocks: waiters.get(&n.id).copied().unwrap_or(0),
                 agreed: agreed_on.get(&*n.id).copied().unwrap_or("").to_owned(),
             }),
             stage => {
