@@ -14,7 +14,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use plumb_core::model::{Id, Stage};
 use plumb_run::board::STAGES;
-use plumb_ui::graph::{Line, Node, Part, WORDS, lines, more_box};
+use plumb_ui::graph::{Line, Node, Part, WORDS, lines, more_box, serif_lines};
 use plumb_ui::tokens::size;
 use plumb_ui::{Button, ButtonKind, PanelHead, Pill, Tone, legend, mono, theme};
 
@@ -173,7 +173,8 @@ impl Plumb {
         {
             return Some(w.clone());
         }
-        let w = Rc::new(Whole::new(p.ws.graph(), columns, p.ws.built()));
+        let lines = |text: &str| serif_lines(COLUMNS[1].1, text, cx);
+        let w = Rc::new(Whole::new(p.ws.graph(), columns, p.ws.built(), lines));
         self.overview.whole = Some((now, w.clone()));
         Some(w)
     }

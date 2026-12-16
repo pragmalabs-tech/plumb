@@ -401,7 +401,7 @@ impl Render for Gallery {
                                 .pill(stage, tone)
                                 .part(part("PART-1", "The first thing it has to do", true))
                         };
-                        let tall = graph::height_of(graph::lines_in(220., PAID, true, None));
+                        let tall = graph::height_of(graph::serif_lines(220., PAID, cx));
                         let box_h = graph::height_of(3);
                         let lines = vec![
                             Line::Holds {

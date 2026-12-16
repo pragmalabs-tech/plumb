@@ -683,7 +683,9 @@ mod tests {
         assert!(shows(cx, "agent-builder: CART"));
         assert!(shows(cx, "agent-validator: Free"));
         click(cx, "agent-builder");
-        assert!(shows(cx, "work-CART: Asks you · 2 min"));
+        // As tall as in the design (LOOK-1).
+        let row = at(cx, "work-CART: Asks you · 2 min").unwrap();
+        assert!((row.size.height - px(57.)).abs() < px(1.), "{row:?}");
         click(cx, "agent-validator");
         assert!(!shows(cx, "work-CART: Asks you · 2 min"));
 

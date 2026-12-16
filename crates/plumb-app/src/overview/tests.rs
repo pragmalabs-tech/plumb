@@ -150,6 +150,12 @@ fn project_matches_the_model(cx: &mut TestAppContext) {
         let letters = px(name.chars().count() as f32 * size * 0.6 * z);
         let lines = (inside.size.height / px(22. * z)).round();
         assert!(inside.size.width * lines >= letters, "{id} is cut off");
+        // A mission is as tall as in the design, with no line to spare (LOOK-1).
+        if let NodeData::Mission(_) = n.data {
+            let tall = ((1. + lines) * 22. + 20.).max(88.) * z;
+            let is = f32::from(outside.size.height);
+            assert!((is - tall).abs() < 1., "{id} is {is}, not {tall}");
+        }
         want.push(id.clone());
     }
     assert_eq!(want.len(), 1 + 3 + 4 + 4);

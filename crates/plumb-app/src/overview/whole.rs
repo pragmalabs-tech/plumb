@@ -98,6 +98,8 @@ pub struct Goal {
 pub struct Mission {
     pub id: Option<Id>,
     pub text: SharedString,
+    /// What its box shows: the ID, and its text on as many lines as that takes.
+    pub lines: usize,
     pub goals: Vec<Goal>,
 }
 
@@ -123,8 +125,14 @@ pub struct Whole {
 
 impl Whole {
     /// `columns` is the board, which has the stage that `plumb show` gives.
-    /// `built` tells it of a spec's status.
-    pub fn new(g: &Graph, columns: &[Column], built: impl Fn(&str) -> bool) -> Whole {
+    /// `built` tells it of a spec's status, and `lines` how many lines a mission's box has for
+    /// this text.
+    pub fn new(
+        g: &Graph,
+        columns: &[Column],
+        built: impl Fn(&str) -> bool,
+        lines: impl Fn(&str) -> usize,
+    ) -> Whole {
         let text = |s: &Option<String>| SharedString::from(s.clone().unwrap_or_default());
         let mut out = Whole::default();
         // An ID that two files use is an error in lint. Here, as on the board, the first counts.
@@ -150,6 +158,7 @@ impl Whole {
                     m.order,
                     Mission {
                         id: Some(n.id.clone()),
+                        lines: lines(&m.text),
                         text: m.text.clone().into(),
                         goals: vec![],
                     },
@@ -233,6 +242,7 @@ impl Whole {
         let mut no_mission = Mission {
             id: None,
             text: "Serves no mission".into(),
+            lines: 2,
             goals: vec![],
         };
         if !none.features.is_empty() {
@@ -477,7 +487,7 @@ impl Layout {
         for (m, mission) in w.missions.iter().enumerate() {
             // What serves nothing hangs under nothing.
             let under = vision.filter(|_| mission.id.is_some());
-            let h = tall(1, &mission.text, true, None).max(MISSION_H);
+            let h = height_of(mission.lines).max(MISSION_H);
             let here = put(&mut all, node(&mission.id), What::Mission(m), 1, h, under);
             missions.push(here);
             let top = y;

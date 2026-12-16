@@ -253,7 +253,8 @@ pub fn work(
         .rounded(px(size::BUTTON_RADIUS))
         .bg(t.bg_panel)
         .text_size(px(14.))
-        .line_height(relative(1.45))
+        // The height that Inter's own lines have, as the design leaves them.
+        .line_height(relative(1.19))
         .child(
             div()
                 .flex()
