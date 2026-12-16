@@ -10,9 +10,9 @@ What every Plumb spec must respect. Each rule comes from a section of the docs, 
 - **RULE-TOLERANT** One bad file never stops the rest from being read; its problem becomes an issue with a position.
   - Source: docs/format-spec.md#10-what-the-parser-must-guarantee
   - Source hash: 49c2502
-- **RULE-LOCAL-WRITES** In the owner's checkout, Plumb writes only under `intent/`, and only when the owner saves, approves or answers; agents commit only on their own branch in their own copy of the repo; and nothing is ever pushed.
+- **RULE-LOCAL-WRITES** In the owner's checkout, Plumb writes only under `intent/`, and only when the owner saves, approves or answers; agents commit only on their own branch in their own copy of the repo; only the owner's Accept merges one into `main`; and nothing is ever pushed.
   - Source: docs/v1-scope.md#decided-defaults
-  - Source hash: 2537f47
+  - Source hash: ff2324a
 - **RULE-ONE-RESULT** Every control has exactly one result, written in the scope doc before it is built.
   - Source: docs/v1-scope.md#every-control-and-what-it-does
   - Source hash: eb7a3ba

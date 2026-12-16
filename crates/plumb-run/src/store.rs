@@ -53,6 +53,10 @@ pub enum State {
     },
     /// Nothing more for an agent to do: the owner is next.
     Waiting,
+    /// Accepted: merged into `main` as this commit (ACCEPT-1).
+    Merged {
+        commit: String,
+    },
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -87,6 +91,12 @@ pub struct Run {
     pub session: Option<String>,
     /// What the Builder is told next, beside the specs.
     pub tell: Vec<String>,
+    /// What the owner said each time they sent it back, as typed (ACCEPT-2).
+    #[serde(default)]
+    pub words: Vec<String>,
+    /// The commit that was checked. Only that one can be accepted.
+    #[serde(default)]
+    pub checked: String,
     /// The results of each time it was checked since the owner last had a say, newest last.
     #[serde(default)]
     pub tries: Vec<Vec<Checked>>,
@@ -99,6 +109,10 @@ impl Run {
 
     pub fn branch(&self) -> String {
         format!("plumb/{}", self.feature)
+    }
+
+    pub fn is_open(&self) -> bool {
+        !matches!(self.state, State::Merged { .. })
     }
 
     pub fn seconds(&self) -> u64 {
@@ -189,9 +203,10 @@ impl Store {
             .map_err(|e| format!("{}: {e}", p.display()))
     }
 
-    /// The latest run of a feature.
+    /// The run of a feature that isn't merged.
     pub fn of(&self, feature: &str) -> Option<Run> {
-        self.all().into_iter().rev().find(|r| r.feature == feature)
+        let mine = self.all().into_iter().rev().find(|r| r.feature == feature);
+        mine.filter(Run::is_open)
     }
 
     /// The stage of every feature with an open run, for `stage::with_runs` (VERIFY-4).
@@ -201,10 +216,9 @@ impl Store {
             Phase::Check => Stage::Checking,
             Phase::Accept => Stage::Accept,
         };
-        self.all()
-            .iter()
-            .map(|r| (r.feature.clone(), at(r)))
-            .collect()
+        let all = self.all();
+        let open = all.iter().filter(|r| r.is_open());
+        open.map(|r| (r.feature.clone(), at(r))).collect()
     }
 
     /// The process that works on a run, and all it has started.

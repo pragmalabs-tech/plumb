@@ -66,6 +66,12 @@ End with outcome `done` when every spec is true and committed, or `question`.
     if !agent.says.is_empty() {
         p += &format!("\n# From this repo\n\n{}\n", agent.says);
     }
+    if !run.words.is_empty() {
+        // Said each time, not only once: the owner's words are part of what is wanted now.
+        p += "\n# What the owner said when they sent it back\n\nThis is what they want different, in their own words. The last is the newest.\n\n";
+        p += &run.words.join("\n\n---\n\n");
+        p += "\n";
+    }
     if !run.tell.is_empty() {
         p += "\n# Since you started\n\nThis feature is already begun. See `git log` and `git status` for what is there, and go on from it.\n\n";
         p += &run.tell.join("\n\n");

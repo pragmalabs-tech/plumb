@@ -6,6 +6,7 @@ use std::process::{Child, Command, Stdio};
 use plumb_core::Workspace;
 use plumb_core::model::{Code, NodeData, Stage};
 
+use crate::check::Checked;
 use crate::store::{Phase, Run, State, Store, now};
 use crate::{git, proc, prompt};
 
@@ -65,6 +66,8 @@ pub fn start(store: &Store, feature: Option<&str>, plumb: &Path) -> Result<Start
         session: None,
         tell: Vec::new(),
         tries: Vec::new(),
+        words: Vec::new(),
+        checked: String::new(),
     };
     git::text(&new, &["checkout", "-q", "-b", &run.branch()])?;
     let copy = store.copy(&run.feature);
@@ -132,10 +135,15 @@ fn go_on(store: &Store, mut run: Run, plumb: &Path) -> Result<Started, String> {
         }
         State::Failed => {
             return Err(format!(
-                "{id} failed its checks twice, so it waits for you. `plumb runs` shows both results."
+                "{id} failed its checks twice, so it waits for you. `plumb runs` shows both results; `plumb send-back {id} \"…\"` says what to do."
             ));
         }
-        State::Waiting => return Err(format!("{id} is built and waits for you.")),
+        State::Waiting => {
+            return Err(format!(
+                "{id} is built and waits for you. `plumb accept {id}` shows it."
+            ));
+        }
+        State::Merged { .. } => return Err(format!("{id} is accepted.")),
         State::Stopped => "The owner stopped you, and now wants you to go on.",
         State::TimeUp => "Your time ran out. The owner has given you the same time again.",
         State::Broke { .. } | State::Working | State::Paused { .. } => {
@@ -268,6 +276,183 @@ pub fn answer(store: &Store, feature: &str, words: &str, plumb: &Path) -> Result
         "You asked about {id}: {asked}\n\nThe owner answered: {words}\n\nThe answer is in the spec now, and in your branch."
     )];
     run.limit_from = run.worked;
+    let worker = send(store, &mut run, plumb)?;
+    Ok(Started {
+        run,
+        worker,
+        again: true,
+    })
+}
+
+/// What the owner sees before accepting: each spec as they agreed it, with its result.
+pub struct Proven {
+    pub run: Run,
+    /// Each spec's text as written, beside its result.
+    pub specs: Vec<(String, Checked)>,
+    /// Commits on `main` that weren't there when it was checked.
+    pub since: usize,
+}
+
+/// A feature in Accept, or why it can't be accepted (ACCEPT-1).
+pub fn proven(store: &Store, feature: &str) -> Result<Proven, String> {
+    let run = store.of(feature).ok_or(format!("{feature} has no run"))?;
+    if run.state != State::Waiting {
+        return Err(format!(
+            "{feature} isn't proven yet, so it can't be accepted. `plumb runs` shows where it is."
+        ));
+    }
+    let main = git::main_branch(&store.repo)?;
+    on_main(store, main)?;
+    let copy = store.copy(feature);
+    if git::sha(&copy, "HEAD")? != run.checked {
+        return Err(format!(
+            "{feature} has changed since it was checked. Use `plumb send-back {feature} \"…\"` to have it checked again."
+        ));
+    }
+    let base = git::workspace_at(&copy, &run.base)?;
+    let texts = prompt::specs(&base, feature);
+    let results = run.tries.last().cloned().unwrap_or_default();
+    let specs = results
+        .into_iter()
+        .map(|r| {
+            let text = texts.iter().find(|(n, _)| *n.id == *r.spec);
+            (text.map_or_else(String::new, |(_, t)| (*t).to_owned()), r)
+        })
+        .collect();
+    let since = format!("{}..{main}", run.base);
+    let since = git::text(&store.repo, &["rev-list", "--count", &since])?;
+    Ok(Proven {
+        since: since.parse().unwrap_or(0),
+        run,
+        specs,
+    })
+}
+
+/// Merges the branch into `main` on this Mac, then records each spec as built by that merge
+/// (ACCEPT-1). Nothing is pushed.
+pub fn accept(store: &Store, feature: &str) -> Result<Run, String> {
+    let _lock = store.lock()?;
+    let Proven { mut run, specs, .. } = proven(store, feature)?;
+    let repo = &store.repo;
+    let copy = store.copy(feature);
+    git::publish(repo, &copy, &run.branch())?;
+
+    // Refused before anything changes, with the files named: git's own refusal comes halfway.
+    let fork = git::text(repo, &["merge-base", "HEAD", &run.checked])?;
+    let touched = git::text(repo, &["diff", "--name-only", &fork, &run.checked])?;
+    let ledger = ledger(repo)?;
+    let mine = git::changed(repo)?;
+    let both: Vec<&str> = mine
+        .iter()
+        .map(String::as_str)
+        .filter(|f| *f == ledger || touched.lines().any(|t| t == *f))
+        .collect();
+    if !both.is_empty() {
+        return Err(format!(
+            "commit or undo your changes first, because accepting changes the same files:\n  {}",
+            both.join("\n  ")
+        ));
+    }
+
+    let ids: Vec<&str> = specs.iter().map(|(_, r)| r.spec.as_str()).collect();
+    let trailers: String = ids.iter().map(|i| format!("Spec: {i}\n")).collect();
+    let message = format!("Accept {feature}: {}\n\n{trailers}", run.title);
+    let merge = ["merge", "-q", "--no-ff", "-m", &message, &run.checked];
+    if let Err(e) = git::text(repo, &merge) {
+        let _ = git::text(repo, &["merge", "--abort"]);
+        return Err(format!(
+            "it doesn't fit with what is on main now, so nothing was merged:\n{e}"
+        ));
+    }
+    let commit = git::text(repo, &["rev-parse", "--short=7", "HEAD"])?;
+    run.state = State::Merged {
+        commit: commit.clone(),
+    };
+    // Saved before the ledger: from here on it's merged, whatever happens next.
+    store.save(&run)?;
+
+    let day = git::text(repo, &["show", "-s", "--format=%cs", "HEAD"])?;
+    let rows: String = ids
+        .iter()
+        .map(|i| format!("| {i} | built | {day} | commit {commit} |\n"))
+        .collect();
+    let path = repo.join(&ledger);
+    let io = |e: std::io::Error| format!("{feature} is merged as {commit}, but {ledger}: {e}");
+    let before = std::fs::read_to_string(&path).map_err(io)?;
+    std::fs::write(&path, add_rows(&before, &rows)).map_err(io)?;
+    let subject = format!("Record {} as built", ids.join(", "));
+    git::text(
+        repo,
+        &["commit", "-q", "-m", &subject, "--only", "--", &ledger],
+    )?;
+
+    let _ = std::fs::remove_dir_all(&copy);
+    let _ = git::text(repo, &["branch", "-q", "-D", &run.branch()]);
+    Ok(run)
+}
+
+fn ledger(repo: &Path) -> Result<String, String> {
+    let ws = Workspace::open(repo).map_err(|e| e.to_string())?;
+    Ok(format!("{}/_foundation/status.md", ws.config().root))
+}
+
+/// New rows go after the last row of the ledger's table, which can have text below it.
+fn add_rows(text: &str, rows: &str) -> String {
+    let mut end = 0;
+    let mut at = 0;
+    for l in text.split_inclusive('\n') {
+        at += l.len();
+        if l.trim_start().starts_with('|') {
+            end = at;
+        }
+    }
+    let (table, rest) = text.split_at(end);
+    let gap = if table.is_empty() || table.ends_with('\n') {
+        ""
+    } else {
+        "\n"
+    };
+    format!("{table}{gap}{rows}{rest}")
+}
+
+/// Gives the feature back to the Builder with the owner's words, exactly as typed (ACCEPT-2).
+/// The checks start over: the owner has had a say, so it may fail once more.
+pub fn send_back(
+    store: &Store,
+    feature: &str,
+    words: &str,
+    plumb: &Path,
+) -> Result<Started, String> {
+    let _lock = store.lock()?;
+    let mut run = store.of(feature).ok_or(format!("{feature} has no run"))?;
+    if store.is_live(&run) {
+        return Err(format!(
+            "{feature} is being worked on. `plumb stop {feature}` first, or wait."
+        ));
+    }
+    if words.trim().is_empty() {
+        return Err("say what should be different".into());
+    }
+    if let State::Asks(q) = &run.state {
+        return Err(format!(
+            "{feature} waits for your answer: {}\nUse `plumb answer {feature} \"…\"`.",
+            q.question
+        ));
+    }
+    if let Some(last) = run.tries.last() {
+        let why = prompt::failures(last);
+        if !why.is_empty() {
+            run.tell.push(format!("These were not proven:\n\n{why}"));
+        }
+    }
+    proc::end(&mut store.processes(&run));
+    run.words.push(words.to_owned());
+    run.tries.clear();
+    run.phase = Phase::Build;
+    run.since = None;
+    run.limit_from = run.worked;
+    let main = git::main_branch(&store.repo)?;
+    run.base = git::take_main(&store.repo, &store.copy(feature), main)?;
     let worker = send(store, &mut run, plumb)?;
     Ok(Started {
         run,

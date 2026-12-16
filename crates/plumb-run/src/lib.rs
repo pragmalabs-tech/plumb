@@ -17,7 +17,7 @@ mod prompt;
 pub mod store;
 mod worker;
 
-pub use owner::{Started, answer, start, stop};
+pub use owner::{Proven, Started, accept, answer, proven, send_back, start, stop};
 pub use prompt::failures;
 pub use store::{Phase, Question, Run, State, Store};
 pub use worker::work;

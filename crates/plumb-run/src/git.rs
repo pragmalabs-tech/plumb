@@ -221,6 +221,19 @@ pub fn export(copy: &Path, base: &str, to: &Path) -> Result<(), String> {
     std::fs::write(to.join("change.diff"), git(copy, &["diff", base, "HEAD"])?).map_err(io)
 }
 
+/// Every file with changes that aren't committed, new ones included.
+pub fn changed(repo: &Path) -> Result<Vec<String>, String> {
+    let out = git(
+        repo,
+        &["status", "--porcelain", "-z", "--no-renames", "-uall"],
+    )?;
+    Ok(out
+        .split(|b| *b == 0)
+        .filter_map(|e| e.get(3..))
+        .map(|f| String::from_utf8_lossy(f).into_owned())
+        .collect())
+}
+
 /// Undoes what running the checks left in the files, so the Builder doesn't commit it.
 pub fn clean(copy: &Path) -> Result<(), String> {
     git(copy, &["reset", "-q", "--hard"])?;

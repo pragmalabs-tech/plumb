@@ -778,3 +778,183 @@ fn stages_follow_the_run() {
     assert_eq!((stage(), listed()), ("Accept".into(), false));
     assert!(f.plumb(&["next"]).1.contains("HELD  Decided"));
 }
+
+/// ACCEPT-1.
+#[test]
+fn accept_merges_and_records() {
+    let f = Factory::new("accept");
+    // A remote that would show a push.
+    let remote = f.dir.join("remote.git");
+    f.git(&["clone", "-q", "--bare", ".", &remote.display().to_string()]);
+    f.git(&["remote", "add", "origin", &remote.display().to_string()]);
+    let pushed = || {
+        let out = Command::new("git")
+            .arg("-C")
+            .arg(&remote)
+            .args(["show-ref"])
+            .output()
+            .unwrap();
+        String::from_utf8_lossy(&out.stdout).into_owned()
+    };
+    let before = pushed();
+    assert!(f.plumb(&["accept", "READY"]).1.contains("READY has no run"));
+
+    f.plays(
+        1,
+        &format!(
+            "until [ -f \"$FAKE/go\" ]; do sleep 0.05; done; echo theirs > notes.txt; {BUILDS}"
+        ),
+    );
+    let mut run = f.start(&["run"]);
+    f.wait_for("cwd.1");
+    let (code, out) = f.plumb(&["accept", "READY", "--yes"]);
+    assert!(code == 2 && out.contains("READY isn't proven yet"), "{out}");
+    std::fs::write(f.dir.join("fake/go"), "").unwrap();
+    assert!(run.wait().unwrap().success());
+
+    // Not without a yes, and not over the owner's own changes.
+    let start = f.git(&["rev-parse", "main"]);
+    let (code, out) = f.plumb(&["accept", "READY"]);
+    assert_eq!(code, 1);
+    assert!(
+        out.contains("- **READY-2** It says bye.\n  - Done when: bye.txt says bye."),
+        "{out}"
+    );
+    assert!(
+        out.contains("    passed: command grep -q bye bye.txt"),
+        "{out}"
+    );
+    assert!(
+        out.contains("the Validator: It would fail otherwise."),
+        "{out}"
+    );
+    assert!(out.contains("Not merged."), "{out}");
+    for (file, text) in [("notes.txt", "mine\n"), ("hello.txt", "mine\n")] {
+        f.write(file, text);
+        let (code, out) = f.plumb(&["accept", "READY", "--yes"]);
+        assert!(
+            code == 2 && out.contains(&format!("the same files:\n  {file}")),
+            "{out}"
+        );
+        assert_eq!(f.read(file), text);
+        f.git(&["checkout", "-q", "."]);
+        f.git(&["clean", "-qfd"]);
+    }
+    assert_eq!(f.git(&["rev-parse", "main"]), start);
+
+    // A change the merge doesn't touch is left as it is.
+    f.write(
+        "intent/goals/ONE.md",
+        &f.read("intent/goals/ONE.md").replace("# ONE", "# One"),
+    );
+    let mine = f.git(&["diff"]);
+    let (code, out) = f.plumb(&["accept", "READY", "--yes"]);
+    assert_eq!(code, 0, "{out}");
+    assert_eq!(f.git(&["diff"]), mine);
+    assert_eq!(f.read("hello.txt"), "hello\n");
+    let merge = f.git(&["rev-parse", "--short=7", "main~1"]);
+    let merge = merge.trim();
+    assert_eq!(
+        f.git(&["rev-list", "--parents", "-1", merge])
+            .split_whitespace()
+            .count(),
+        3
+    );
+    assert!(
+        f.git(&["show", "-s", "--format=%B", merge])
+            .contains("Spec: READY-1\nSpec: READY-2\n")
+    );
+    let ledger = f.read("intent/_foundation/status.md");
+    for n in [1, 2] {
+        let row = ledger
+            .lines()
+            .rfind(|l| l.starts_with(&format!("| READY-{n} |")))
+            .unwrap();
+        assert!(
+            row.contains("| built |") && row.ends_with(&format!("| commit {merge} |")),
+            "{row}"
+        );
+    }
+    assert!(
+        !Path::new(f.given("cwd", 1).trim()).exists(),
+        "the copy is gone"
+    );
+    assert_eq!(pushed(), before);
+
+    // It's done, and what needed it can start.
+    assert!(f.plumb(&["show", "READY"]).1.contains("Stage: Done"));
+    assert!(f.plumb(&["next"]).1.contains("1. HELD"));
+    assert!(
+        f.plumb(&["runs"])
+            .1
+            .contains(&format!("READY  Accepted as {merge}"))
+    );
+    assert!(f.plumb(&["accept", "READY"]).1.contains("READY has no run"));
+
+    // What no longer fits is refused, and main is left alone.
+    f.git(&["commit", "-qam", "Mine"]);
+    f.plays(
+        2,
+        "echo hello and more > hello.txt; echo bye > bye.txt; save Say; handover\n",
+    );
+    assert_eq!(f.plumb(&["run", "HELD"]).0, 0);
+    f.write("hello.txt", "hello you\n");
+    f.git(&["commit", "-qam", "Say it to you"]);
+    let at = f.checkout();
+    let (code, out) = f.plumb(&["accept", "HELD", "--yes"]);
+    assert_eq!(code, 2);
+    assert!(out.contains("main has 1 newer commit"), "{out}");
+    assert!(
+        out.contains("nothing was merged") && out.contains("hello.txt"),
+        "{out}"
+    );
+    assert_eq!(f.checkout(), at);
+}
+
+/// ACCEPT-2.
+#[test]
+fn words_arrive_unchanged() {
+    let f = Factory::new("words");
+    f.plays(1, BUILDS);
+    assert_eq!(f.plumb(&["run"]).0, 0);
+    f.plays(
+        2,
+        &format!(
+            "echo here > \"$FAKE/begun\"; until [ -f \"$FAKE/go\" ]; do sleep 0.05; done; {BUILDS}"
+        ),
+    );
+    let words = "  It's \"too\" quiet —\n\n\tsay  HELLO, $NAME `loud` #NOPE-1 \\o/ 🙂 ";
+    let mut run = f.start(&["send-back", "READY", words]);
+    f.wait_for("begun");
+    assert!(f.plumb(&["show", "READY"]).1.contains("Stage: Executing"));
+    assert!(
+        f.given("prompt", 2)
+            .contains(&format!("The last is the newest.\n\n{words}\n"))
+    );
+    assert!(f.given("args", 2).contains("--resume\ns1\n"));
+    assert!(
+        f.plumb(&["send-back", "READY", "more"])
+            .1
+            .contains("is being worked on")
+    );
+    std::fs::write(f.dir.join("fake/go"), "").unwrap();
+    run.wait().unwrap();
+
+    // Kept with the run, and still there once it's accepted.
+    let kept = || {
+        let runs = f.dir.join("state/runs");
+        let repo = std::fs::read_dir(runs)
+            .unwrap()
+            .flatten()
+            .next()
+            .unwrap()
+            .path();
+        let text = std::fs::read_to_string(repo.join("READY.1/run.json")).unwrap();
+        let v: serde_json::Value = serde_json::from_str(&text).unwrap();
+        v["words"][0].as_str().unwrap().to_owned()
+    };
+    assert_eq!(kept(), words);
+    assert!(f.plumb(&["show", "READY"]).1.contains("Stage: Accept"));
+    assert_eq!(f.plumb(&["accept", "READY", "--yes"]).0, 0);
+    assert_eq!(kept(), words);
+}

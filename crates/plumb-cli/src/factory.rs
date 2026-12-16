@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use plumb_core::model::NodeData;
 use plumb_core::{Graph, Workspace};
-use plumb_run::check::Checked;
+use plumb_run::check::{Checked, Outcome};
 use plumb_run::store::now;
 use plumb_run::{Phase, Run, Started, State, Store};
 
@@ -28,6 +28,77 @@ pub fn answer(
 ) -> Result<bool, String> {
     let store = Store::open(path)?;
     let started = plumb_run::answer(&store, feature, words, &me()?)?;
+    watch(out, &store, started)
+}
+
+/// Shows each spec with its proof, then merges if the owner says yes (ACCEPT-1).
+pub fn accept(out: &mut dyn Write, feature: &str, path: &Path, yes: bool) -> Result<bool, String> {
+    let store = Store::open(path)?;
+    let p = plumb_run::proven(&store, feature)?;
+    line(out, &format!("{feature}  {}\n", p.run.title))?;
+    for (text, r) in &p.specs {
+        line(out, text)?;
+        for k in &r.proofs {
+            let shows = k.shows.replace('\n', "\n      ");
+            line(out, &format!("    {}: {}", k.outcome.as_str(), k.check))?;
+            if k.outcome != Outcome::Person {
+                line(out, &format!("      {shows}"))?;
+            }
+        }
+        if let Some((_, why)) = &r.judged {
+            line(out, &format!("    the Validator: {why}"))?;
+        }
+        line(out, "")?;
+    }
+    let branch = p.run.branch();
+    line(out, &format!("The change itself: git diff main...{branch}"))?;
+    let hand = p
+        .specs
+        .iter()
+        .filter(|(_, r)| r.outcome() == Outcome::Person);
+    let hand: Vec<&str> = hand.map(|(_, r)| r.spec.as_str()).collect();
+    if !hand.is_empty() {
+        line(out, &format!("Only you can check {}.", hand.join(", ")))?;
+    }
+    if p.since > 0 {
+        let n = p.since;
+        let s = if n == 1 { "" } else { "s" };
+        line(
+            out,
+            &format!("main has {n} newer commit{s} than it was checked with."),
+        )?;
+    }
+    if !yes {
+        write!(out, "Merge it into main? Nothing is pushed. [y/N] ")
+            .and_then(|()| out.flush())
+            .map_err(|e| e.to_string())?;
+        let mut said = String::new();
+        std::io::stdin()
+            .read_line(&mut said)
+            .map_err(|e| e.to_string())?;
+        if !matches!(said.trim().to_lowercase().as_str(), "y" | "yes") {
+            line(
+                out,
+                &format!(
+                    "Not merged. `plumb send-back {feature} \"…\"` says what should be different."
+                ),
+            )?;
+            return Ok(false);
+        }
+    }
+    let run = plumb_run::accept(&store, feature)?;
+    say(out, &run, &store)?;
+    Ok(true)
+}
+
+pub fn send_back(
+    out: &mut dyn Write,
+    feature: &str,
+    words: &str,
+    path: &Path,
+) -> Result<bool, String> {
+    let store = Store::open(path)?;
+    let started = plumb_run::send_back(&store, feature, words, &me()?)?;
     watch(out, &store, started)
 }
 
@@ -124,6 +195,9 @@ fn say(out: &mut dyn Write, r: &Run, store: &Store) -> Result<(), String> {
                 .iter()
                 .enumerate()
                 .map(|(i, t)| format!("Try {}\n{}", i + 1, plumb_run::failures(t)))
+                .chain([format!(
+                    "`plumb send-back {id} \"…\"` gives it back with your words."
+                )])
                 .collect(),
         ),
         State::Broke { why } => (
@@ -132,8 +206,12 @@ fn say(out: &mut dyn Write, r: &Run, store: &Store) -> Result<(), String> {
         ),
         State::Waiting => (
             "Built, waits for you".into(),
-            r.tries.last().map(|t| results(t)).unwrap_or_default(),
+            format!(
+                "{}`plumb accept {id}` shows the proof and merges it; `plumb send-back {id} \"…\"` says what should be different.",
+                r.tries.last().map(|t| results(t)).unwrap_or_default()
+            ),
         ),
+        State::Merged { commit } => (format!("Accepted as {commit}"), String::new()),
     };
     line(out, &format!("{id}  {is} · {}", time(r.seconds())))?;
     for l in then.lines() {

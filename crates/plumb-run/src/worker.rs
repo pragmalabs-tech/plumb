@@ -101,6 +101,7 @@ fn check(store: &Store, run: &mut Run) -> Result<(), String> {
         let _ = store.save(run);
     })?;
     git::clean(&copy)?;
+    run.checked = git::sha(&copy, "HEAD")?;
     run.rest(State::Working, began.elapsed().as_secs());
     let Some(mut results) = results else {
         run.rest(State::TimeUp, 0);

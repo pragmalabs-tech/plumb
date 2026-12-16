@@ -34,6 +34,11 @@ Usage:
   plumb answer  <FEATURE> <WORDS> [PATH]
                                   answer the Builder's question: your words go in
                                   the spec on main, then the build goes on
+  plumb accept  <FEATURE> [PATH] [--yes]
+                                  each spec with its proof; on your yes, merges it
+                                  into main and records it. Never pushes
+  plumb send-back <FEATURE> <WORDS> [PATH]
+                                  back to the Builder, with your words as typed
   plumb diff    <A>..<B> [PATH]   specs added, changed and retired between two
                                   versions in git, status moves, decisions, notes
   plumb brief   <GOAL> [PATH] [--prompt]
@@ -101,6 +106,16 @@ enum Cmd {
         words: String,
         path: PathBuf,
     },
+    Accept {
+        feature: String,
+        path: PathBuf,
+        yes: bool,
+    },
+    SendBack {
+        feature: String,
+        words: String,
+        path: PathBuf,
+    },
     Diff {
         range: String,
         path: PathBuf,
@@ -159,12 +174,14 @@ fn parse_args() -> Result<Cmd, String> {
     let mut json = false;
     let mut write = false;
     let mut prompt = false;
+    let mut yes = false;
 
     while let Some(arg) = parser.next().map_err(|e| e.to_string())? {
         match arg {
             Long("json") => json = true,
             Long("write") => write = true,
             Long("prompt") => prompt = true,
+            Long("yes") => yes = true,
             Short('h') | Long("help") => return Ok(Cmd::Help),
             Short('V') | Long("version") => return Ok(Cmd::Version),
             Value(v) => {
@@ -227,6 +244,16 @@ fn parse_args() -> Result<Cmd, String> {
             Cmd::Check { id, path }
         }
         Some("answer") => Cmd::Answer {
+            feature: arg("FEATURE")?,
+            words: arg("WORDS, in quotes,")?,
+            path: path(arg("").ok()),
+        },
+        Some("accept") => Cmd::Accept {
+            feature: arg("FEATURE")?,
+            path: path(arg("").ok()),
+            yes,
+        },
+        Some("send-back") => Cmd::SendBack {
             feature: arg("FEATURE")?,
             words: arg("WORDS, in quotes,")?,
             path: path(arg("").ok()),
@@ -384,6 +411,18 @@ fn run(cmd: Cmd) -> Result<ExitCode, String> {
             path,
         } => {
             let done = factory::answer(&mut out, &feature, &words, &path)?;
+            Ok(ExitCode::from(u8::from(!done)))
+        }
+        Cmd::Accept { feature, path, yes } => {
+            let done = factory::accept(&mut out, &feature, &path, yes)?;
+            Ok(ExitCode::from(u8::from(!done)))
+        }
+        Cmd::SendBack {
+            feature,
+            words,
+            path,
+        } => {
+            let done = factory::send_back(&mut out, &feature, &words, &path)?;
             Ok(ExitCode::from(u8::from(!done)))
         }
         Cmd::Diff { range, path } => {
