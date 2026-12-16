@@ -368,7 +368,9 @@ impl Render for Gallery {
                                                     "Retry failed cards",
                                                     "Built, waits for you",
                                                 )
-                                                .call(true),
+                                                .call(true)
+                                                .chosen(true)
+                                                .on_click(|_, _, _| {}),
                                             )
                                             .more("… 6 more", |_, _, _| {}),
                                     )
@@ -495,10 +497,49 @@ impl Render for Gallery {
                                     "intent/goals/grow-orders.md",
                                 )
                                 .pill("2 of 5 done", Tone::Rest)
+                                .on_source(|_, _, _| {})
                                 .on_close(|_, _, _| {}),
                             ),
                         ),
                     )
+                    .child(section("Parts of a page", cx).child({
+                        use plumb_ui::page::{ask_box, fact, outcome, part_head};
+                        use plumb_ui::{Choice, Went};
+                        let button = |id: &'static str, label: &'static str| {
+                            Button::new(id, label).tall(40.)
+                        };
+                        let outline = plumb_ui::ButtonKind::Outline;
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap(px(14.))
+                            .w(px(488.))
+                            .text_size(px(14.))
+                            .child(
+                                ask_box("How long should the cart wait?", cx)
+                                    .child(
+                                        Choice::new("c-30", "30 minutes", true)
+                                            .note("Enough time to fetch another card."),
+                                    )
+                                    .child(Choice::new("c-no", "Something else", false))
+                                    .child(
+                                        div()
+                                            .flex()
+                                            .gap(px(10.))
+                                            .child(button("p-answer", "Answer").primary())
+                                            .child(
+                                                button("p-off", "Accept").primary().disabled(true),
+                                            )
+                                            .child(button("p-back", "Send back").kind(outline)),
+                                    ),
+                            )
+                            .child(part_head("What the Validator found"))
+                            .child(outcome("Passed", Went::Good, 70., "It works.", cx))
+                            .child(outcome("Failed", Went::Bad, 70., "It doesn't.", cx))
+                            .child(outcome("Now", Went::Now, 70., "Edit cart.ts", cx))
+                            .child(outcome("Next", Went::Later, 70., "Hand over", cx))
+                            .child(fact("Needs first", "Nothing", cx))
+                    }))
                     .child(
                         section("Whose turn", cx).child(
                             div()

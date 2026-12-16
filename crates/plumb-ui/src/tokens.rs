@@ -12,6 +12,10 @@ pub mod color {
     pub const BG_PANEL: Rgb = 0x1E2024;
     pub const BG_CHROME: Rgb = 0x232529;
     pub const BG_SELECTED: Rgb = 0x2A3550;
+    /// Around a picture of the result.
+    pub const PICTURE: Rgb = 0xE9EBEF;
+    /// The answer that is picked.
+    pub const BG_PICKED: Rgb = 0x1F2A44;
     pub const BG_HOVER_ROW: Rgb = 0x252A36;
     pub const BORDER: Rgb = 0x2E3138;
     pub const BORDER_STRONG: Rgb = 0x383B43;
@@ -31,6 +35,8 @@ pub mod color {
     pub const TEXT_STRONG: Rgb = 0xF1F2F4;
     /// Text beside a name, such as a spec's title.
     pub const TEXT_SOFT: Rgb = 0xC5C9D0;
+    /// A paragraph on a page.
+    pub const TEXT_PROSE: Rgb = 0xD5D8DD;
     /// A sentence beside a name.
     pub const TEXT_ASIDE: Rgb = 0xB8BDC7;
     /// Text beside that, such as a spec's ID.

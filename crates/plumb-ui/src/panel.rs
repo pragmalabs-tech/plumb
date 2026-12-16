@@ -12,7 +12,7 @@ use gpui_kit::{
 use crate::pill::Pill;
 use crate::theme::theme;
 use crate::tokens::{Hue, Tone, font};
-use crate::{Button, OnClick, tip};
+use crate::{Button, ButtonKind, OnClick, tip};
 
 #[derive(IntoElement)]
 pub struct PanelHead {
@@ -21,6 +21,7 @@ pub struct PanelHead {
     title: SharedString,
     file: SharedString,
     pill: Option<(SharedString, Tone)>,
+    on_source: Option<OnClick>,
     on_close: Option<OnClick>,
 }
 
@@ -37,12 +38,19 @@ impl PanelHead {
             title: title.into(),
             file: file.into(),
             pill: None,
+            on_source: None,
             on_close: None,
         }
     }
 
     pub fn pill(mut self, label: impl Into<SharedString>, tone: Tone) -> Self {
         self.pill = Some((label.into(), tone));
+        self
+    }
+
+    /// Opens the file itself.
+    pub fn on_source(mut self, f: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
+        self.on_source = Some(Rc::new(f));
         self
     }
 
@@ -99,10 +107,29 @@ impl RenderOnce for PanelHead {
                     .child(self.title),
             )
             .child(
-                mono()
-                    .text_size(px(font::MONO_SIZE))
-                    .text_color(t.text_quiet)
-                    .child(self.file),
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(10.))
+                    .child(
+                        mono()
+                            .flex_1()
+                            .text_size(px(font::MONO_SIZE))
+                            .text_color(t.text_quiet)
+                            .child(self.file),
+                    )
+                    .when_some(self.on_source, |d, f| {
+                        d.child(
+                            div()
+                                .debug_selector(|| "panel-source".into())
+                                .flex_none()
+                                .child(
+                                    Button::new("panel-source", "Source")
+                                        .kind(ButtonKind::Outline)
+                                        .on_click(move |e, w, cx| f(e, w, cx)),
+                                ),
+                        )
+                    }),
             )
     }
 }

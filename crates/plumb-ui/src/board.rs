@@ -23,6 +23,8 @@ pub struct Card {
     title: SharedString,
     says: SharedString,
     call: bool,
+    chosen: bool,
+    on_click: Option<OnClick>,
 }
 
 impl Card {
@@ -38,7 +40,20 @@ impl Card {
             title: title.into(),
             says: says.into(),
             call: false,
+            chosen: false,
+            on_click: None,
         }
+    }
+
+    /// Its page is open.
+    pub fn chosen(mut self, chosen: bool) -> Self {
+        self.chosen = chosen;
+        self
+    }
+
+    pub fn on_click(mut self, f: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
+        self.on_click = Some(Rc::new(f));
+        self
     }
 
     /// It's the person's turn: the line and the border stand out.
@@ -52,16 +67,27 @@ impl RenderOnce for Card {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let t = theme(cx);
         let (id, says) = (self.id.clone(), self.says.clone());
+        let hover = t.bg_hover_row;
+        let border = match (self.chosen, self.call) {
+            (true, _) => gpui_kit::white(),
+            (_, true) => t.warn,
+            _ => t.border_strong,
+        };
         div()
+            .id(ElementId::Name(format!("card-{id}").into()))
             .debug_selector(move || format!("card-{id}"))
             .flex_none()
             .flex()
             .flex_col()
             .gap(px(5.))
             .p(px(10.))
-            .bg(t.bg_chrome)
+            .bg(if self.chosen {
+                t.bg_selected
+            } else {
+                t.bg_chrome
+            })
             .border_1()
-            .border_color(if self.call { t.warn } else { t.border_strong })
+            .border_color(border)
             .rounded(px(size::BUTTON_RADIUS))
             .text_size(px(13.5))
             .line_height(relative(1.4))
@@ -80,6 +106,11 @@ impl RenderOnce for Card {
                     .text_color(if self.call { t.warn_text } else { t.text_aside })
                     .child(self.says),
             )
+            .when_some(self.on_click, |d, f| {
+                d.cursor_pointer()
+                    .when(!self.chosen, |d| d.hover(move |s| s.bg(hover)))
+                    .on_click(move |e, w, cx| f(e, w, cx))
+            })
     }
 }
 
