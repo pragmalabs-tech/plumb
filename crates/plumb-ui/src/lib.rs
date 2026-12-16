@@ -13,6 +13,7 @@ pub mod diagram;
 pub mod graph;
 pub mod hover_card;
 pub mod menu;
+pub mod panel;
 pub mod pill;
 pub mod rich_text;
 pub mod row;
@@ -30,7 +31,8 @@ pub use chip::Chip;
 pub use diagram::{Diagram, DiagramEdge, DiagramNode, Flow, Line, NodeShape};
 pub use hover_card::HoverCard;
 pub use menu::{Menu, MenuItem};
-pub use pill::Pill;
+pub use panel::PanelHead;
+pub use pill::{Pill, legend};
 pub use rich_text::{Look, RichText, Span, TextBase};
 pub use row::Row;
 pub use segmented::{Segment, Segmented};
@@ -38,7 +40,7 @@ pub use select_text::{Picked, Selectable};
 pub use tab_strip::{TabItem, TabStrip};
 pub use text::{caption, id_label, mono, tip};
 pub use theme::{Theme, theme};
-pub use tokens::Tone;
+pub use tokens::{Hue, Tone};
 
 use std::rc::Rc;
 

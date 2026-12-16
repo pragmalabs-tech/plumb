@@ -30,7 +30,7 @@
 - **The factory, F2: the runner** (RUN, VERIFY, ACCEPT, MASTER). `plumb run` builds the next ready feature with Claude Code in its own copy of the repo; its checks run and a Validator judges them; `plumb accept` merges it. MASTER was the first feature built this way: 23 minutes, first try, no questions.
 - **The factory, F3: Agents** (AGENTS-1..4). Every agent on one screen, with what it does now and what it may use; a click sets it up.
 - **The factory, F3: the Board** (BOARD-1..3). Every feature and waiting idea in the column of its stage, with what happens now or what it waits for. Cards move by themselves.
-- **The factory, F3: Project** (PROJECT-1..6). One graph from the vision to every feature, with whose turn it is, what a feature needs and unlocks, and the missions in an order that can be changed. Tree stays until its specs are retired (DESK-6).
+- **The factory, F3: Project** (PROJECT-1..6). One graph from the vision to every feature, with whose turn it is, what a feature needs and unlocks, and the missions in an order that can be changed. It looks like `design/factory/`; Board and Agents follow with LOOK-1. Tree stays until its specs are retired (DESK-6).
 - Screenshot runs need the screen awake and unlocked, with Plumb in front: macOS stops drawing a covered or locked window, and the frames go stale.
 
 ## Next

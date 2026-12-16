@@ -7,24 +7,46 @@ use gpui_kit::SharedString;
 use plumb_core::Graph;
 use plumb_core::model::{Id, NodeData, Stage};
 use plumb_run::board::Column;
-use plumb_ui::graph::{Line, card_height};
+use plumb_ui::graph::{Line, height_of, lines_in};
 
 use crate::present::{Turn, turn};
 
 /// A goal shows this many features; the rest are behind "… more" (PROJECT-4).
 pub const SHOWN: usize = 6;
 
-/// Where each column starts, and how wide it is. The lines between features go around them, so
-/// there is room on both sides of the last one.
-const COLUMNS: [(f32, f32); 4] = [(16., 160.), (212., 200.), (448., 200.), (696., 420.)];
-pub const WIDTH: f32 = 1192.;
-pub const PAD: f32 = 16.;
-const ROW_H: f32 = 30.;
-const ROW_GAP: f32 = 6.;
-const GOAL_GAP: f32 = 16.;
-const MISSION_GAP: f32 = 28.;
-/// How far the lines between features go out, at most, on the left and on the right.
-const OUT: (f32, f32) = (40., 64.);
+/// A feature's box has this many lines for its specs. One that has more says how many.
+const SPECS: usize = 3;
+
+// Where everything goes, from `design/factory/project.html`.
+/// Where each column starts, and how wide it is.
+pub const COLUMNS: [(f32, f32); 4] = [(24., 190.), (256., 220.), (518., 230.), (790., 390.)];
+pub const WIDTH: f32 = 1274.;
+/// Around the graph, and around what is brought into view.
+pub const PAD: f32 = 24.;
+/// Under the headings of the columns.
+const TOP: f32 = 40.;
+const BOTTOM: f32 = 32.;
+const VISION_H: f32 = 136.;
+const MISSION_H: f32 = 88.;
+const GOAL_H: f32 = 66.;
+const MORE_H: f32 = 48.;
+const GAP: f32 = 12.;
+const MISSION_GAP: f32 = 26.;
+/// An arrow ends this far under the top of a box, and begins at its middle, so one that comes and
+/// one that goes are apart.
+const ARRIVES: f32 = 22.;
+/// How far out the lines go: on the left, and on the right the first, the second and the last.
+const LEFT: f32 = 21.;
+const RIGHT: (f32, f32, f32) = (26., 48., 70.);
+
+/// A spec as a line in its feature's box.
+#[derive(Debug, Clone)]
+pub struct Spec {
+    pub id: Id,
+    pub text: SharedString,
+    /// It's built, or it was checked and waits for the owner to accept it.
+    pub proven: bool,
+}
 
 #[derive(Debug, Clone)]
 pub struct Feature {
@@ -35,9 +57,18 @@ pub struct Feature {
     pub asks: bool,
     /// What happens now, or what it waits for: the words of its card on the board.
     pub says: SharedString,
+    /// Without the retired ones.
+    pub specs: Vec<Spec>,
 }
 
 impl Feature {
+    /// The specs that its box shows, and how many more there are.
+    pub fn first_specs(&self) -> (&[Spec], usize) {
+        let all = self.specs.len();
+        let first = if all > SPECS { SPECS - 1 } else { all };
+        (&self.specs[..first], all - first)
+    }
+
     pub fn turn(&self) -> Turn {
         turn(self.stage, self.asks)
     }
@@ -92,7 +123,8 @@ pub struct Whole {
 
 impl Whole {
     /// `columns` is the board, which has the stage that `plumb show` gives.
-    pub fn new(g: &Graph, columns: &[Column]) -> Whole {
+    /// `built` tells it of a spec's status.
+    pub fn new(g: &Graph, columns: &[Column], built: impl Fn(&str) -> bool) -> Whole {
         let text = |s: &Option<String>| SharedString::from(s.clone().unwrap_or_default());
         let mut out = Whole::default();
         // An ID that two files use is an error in lint. Here, as on the board, the first counts.
@@ -152,6 +184,19 @@ impl Whole {
             title: "Serves no goal".into(),
             features: vec![],
         };
+        let mut specs: HashMap<&str, Vec<Spec>> = HashMap::new();
+        for n in &g.nodes {
+            let NodeData::Spec(s) = &n.data else {
+                continue;
+            };
+            if !s.retired && &*s.status != "retired" && seen.insert(&n.id) {
+                specs.entry(&s.feature).or_default().push(Spec {
+                    id: n.id.clone(),
+                    text: s.text.replace(['`', '*'], "").into(),
+                    proven: built(&s.status),
+                });
+            }
+        }
         let mut place: Vec<usize> = Vec::new();
         for n in &g.nodes {
             let NodeData::Feature(f) = &n.data else {
@@ -163,13 +208,20 @@ impl Whole {
             let ix = out.features.len();
             let card = cards.get(&*n.id);
             place.push(card.map_or(usize::MAX, |(i, ..)| *i));
+            // A feature that was just added isn't on the board for a moment.
+            let stage = card.map_or(f.stage, |(_, stage, _)| *stage);
+            let mut specs = specs.remove(&*n.id).unwrap_or_default();
+            if stage == Stage::Accept {
+                // Only what was proven for every spec gets there.
+                specs.iter_mut().for_each(|s| s.proven = true);
+            }
             out.features.push(Feature {
                 id: n.id.clone(),
                 title: text(&n.title),
-                // A feature that was just added isn't on the board for a moment.
-                stage: card.map_or(f.stage, |(_, stage, _)| *stage),
+                stage,
                 asks: card.is_some_and(|(_, _, c)| c.asks),
                 says: card.map_or_else(Default::default, |(_, _, c)| c.says.clone().into()),
+                specs,
             });
             let first = f.goals.iter().find_map(|x| goal_at.get(x));
             match first.and_then(|i| goals.get_mut(*i)) {
@@ -256,7 +308,7 @@ impl Whole {
 
     /// The features a goal shows: the ones that matter now. One that the chosen feature is
     /// joined to takes the place of the last that isn't, so nothing else moves.
-    fn shown(&self, goal: &Goal, joined: &[Id]) -> Vec<usize> {
+    pub fn shown(&self, goal: &Goal, joined: &[Id]) -> Vec<usize> {
         let all = &goal.features;
         let mut out: Vec<usize> = all.iter().copied().take(SHOWN).collect();
         for id in joined {
@@ -276,6 +328,21 @@ impl Whole {
         out
     }
 
+    /// What a goal has no room for, in the order of its list: "3 ready, 4 idea, 11 done".
+    pub fn hidden(&self, goal: &Goal, joined: &[Id]) -> String {
+        let shown = self.shown(goal, joined);
+        let mut of: Vec<(Stage, usize)> = Vec::new();
+        for f in goal.features.iter().filter(|f| !shown.contains(f)) {
+            let stage = self.features[*f].stage;
+            match of.iter_mut().find(|(s, _)| *s == stage) {
+                Some((_, n)) => *n += 1,
+                None => of.push((stage, 1)),
+            }
+        }
+        let say = |(s, n): &(Stage, usize)| format!("{n} {}", s.as_str().to_lowercase());
+        of.iter().map(say).collect::<Vec<_>>().join(", ")
+    }
+
     /// "2 of 5 done".
     pub fn done<'a>(&self, goals: impl Iterator<Item = &'a Goal>) -> String {
         let all: Vec<usize> = goals.flat_map(|g| g.features.iter().copied()).collect();
@@ -284,7 +351,7 @@ impl Whole {
             .filter(|f| self.features[**f].stage == Stage::Done)
             .count();
         match all.len() {
-            0 => "No features yet".into(),
+            0 => "No features".into(),
             n => format!("{done} of {n} done"),
         }
     }
@@ -321,6 +388,12 @@ pub struct Rect {
     pub h: f32,
 }
 
+impl Rect {
+    fn mid(&self) -> f32 {
+        self.y + self.h / 2.
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum What {
     Vision,
@@ -355,59 +428,96 @@ pub enum Way {
     Right,
 }
 
+/// Puts a box beside the middle of what it holds. `all` starts with it, at index `at`, and has
+/// everything under it, which moves down when the box is the taller one. Gives where it all ends.
+fn beside(all: &mut [Spot], at: usize, holds: &[usize], top: f32) -> f32 {
+    let Some((this, under)) = all.split_first_mut() else {
+        return top;
+    };
+    let mid = |i: &usize| under.get(i - at - 1).map(|s| s.rect.mid());
+    let ends = holds.first().and_then(mid).zip(holds.last().and_then(mid));
+    let y = ends.map_or(top, |(a, b)| (a + b) / 2. - this.rect.h / 2.);
+    let down = (top - y).max(0.);
+    this.rect.y = y + down;
+    let mut bottom = this.rect.y + this.rect.h;
+    for s in under {
+        s.rect.y += down;
+        bottom = bottom.max(s.rect.y + s.rect.h);
+    }
+    bottom
+}
+
 impl Layout {
     pub fn new(w: &Whole, chosen: Option<&Key>) -> Layout {
         let joined = w.joined(chosen);
-        let mut out = Layout::default();
-        let mut put = |key, what, column: usize, y, h, parent| {
+        let mut all: Vec<Spot> = Vec::new();
+        let put = |all: &mut Vec<Spot>, key, what, column: usize, h, parent| {
             let (x, w) = COLUMNS[column];
-            out.spots.push(Spot {
+            all.push(Spot {
                 key,
                 what,
                 column,
-                rect: Rect { x, y, w, h },
+                rect: Rect { x, y: 0., w, h },
                 parent,
             });
-            out.spots.len() - 1
+            all.len() - 1
         };
-        let mut y = PAD;
         let node = |id: &Option<Id>| id.clone().map(Key::Node);
-        // A card is as tall as its name needs.
-        let tall = |column: usize, name: &str| card_height(COLUMNS[column].1, name, None, true);
-        let mut vision_h = 0.;
+        // A box is as tall as its name needs.
+        let tall = |column: usize, name: &str, serif: bool, text: Option<&str>| {
+            height_of(lines_in(COLUMNS[column].1, name, serif, text))
+        };
         let vision = w.vision.as_ref().map(|v| {
             let key = Some(Key::Node(v.id.clone()));
-            vision_h = card_height(COLUMNS[0].1, &v.title, Some(&v.says), false);
-            put(key, What::Vision, 0, y, vision_h, None)
+            let h = tall(0, &v.title, true, Some(&v.says)).max(VISION_H);
+            put(&mut all, key, What::Vision, 0, h, None)
         });
+        let mut y = TOP;
+        let mut missions = Vec::new();
         for (m, mission) in w.missions.iter().enumerate() {
-            let top = y;
             // What serves nothing hangs under nothing.
             let under = vision.filter(|_| mission.id.is_some());
-            let mission_h = tall(1, &mission.text);
-            let parent = put(node(&mission.id), What::Mission(m), 1, y, mission_h, under);
+            let h = tall(1, &mission.text, true, None).max(MISSION_H);
+            let here = put(&mut all, node(&mission.id), What::Mission(m), 1, h, under);
+            missions.push(here);
+            let top = y;
+            let mut goals = Vec::new();
             for (k, goal) in mission.goals.iter().enumerate() {
+                let under = mission.id.is_some().then_some(here);
+                let h = tall(2, &goal.title, false, None).max(GOAL_H);
+                let here = put(&mut all, node(&goal.id), What::Goal(m, k), 2, h, under);
+                goals.push(here);
+                let under = goal.id.is_some().then_some(here);
                 let top = y;
-                let under = mission.id.is_some().then_some(parent);
-                let goal_h = tall(2, &goal.title);
-                let parent = put(node(&goal.id), What::Goal(m, k), 2, y, goal_h, under);
-                let under = goal.id.is_some().then_some(parent);
+                let mut features = Vec::new();
                 for f in w.shown(goal, &joined) {
-                    let key = Some(Key::Node(w.features[f].id.clone()));
-                    put(key, What::Feature(f), 3, y, ROW_H, under);
-                    y += ROW_H + ROW_GAP;
+                    let one = &w.features[f];
+                    let (first, more) = one.first_specs();
+                    let specs = first.len() + usize::from(more > 0);
+                    let h = height_of(lines_in(COLUMNS[3].1, &one.title, false, None) + specs);
+                    let key = Some(Key::Node(one.id.clone()));
+                    features.push(put(&mut all, key, What::Feature(f), 3, h, under));
                 }
                 if goal.features.len() > SHOWN {
                     let key = Some(Key::More(goal.id.clone()));
-                    put(key, What::More(m, k), 3, y, ROW_H, under);
-                    y += ROW_H + ROW_GAP;
+                    features.push(put(&mut all, key, What::More(m, k), 3, MORE_H, under));
                 }
-                y = (y - ROW_GAP).max(top + goal_h) + GOAL_GAP;
+                for f in &features {
+                    all[*f].rect.y = y;
+                    y += all[*f].rect.h + GAP;
+                }
+                y = beside(&mut all[here..], here, &features, top) + GAP;
             }
-            y = (y - GOAL_GAP).max(top + mission_h) + MISSION_GAP;
+            y = beside(&mut all[here..], here, &goals, top) + MISSION_GAP;
         }
-        out.height = (y - MISSION_GAP).max(PAD + vision_h) + PAD;
-        out
+        let mut height = (y - MISSION_GAP).max(TOP);
+        if let Some(v) = vision {
+            height = height.max(beside(&mut all[v..], v, &missions, TOP));
+        }
+        Layout {
+            spots: all,
+            height: height + BOTTOM,
+        }
     }
 
     pub fn at(&self, key: &Key) -> Option<usize> {
@@ -425,7 +535,7 @@ impl Layout {
         let real = |(_, s): &(usize, &Spot)| s.key.is_some();
         let all = || self.spots.iter().enumerate().filter(real);
         let near = |column: usize| {
-            let gap = |s: &Spot| (s.rect.y - here.rect.y).abs();
+            let gap = |s: &Spot| (s.rect.mid() - here.rect.mid()).abs();
             all()
                 .filter(|(_, s)| s.column == column)
                 .min_by(|(_, a), (_, b)| gap(a).total_cmp(&gap(b)))
@@ -444,44 +554,54 @@ impl Layout {
     }
 
     /// The lines at zoom 1. With a feature chosen, only the ones to what it needs, on the left,
-    /// and from what needs it, on the right (PROJECT-3); else what holds what.
+    /// and from what needs it, on the right (PROJECT-3). Else what holds what, and on the right
+    /// what is still waiting for what.
     pub fn lines(&self, w: &Whole, chosen: Option<&Key>) -> Vec<Line> {
-        let feature = match chosen {
-            Some(Key::Node(id)) if w.home.contains_key(id) => id,
-            _ => {
-                let held = self.spots.iter().filter_map(|s| {
-                    let p = self.spots.get(s.parent?)?.rect;
-                    Some(Line::Holds {
-                        from: (p.x + p.w, p.y + ROW_H / 2.),
-                        to: (s.rect.x, s.rect.y + ROW_H / 2.),
-                    })
-                });
-                return held.collect();
-            }
-        };
+        let keys = self.spots.iter().enumerate();
+        let at: HashMap<&Key, usize> = keys
+            .filter_map(|(i, s)| Some((s.key.as_ref()?, i)))
+            .collect();
         // One that its goal has no room for is behind that goal's "… more".
         let spot = |id: &Id| {
-            let key = Key::Node(id.clone());
-            let at = self.at(&key).or_else(|| {
+            let shown = at.get(&Key::Node(id.clone()));
+            let found = shown.or_else(|| {
                 let (_, m, k) = w.home.get(id)?;
-                self.at(&Key::More(w.missions.get(*m)?.goals.get(*k)?.id.clone()))
+                at.get(&Key::More(w.missions.get(*m)?.goals.get(*k)?.id.clone()))
             });
-            at.map(|i| self.spots[i].rect)
+            found.copied()
         };
-        let Some(here) = spot(feature) else {
+        match chosen {
+            Some(Key::Node(id)) if w.home.contains_key(id) => self.joins(w, id, spot),
+            _ => {
+                let mut all: Vec<Line> = self.spots.iter().filter_map(|s| self.held(s)).collect();
+                all.extend(self.waits(w, spot));
+                all
+            }
+        }
+    }
+
+    fn held(&self, s: &Spot) -> Option<Line> {
+        let p = self.spots.get(s.parent?)?.rect;
+        Some(Line::Holds {
+            from: (p.x + p.w, p.mid()),
+            to: (s.rect.x, s.rect.mid()),
+        })
+    }
+
+    fn joins(&self, w: &Whole, id: &Id, spot: impl Fn(&Id) -> Option<usize>) -> Vec<Line> {
+        let rect = |id: &Id| spot(id).map(|i| self.spots[i].rect);
+        let Some(here) = rect(id) else {
             return vec![];
         };
-        let mid = |r: &Rect| r.y + r.h / 2.;
-        let out = |to: &Rect, most: f32| (14. + (mid(to) - mid(&here)).abs() * 0.1).min(most);
-        let needs = w.needs(feature).filter_map(spot).map(|to| Line::Arrow {
-            from: (here.x, mid(&here)),
-            to: (to.x, mid(&to)),
-            out: -out(&to, OUT.0),
+        let needs = w.needs(id).filter_map(rect).map(|to| Line::Arrow {
+            from: (here.x, here.mid()),
+            to: (to.x, to.mid()),
+            out: -LEFT,
         });
-        let unlocks = w.unlocks(feature).filter_map(spot).map(|by| Line::Arrow {
-            from: (by.x + by.w, mid(&by)),
-            to: (here.x + here.w, mid(&here)),
-            out: out(&by, OUT.1),
+        let unlocks = w.unlocks(id).filter_map(rect).map(|by| Line::Arrow {
+            from: (by.x + by.w, by.mid()),
+            to: (here.x + here.w, here.mid()),
+            out: RIGHT.0,
         });
         let mut all: Vec<Line> = Vec::new();
         for l in needs.chain(unlocks) {
@@ -491,4 +611,76 @@ impl Layout {
         }
         all
     }
+
+    /// From each feature that isn't done to the ones that wait for it.
+    fn waits(&self, w: &Whole, spot: impl Fn(&Id) -> Option<usize>) -> Vec<Line> {
+        let open = |id: &Id| {
+            let f = w.home.get(id).map(|(f, ..)| &w.features[*f]);
+            f.is_some_and(|f| f.stage != Stage::Done)
+        };
+        let mut from: BTreeMap<usize, BTreeSet<usize>> = BTreeMap::new();
+        for (need, by) in w.needed_by.iter().filter(|(need, _)| open(need)) {
+            let Some(a) = spot(need) else { continue };
+            let by = by.iter().filter(|id| open(id)).filter_map(&spot);
+            from.entry(a).or_default().extend(by.filter(|b| *b != a));
+        }
+        // Lines that would run over each other go out to different places, the shortest first.
+        struct Trunk {
+            from: Rect,
+            to: Vec<Rect>,
+            top: f32,
+            bottom: f32,
+        }
+        let mut trunks: Vec<Trunk> = from
+            .into_iter()
+            .filter(|(_, to)| !to.is_empty())
+            .map(|(a, to)| {
+                let from = self.spots[a].rect;
+                let to: Vec<Rect> = to.into_iter().map(|b| self.spots[b].rect).collect();
+                let ends = || to.iter().map(arrives).chain([from.mid()]);
+                let top = ends().fold(f32::MAX, f32::min);
+                let bottom = ends().fold(f32::MIN, f32::max);
+                Trunk {
+                    from,
+                    to,
+                    top,
+                    bottom,
+                }
+            })
+            .collect();
+        trunks.sort_by(|a, b| (a.bottom - a.top).total_cmp(&(b.bottom - b.top)));
+        let mut lanes: Vec<Vec<(f32, f32)>> = Vec::new();
+        let mut lane_of = Vec::new();
+        for t in &trunks {
+            let free = |l: &Vec<(f32, f32)>| {
+                l.iter()
+                    .all(|(top, bottom)| t.bottom + GAP < *top || *bottom + GAP < t.top)
+            };
+            let lane = lanes.iter().position(free).unwrap_or_else(|| {
+                lanes.push(vec![]);
+                lanes.len() - 1
+            });
+            lanes[lane].push((t.top, t.bottom));
+            lane_of.push(lane);
+        }
+        let apart = match lanes.len() {
+            0..=2 => RIGHT.1 - RIGHT.0,
+            n => (RIGHT.2 - RIGHT.0) / (n - 1) as f32,
+        };
+        let with_lanes = trunks.iter().zip(lane_of);
+        with_lanes
+            .flat_map(|(t, lane)| {
+                t.to.iter().map(move |to| Line::Arrow {
+                    from: (t.from.x + t.from.w, t.from.mid()),
+                    to: (to.x + to.w, arrives(to)),
+                    out: RIGHT.0 + apart * lane as f32,
+                })
+            })
+            .collect()
+    }
+}
+
+/// Where an arrow ends on a box: never on its corner, and never at its middle.
+fn arrives(r: &Rect) -> f32 {
+    r.y + ARRIVES.min(r.h / 3.)
 }

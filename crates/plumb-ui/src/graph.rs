@@ -5,38 +5,50 @@ use std::rc::Rc;
 
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    AnyElement, App, Bounds, ClickEvent, ElementId, FontWeight, Hsla, InteractiveElement,
-    IntoElement, ParentElement, PathBuilder, Pixels, Point, RenderOnce, SharedString,
+    AnyElement, App, Bounds, ClickEvent, Div, ElementId, FontWeight, Hsla, InteractiveElement,
+    IntoElement, ParentElement, PathBuilder, Pixels, Point, RenderOnce, SharedString, Stateful,
     StatefulInteractiveElement, Styled, Window, canvas, div, fill, point, px, size as area,
 };
 
 use crate::OnClick;
 use crate::pill::Pill;
 use crate::text::tip;
-use crate::theme::theme;
-use crate::tokens::{Tone, size};
+use crate::theme::{c, theme};
+use crate::tokens::{Hue, Tone};
 
-/// Under this zoom words can't be read, so a box shows only its colour.
+/// Under this zoom words can't be read, so a box shows only its colours.
 pub const WORDS: f32 = 0.4;
 
-/// The text under a card's title ends in "…" after this many lines. The title itself is always
-/// whole.
-const TEXT_LINES: usize = 6;
+/// All text in a box is on lines of this height.
+const LINE: f32 = 22.;
+/// From the edge of a box to its text.
+const SIDE: f32 = 11.;
+const ID_SIZE: f32 = 12.;
+const NAME_SIZE: f32 = 14.;
+/// The serif is a little smaller to the eye.
+const SERIF_SIZE: f32 = 15.;
+const ROW_SIZE: f32 = 12.5;
+const TEXT_SIZE: f32 = 13.5;
+/// The text under a name ends in "…" after this many lines. The name itself is always whole.
+const TEXT_LINES: usize = 5;
 
-/// How tall a card of this width is at zoom 1 with all of its title, for who places the boxes.
-pub fn card_height(width: f32, title: &str, text: Option<&str>, note: bool) -> f32 {
-    // Without the border and the padding, as `render` has them.
-    let room = width - 2. - 20.;
-    let title = 2. + 17. * wrapped(title, room, 13.) as f32;
-    let text = text.map_or(0., |s| {
-        2. + 16. * wrapped(s, room, 12.).min(TEXT_LINES) as f32
-    });
-    let note = if note { 2. + 14. } else { 0. };
-    2. + 14. + 16. + title + text + note
+/// How many lines a box of this width needs at most: its ID, all of its name, and the text under
+/// it. For who places the boxes.
+pub fn lines_in(width: f32, name: &str, serif: bool, text: Option<&str>) -> usize {
+    // The thickest border is 2 px on each side.
+    let room = width - 4. - 2. * SIDE;
+    let size = if serif { SERIF_SIZE } else { NAME_SIZE };
+    let text = text.map_or(0, |s| wrapped(s, room, TEXT_SIZE).min(TEXT_LINES));
+    1 + wrapped(name, room, size) + text
+}
+
+/// How tall a box with this many lines is at zoom 1.
+pub fn height_of(lines: usize) -> f32 {
+    lines as f32 * LINE + 20.
 }
 
 /// How many lines a text takes at most. Letters are counted a little wider than the interface
-/// font has them, so a card can have a line to spare and never one too few.
+/// font has them, so a box can have a line to spare and never one too few.
 fn wrapped(text: &str, room: f32, size: f32) -> usize {
     let wide = |c: char| size * if (c as u32) < 0x2000 { 0.6 } else { 1.2 };
     let (mut lines, mut at) = (1, 0.);
@@ -58,21 +70,28 @@ fn wrapped(text: &str, room: f32, size: f32) -> usize {
     lines
 }
 
-/// One box, as large as its parent: an ID and a title on one line, or with `card` under each
-/// other with room for more.
+/// A line under a box's name: one of its parts and how that is.
+pub struct Part {
+    pub id: SharedString,
+    pub text: SharedString,
+    /// In words, and whether it's good.
+    pub state: Option<(SharedString, bool)>,
+}
+
+/// One box, as large as its parent: an ID with a state at its right, and under it the name and
+/// more lines.
 #[derive(IntoElement)]
 pub struct Node {
     id: SharedString,
+    /// What shows as the ID, when that isn't the ID itself.
+    label: Option<SharedString>,
     title: SharedString,
-    /// Before the ID, such as a place in an order.
-    lead: Option<SharedString>,
-    /// Under the title of a card.
-    note: Option<SharedString>,
+    hue: Hue,
+    serif: bool,
     text: Option<SharedString>,
+    parts: Vec<Part>,
     pill: Option<(SharedString, Tone)>,
-    card: bool,
     chosen: bool,
-    joined: bool,
     faint: bool,
     zoom: f32,
     tip: Option<SharedString>,
@@ -81,17 +100,17 @@ pub struct Node {
 }
 
 impl Node {
-    pub fn new(id: impl Into<SharedString>, title: impl Into<SharedString>) -> Self {
+    pub fn new(id: impl Into<SharedString>, title: impl Into<SharedString>, hue: Hue) -> Self {
         Node {
             id: id.into(),
+            label: None,
             title: title.into(),
-            lead: None,
-            note: None,
+            hue,
+            serif: false,
             text: None,
+            parts: vec![],
             pill: None,
-            card: false,
             chosen: false,
-            joined: false,
             faint: false,
             zoom: 1.,
             tip: None,
@@ -100,28 +119,29 @@ impl Node {
         }
     }
 
-    pub fn card(mut self) -> Self {
-        self.card = true;
+    pub fn label(mut self, label: impl Into<SharedString>) -> Self {
+        self.label = Some(label.into());
         self
     }
 
-    pub fn lead(mut self, lead: impl Into<SharedString>) -> Self {
-        self.lead = Some(lead.into());
+    /// The name in the serif.
+    pub fn serif(mut self) -> Self {
+        self.serif = true;
         self
     }
 
-    pub fn note(mut self, note: impl Into<SharedString>) -> Self {
-        self.note = Some(note.into());
-        self
-    }
-
-    /// A few lines under the title of a card.
+    /// A few lines under the name.
     pub fn text(mut self, text: impl Into<SharedString>) -> Self {
         self.text = Some(text.into());
         self
     }
 
-    /// The state in words, in a colour that the left edge has too.
+    pub fn part(mut self, part: Part) -> Self {
+        self.parts.push(part);
+        self
+    }
+
+    /// The state in words. [`Tone::Call`] gives the whole box a thick border too.
     pub fn pill(mut self, label: impl Into<SharedString>, tone: Tone) -> Self {
         self.pill = Some((label.into(), tone));
         self
@@ -129,12 +149,6 @@ impl Node {
 
     pub fn chosen(mut self, chosen: bool) -> Self {
         self.chosen = chosen;
-        self
-    }
-
-    /// A line joins it to the chosen one.
-    pub fn joined(mut self, joined: bool) -> Self {
-        self.joined = joined;
         self
     }
 
@@ -154,7 +168,8 @@ impl Node {
         self
     }
 
-    /// Something to press, at the end of the first line.
+    /// Something to press. It takes the place of the state while the mouse is on the box, and
+    /// while the box is chosen.
     pub fn control(mut self, control: impl IntoElement) -> Self {
         self.controls.push(control.into_any_element());
         self
@@ -170,146 +185,226 @@ impl RenderOnce for Node {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let t = theme(cx);
         let z = self.zoom;
-        let words = z >= WORDS;
-        let hover = t.bg_hover_row;
-        let edge = self.pill.as_ref().map(|(_, tone)| t.tone(*tone).1);
+        let (bg, fg) = t.hue(self.hue);
         let name = self.id.clone();
-        let one_line = |d: gpui_kit::Div| d.min_w_0().truncate();
-        // The title too, for a test.
-        let called = format!("{name} is {}", self.title);
-        let id = one_line(div())
-            .font_family(t.mono_font.clone())
-            .text_size(px(11. * z))
-            .text_color(t.id)
-            .child(self.id.clone());
-        let lead = self.lead.map(|l| {
-            div()
-                .flex_none()
-                .text_size(px(12. * z))
-                .text_color(t.text_muted)
-                .child(l)
-        });
+        let one_line = |d: Div| d.min_w_0().truncate();
+        let mono = |d: Div| {
+            d.font_family(t.mono_font.clone())
+                .text_size(px(ID_SIZE * z))
+        };
+        let calls = matches!(self.pill, Some((_, Tone::Call)));
+        let dot = self.pill.as_ref().map(|(_, tone)| c(tone.dot()));
         // With its words and its tone, so a test can tell what is shown.
         let pill = self.pill.map(|(label, tone)| {
             let says = format!("{}: {label} {tone:?}", self.id);
             div()
                 .debug_selector(move || says)
                 .flex_none()
-                .child(Pill::new(label, tone).zoom(z))
+                .child(Pill::new(label, tone).strong().zoom(z))
         });
-        div()
-            .id(ElementId::Name(format!("node-{name}").into()))
-            .debug_selector(move || format!("node-{name}"))
-            .size_full()
-            .flex()
-            .overflow_hidden()
-            .bg(if self.chosen {
-                t.bg_selected
-            } else if self.card {
-                t.bg_chrome
-            } else {
-                t.bg_panel
-            })
-            .border_1()
-            .border_color(if self.chosen {
-                t.accent
-            } else if self.joined {
-                t.link_underline
-            } else {
-                t.border
-            })
-            .rounded(px(size::BUTTON_RADIUS * z.min(1.)))
-            .when(self.faint, |d| d.opacity(0.4))
-            .children(edge.map(|c| {
-                let w = (size::GRAPH_EDGE * z).max(size::GRAPH_EDGE);
-                div().flex_none().w(px(w)).h_full().bg(c)
-            }))
-            .map(|d| {
-                if !words {
-                    return d;
-                }
-                if !self.card {
-                    return d.child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .flex()
-                            .items_center()
-                            .gap(px(8. * z))
-                            .px(px(8. * z))
-                            .child(div().flex_none().w(px(86. * z)).child(id))
-                            .child(
-                                one_line(div())
-                                    .debug_selector(move || called)
-                                    .flex_1()
-                                    .text_size(px(13. * z))
-                                    .child(self.title.clone()),
-                            )
-                            .children(pill),
-                    );
-                }
-                d.child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .flex()
-                        .flex_col()
-                        .gap(px(2. * z))
-                        .px(px(10. * z))
-                        .py(px(7. * z))
-                        .child(
-                            div()
-                                .flex()
-                                .flex_none()
-                                .items_center()
-                                .h(px(16. * z))
-                                .gap(px(6. * z))
-                                .children(lead)
-                                .child(id.flex_1())
-                                .children(self.controls),
-                        )
-                        .child(
-                            div()
-                                .flex_none()
-                                .debug_selector(move || called)
-                                .text_size(px(13. * z))
-                                .line_height(px(17. * z))
-                                .font_weight(FontWeight::MEDIUM)
-                                .child(self.title.clone()),
-                        )
-                        .children(self.text.map(|s| {
-                            div()
-                                .flex_none()
-                                .line_clamp(TEXT_LINES)
-                                .text_ellipsis()
-                                .text_size(px(12. * z))
-                                .line_height(px(16. * z))
-                                .text_color(t.text_muted)
-                                .child(s)
-                        }))
-                        .children(self.note.map(|s| {
-                            one_line(div())
-                                .flex_none()
-                                .text_size(px(11. * z))
-                                .line_height(px(14. * z))
-                                .text_color(t.text_muted)
-                                .child(s)
-                        })),
+        let group = SharedString::from(format!("in-{name}"));
+        let controls = (!self.controls.is_empty()).then(|| {
+            div()
+                .absolute()
+                .top_0()
+                .right_0()
+                .size_full()
+                .flex()
+                .items_center()
+                .justify_end()
+                .gap(px(4. * z))
+                .bg(bg)
+                .when(!self.chosen, |d| {
+                    d.opacity(0.).group_hover(group.clone(), |s| s.opacity(1.))
+                })
+                .children(self.controls)
+        });
+        // The name too, for a test.
+        let called = format!("{name} is {}", self.title);
+        let (font, size) = if self.serif {
+            (t.prose_font.clone(), SERIF_SIZE)
+        } else {
+            (t.ui_font.clone(), NAME_SIZE)
+        };
+        let parts = self.parts.into_iter().map(|p| {
+            let says = format!("{} is {}", p.id, p.text);
+            div()
+                .flex()
+                .flex_none()
+                .debug_selector(move || says)
+                .gap(px(8. * z))
+                .text_size(px(ROW_SIZE * z))
+                .text_color(t.text_soft)
+                .child(
+                    mono(div())
+                        .flex_none()
+                        .text_color(t.text_quiet)
+                        .child(p.id.clone()),
                 )
+                .child(one_line(div()).flex_1().child(p.text))
+                .children(p.state.map(|(state, good)| {
+                    let says = format!("{}: {state}", p.id);
+                    div()
+                        .debug_selector(move || says)
+                        .flex_none()
+                        .text_color(if good { t.proven } else { t.text_quiet })
+                        .child(state)
+                }))
+        });
+        let text = self.text.map(|s| {
+            div()
+                .flex_none()
+                .line_clamp(TEXT_LINES)
+                .text_ellipsis()
+                .text_size(px(TEXT_SIZE * z))
+                .text_color(t.text_soft)
+                .child(s)
+        });
+        let edge = box_edge(fg, self.chosen, calls);
+        box_frame(format!("node-{name}"), z, bg, edge, self.chosen || calls)
+            .group(group)
+            .when(self.faint, |d| d.opacity(0.4))
+            .when(z < WORDS, |d| {
+                // Too small for words: the state is only a spot of its colour.
+                d.children(dot.map(|dot| {
+                    div()
+                        .absolute()
+                        .top(px(8. * z))
+                        .right(px(8. * z))
+                        .w(px(80. * z))
+                        .h(px(20. * z))
+                        .rounded(px(10. * z))
+                        .bg(dot)
+                }))
+            })
+            .when(z >= WORDS, |d| {
+                d.flex_col()
+                    .justify_center()
+                    .px(px(SIDE * z))
+                    .line_height(px(LINE * z))
+                    .text_color(t.text_strong)
+                    .child(
+                        div()
+                            .flex()
+                            .flex_none()
+                            .items_center()
+                            .h(px(LINE * z))
+                            .gap(px(8. * z))
+                            .child(
+                                mono(one_line(div()))
+                                    .flex_1()
+                                    .text_color(fg)
+                                    .child(self.label.unwrap_or(self.id)),
+                            )
+                            .child(
+                                div()
+                                    .relative()
+                                    .flex()
+                                    .flex_none()
+                                    .items_center()
+                                    .h_full()
+                                    .when(controls.is_some(), |d| d.min_w(px(52. * z)))
+                                    .justify_end()
+                                    .children(pill)
+                                    .children(controls),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .flex_none()
+                            .debug_selector(move || called)
+                            .font_family(font)
+                            .text_size(px(size * z))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child(self.title),
+                    )
+                    .children(text)
+                    .children(parts)
             })
             .when_some(self.tip, |d, s| d.tooltip(tip(s)))
             .when_some(self.on_click, |d, f| {
                 d.cursor_pointer()
-                    .when(!self.chosen, |d| d.hover(move |s| s.bg(hover)))
+                    .when(!self.chosen && !calls, |d| {
+                        d.hover(move |s| s.border_color(fg))
+                    })
                     .on_click(move |e, w, cx| f(e, w, cx))
             })
     }
 }
 
-/// A line between two boxes, from edge to edge, measured from the top left of the [`lines`].
+/// White when it's chosen, the call's colour when the person has to act, else its own.
+fn box_edge(own: Hsla, chosen: bool, calls: bool) -> Hsla {
+    if chosen {
+        c(0xFFFFFF)
+    } else if calls {
+        c(Tone::Call.colors().0)
+    } else {
+        Hsla { a: 0.53, ..own }
+    }
+}
+
+fn box_frame(name: String, z: f32, bg: Hsla, edge: Hsla, thick: bool) -> Stateful<Div> {
+    div()
+        .id(ElementId::Name(name.clone().into()))
+        .debug_selector(move || name)
+        .relative()
+        .size_full()
+        .flex()
+        .overflow_hidden()
+        .bg(bg)
+        .border(px(if thick { (2. * z).max(1.5) } else { 1. }))
+        .border_color(edge)
+        .rounded(px(5. * z.min(1.)))
+}
+
+/// The box for what there is no room for: dashed, with how many and what they are.
+pub fn more_box(
+    name: String,
+    label: String,
+    what: String,
+    hue: Hue,
+    chosen: bool,
+    z: f32,
+    cx: &App,
+) -> Stateful<Div> {
+    let t = theme(cx);
+    let (_, fg) = t.hue(hue);
+    let edge = if chosen { c(0xFFFFFF) } else { fg };
+    let says = label.clone();
+    let hover = t.bg_panel;
+    box_frame(name, z, t.bg_editor, edge, chosen)
+        .when(!chosen, |d| d.border_dashed())
+        .items_center()
+        .gap(px(12. * z))
+        .px(px(SIDE * z))
+        .cursor_pointer()
+        .hover(move |s| s.bg(hover))
+        .when(z >= WORDS, |d| {
+            d.child(
+                div()
+                    .debug_selector(move || says)
+                    .flex_none()
+                    .text_size(px(NAME_SIZE * z))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(t.text_strong)
+                    .child(label),
+            )
+            .child(
+                div()
+                    .min_w_0()
+                    .text_size(px(ROW_SIZE * z))
+                    .line_height(px(17. * z))
+                    .text_color(t.text_aside)
+                    .child(what),
+            )
+        })
+}
+
+/// A line between two boxes, from edge to edge, measured from the top left of the [`lines`]. Its
+/// corners are square.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Line {
-    /// From the right of a box to the left of the one it holds, with square corners.
+    /// From the right of a box to the left of the one it holds.
     Holds { from: (f32, f32), to: (f32, f32) },
     /// An arrow between two boxes of one column, around their left side or their right.
     Arrow {
@@ -321,14 +416,14 @@ pub enum Line {
 }
 
 /// Draws the lines over the whole of its parent.
-pub fn lines(lines: Vec<Line>, cx: &App) -> impl IntoElement {
+pub fn lines(lines: Vec<Line>, zoom: f32, cx: &App) -> impl IntoElement {
     let t = theme(cx);
-    let (quiet, strong) = (t.border_strong, t.accent);
+    let (quiet, strong) = (t.holds, t.text_quiet);
     canvas(
         |_, _, _| {},
         move |b, _, window, _| {
             for l in &lines {
-                paint(l, b.origin, quiet, strong, window);
+                paint(l, zoom, b.origin, quiet, strong, window);
             }
         },
     )
@@ -336,33 +431,41 @@ pub fn lines(lines: Vec<Line>, cx: &App) -> impl IntoElement {
     .size_full()
 }
 
-fn paint(l: &Line, o: Point<Pixels>, quiet: Hsla, strong: Hsla, window: &mut Window) {
+fn paint(l: &Line, z: f32, o: Point<Pixels>, quiet: Hsla, strong: Hsla, window: &mut Window) {
     let at = |(x, y): (f32, f32)| point(o.x + px(x), o.y + px(y));
+    let thick = (2. * z).max(1.);
+    // From `from` to `mid`, along it, and on to `to`.
+    let mut path = |from: (f32, f32), mid: f32, to: (f32, f32), colour: Hsla| {
+        let mut bar = |x1: f32, y1: f32, x2: f32, y2: f32| {
+            let (x, y) = (x1.min(x2) - thick / 2., y1.min(y2) - thick / 2.);
+            let long = area(px((x1 - x2).abs() + thick), px((y1 - y2).abs() + thick));
+            window.paint_quad(fill(Bounds::new(at((x, y)), long), colour));
+        };
+        bar(from.0, from.1, mid, from.1);
+        bar(mid, from.1, mid, to.1);
+        bar(mid, to.1, to.0, to.1);
+    };
     match *l {
-        Line::Holds { from, to } => {
-            let mid = (from.0 + to.0) / 2.;
-            let (top, bottom) = (from.1.min(to.1), from.1.max(to.1));
-            let mut bar = |x: f32, y: f32, w: f32, h: f32| {
-                window.paint_quad(fill(Bounds::new(at((x, y)), area(px(w), px(h))), quiet));
-            };
-            bar(from.0, from.1, mid - from.0, 1.);
-            bar(mid, top, 1., bottom - top + 1.);
-            bar(mid, to.1, to.0 - mid, 1.);
-        }
+        Line::Holds { from, to } => path(from, (from.0 + to.0) / 2., to, quiet),
         Line::Arrow { from, to, out } => {
-            let mut line = PathBuilder::stroke(px(1.5));
-            line.move_to(at(from));
-            line.cubic_bezier_to(
-                at(to),
-                at((from.0 + out * 4. / 3., from.1)),
-                at((to.0 + out * 4. / 3., to.1)),
-            );
-            let side = 7. * out.signum();
-            let head = [to, (to.0 + side, to.1 - 4.), (to.0 + side, to.1 + 4.)];
+            let side = out.signum();
+            let edge = if out < 0. {
+                from.0.min(to.0)
+            } else {
+                from.0.max(to.0)
+            };
+            let head = to.0 + 8. * z * side;
+            path(from, edge + out, (head, to.1), strong);
+            let half = 5. * z;
+            let head = [
+                (to.0 + z * side, to.1),
+                (head + z * side, to.1 - half),
+                (head + z * side, to.1 + half),
+            ];
             let mut tip = PathBuilder::fill();
             tip.add_polygon(&head.map(at), true);
-            for path in [line.build(), tip.build()].into_iter().flatten() {
-                window.paint_path(path, strong);
+            if let Ok(tip) = tip.build() {
+                window.paint_path(tip, strong);
             }
         }
     }

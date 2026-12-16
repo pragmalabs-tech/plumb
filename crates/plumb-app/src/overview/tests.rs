@@ -143,11 +143,12 @@ fn project_matches_the_model(cx: &mut TestAppContext) {
         assert!(outside.contains(&inside.bottom_right()), "{id}");
         // The whole name: there is room for every letter, which here are all 0.6 of the size
         // wide. Cut off after two lines, MISSION-CALM has too little.
-        let letters = px(name.chars().count() as f32 * 13. * 0.6 * z);
-        let lines = match n.data {
-            NodeData::Feature(_) => 1.,
-            _ => (inside.size.height / px(17. * z)).round(),
+        let size = match n.data {
+            NodeData::Vision(_) | NodeData::Mission(_) => 15.,
+            _ => 14.,
         };
+        let letters = px(name.chars().count() as f32 * size * 0.6 * z);
+        let lines = (inside.size.height / px(22. * z)).round();
         assert!(inside.size.width * lines >= letters, "{id} is cut off");
         want.push(id.clone());
     }
@@ -171,6 +172,41 @@ fn project_matches_the_model(cx: &mut TestAppContext) {
             assert!(a.column != b.column || apart, "{:?} {:?}", a.key, b.key);
         }
     }
+
+    // Each is in the column of its kind, beside the middle of what it holds.
+    let mid = |i: usize| lay.spots[i].rect.y + lay.spots[i].rect.h / 2.;
+    for (i, s) in lay.spots.iter().enumerate() {
+        let column = match s.what {
+            What::Vision => 0,
+            What::Mission(_) => 1,
+            What::Goal(..) => 2,
+            What::Feature(_) | What::More(..) => 3,
+        };
+        assert_eq!(s.column, column);
+        let held = |j: &usize| lay.spots[*j].parent == Some(i);
+        let held: Vec<usize> = (0..lay.spots.len()).filter(held).collect();
+        if let (Some(a), Some(b)) = (held.first(), held.last()) {
+            let middle = (mid(*a) + mid(*b)) / 2.;
+            assert!((mid(i) - middle).abs() < 0.1, "{:?}", s.key);
+        }
+    }
+    for heading in ["Vision", "Mission", "Goal", "Feature and its specs"] {
+        assert!(at(cx, &format!("heading-{heading}")).is_some());
+    }
+
+    // A feature has its first specs, whether each is proven, and how many more there are.
+    for (id, state) in [
+        ("CHECKOUT-1", "proven"),
+        ("CHECKOUT-2", "proven"),
+        ("REFERRAL-1", "not yet"),
+        ("RETRY-1", "proven"),
+        ("RETRY-2", "not yet"),
+        ("ADDRESS-2", "proven"),
+    ] {
+        assert!(at(cx, &format!("{id}: {state}")).is_some(), "{id}");
+    }
+    assert!(at(cx, "… is 2 more specs").is_some());
+    assert!(at(cx, "CHECKOUT-5: proven").is_none());
 
     // The missions are in the vision's order, and each thing is under the first it serves.
     let top = |cx: &mut VisualTestContext, id: &str| at(cx, &format!("node-{id}")).unwrap().top();
@@ -214,6 +250,10 @@ fn shows_stage(cx: &mut VisualTestContext, id: &str, label: &str) -> Option<Tone
         Tone::Live,
         Tone::Neutral,
         Tone::Warn,
+        Tone::Call,
+        Tone::Busy,
+        Tone::Rest,
+        Tone::Good,
     ];
     let b = at(cx, &format!("node-{id}"))?;
     tones.into_iter().find(|t| {
@@ -267,6 +307,8 @@ fn colour_is_whose_turn(cx: &mut TestAppContext) {
         _ => "G-C",
     });
     let (_, cx) = project(&root, cx);
+    // All of it in view.
+    keys(cx, "0");
     for (id, stage, turn) in [
         ("TALK", "Discussion", Turn::Yours),
         ("ARGUE", "Discussion", Turn::Yours),
@@ -289,8 +331,10 @@ fn colour_is_whose_turn(cx: &mut TestAppContext) {
         assert_eq!(tone, Some(turn_tone(turn)), "{id} in {stage}");
     }
     // Four colours that aren't alike.
-    let colours: BTreeSet<u32> = Turn::ALL.map(|t| turn_tone(t).colors().1).into();
-    assert_eq!(colours.len(), 4);
+    for of in [|t: Tone| t.colors().0, |t: Tone| t.dot()] {
+        let colours: BTreeSet<u32> = Turn::ALL.map(|t| of(turn_tone(t))).into();
+        assert_eq!(colours.len(), 4);
+    }
 }
 
 /// PROJECT-3. How it looks is checked by a picture.
@@ -314,10 +358,12 @@ fn lines_are_only_to_what_it_needs(cx: &mut TestAppContext) {
         let lines = lay.lines(&w, chosen.as_ref());
         let on = |(x, y): (f32, f32)| {
             let mut all = lay.spots.iter();
-            let is = |r: &Rect| (r.x == x || r.x + r.w == x) && r.y + r.h / 2. == y;
+            let is = |r: &Rect| (r.x == x || r.x + r.w == x) && r.y < y && y < r.y + r.h;
             match all.find(|s| is(&s.rect)).and_then(|s| s.key.clone()) {
                 Some(Key::Node(id)) => id.to_string(),
-                other => panic!("a line ends at {other:?}"),
+                // For one that its goal has no room for.
+                Some(Key::More(_)) => "…".into(),
+                None => panic!("a line ends at nothing"),
             }
         };
         let mut ends: Vec<(String, String)> = lines
@@ -327,16 +373,29 @@ fn lines_are_only_to_what_it_needs(cx: &mut TestAppContext) {
                 Line::Holds { .. } => None,
             })
             .collect();
-        assert!(
-            ends.is_empty() || ends.len() == lines.len(),
-            "other lines show"
+        // With a feature chosen no other lines show.
+        let is_feature = |k: &Key| matches!(k, Key::Node(id) if w.home.contains_key(id));
+        assert_eq!(
+            ends.len() < lines.len(),
+            !chosen.as_ref().is_some_and(is_feature)
         );
         ends.sort();
         ends
     };
     let pair = |a: &str, b: &str| (a.to_owned(), b.to_owned());
-    assert_eq!(lines(&None), []);
-    assert_eq!(lines(&node("G-A")), []);
+    // Before that, they go from what isn't done to what waits for it. FAR is done.
+    let waits = [pair("MID", "…"), pair("NEAR", "MID"), pair("NEAR", "…")];
+    assert_eq!(lines(&None), waits);
+    assert_eq!(lines(&node("G-A")), waits);
+    // Two that run beside each other are apart.
+    let outs = Layout::new(&w, None).lines(&w, None).into_iter();
+    let outs: BTreeSet<String> = outs
+        .filter_map(|l| match l {
+            Line::Arrow { out, .. } => Some(out.to_string()),
+            Line::Holds { .. } => None,
+        })
+        .collect();
+    assert_eq!(outs.len(), 2);
     click(cx, "node-MID");
     assert_eq!(chosen(&app, cx), node("MID"));
     assert_eq!(
@@ -395,6 +454,9 @@ fn long_lists_are_shortened(cx: &mut TestAppContext) {
         .save(&run("F18", Phase::Check, State::Failed))
         .unwrap();
     let (app, cx) = project(&root, cx);
+    // As tall as the design, so that the whole list is in view.
+    cx.simulate_resize(size(px(1440.), px(1400.)));
+    settle(cx);
 
     // At most 6, yours first: the one that asks, the result, then what you discuss.
     let shown = |cx: &mut VisualTestContext| {
@@ -419,6 +481,8 @@ fn long_lists_are_shortened(cx: &mut TestAppContext) {
     // Then the rest in words, under them. A goal with 6 has nothing to shorten.
     let more = at(cx, "more-G-A").unwrap();
     assert!(at(cx, "… 14 more").is_some());
+    let goal = w.goal(&Some("G-A".into())).unwrap();
+    assert_eq!(w.hidden(goal, &[]), "2 ready, 3 decided, 1 idea, 8 done");
     assert!(more.top() > at(cx, "node-F12").unwrap().top());
     assert!(at(cx, "more-G-B").is_none());
 
@@ -516,9 +580,10 @@ fn project_stays_fast(cx: &mut TestAppContext) {
     let began = Instant::now();
     let (app, cx) = project(&root, cx);
     let opened = began.elapsed();
-    assert!(at(cx, "node-M-0").is_some());
     let w = whole(&app, cx);
     assert_eq!(w.features.len(), 500);
+    let first = &w.features[w.missions[0].goals[0].features[0]].id;
+    assert!(at(cx, &format!("node-{first}")).is_some());
 
     // It moves and zooms, with the mouse and the trackpad.
     let place = |app: &App, cx: &mut VisualTestContext| {
@@ -707,6 +772,21 @@ fn missions_can_be_reordered(cx: &mut TestAppContext) {
     assert_eq!(next(), ["ONE", "TWO"]);
     // The first can't go up, nor the last down.
     assert!(at(cx, "up-M-ONE").is_none() && at(cx, "down-M-LAST").is_none());
+
+    // With the vision chosen they are in a list beside the graph, with the same buttons.
+    assert!(at(cx, "mission-order").is_none());
+    click(cx, "node-intent/vision.md");
+    let list = at(cx, "mission-order").unwrap();
+    assert!(list.contains(&at(cx, "first-M-TWO").unwrap().center()));
+    click(cx, "first-M-ONE");
+    assert_eq!(read(), before);
+    click(cx, "later-M-ONE");
+    assert_eq!(next(), ["TWO", "ONE"]);
+    click(cx, "later-M-TWO");
+    assert_eq!(read(), before);
+    keys(cx, "escape");
+    assert!(at(cx, "mission-order").is_none());
+    assert_eq!(chosen(&app, cx), None);
 
     click(cx, "up-M-TWO");
     let swapped = before.replace(

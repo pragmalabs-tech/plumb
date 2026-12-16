@@ -368,88 +368,149 @@ impl Render for Gallery {
                         ),
                     )
                     .child(section("Graph", cx).child({
-                        use graph::{Line, Node};
+                        use graph::{Line, Node, Part};
+                        use plumb_ui::Hue;
                         const PAID: &str = "Every cart ends in a paid order, whatever goes wrong.";
-                        let at = |x: f32, y: f32, w: f32, h: f32, n: Node| {
+                        let at = |x: f32, y: f32, w: f32, h: f32, n: AnyElement| {
                             let place = div().absolute().left(px(x)).top(px(y));
                             place.w(px(w)).h(px(h)).child(n)
                         };
-                        let row = |id: &'static str, title: &'static str, stage, tone| {
-                            Node::new(id, title).pill(stage, tone)
+                        let part = |id: &'static str, text: &'static str, good: bool| Part {
+                            id: id.into(),
+                            text: text.into(),
+                            state: Some((if good { "proven" } else { "not yet" }.into(), good)),
                         };
+                        let row = |id: &'static str, title: &'static str, stage, tone| {
+                            Node::new(id, title, Hue::Green)
+                                .pill(stage, tone)
+                                .part(part("PART-1", "The first thing it has to do", true))
+                        };
+                        let tall = graph::height_of(graph::lines_in(220., PAID, true, None));
+                        let box_h = graph::height_of(3);
                         let lines = vec![
                             Line::Holds {
-                                from: (180., 30.),
-                                to: (240., 15.),
+                                from: (220., 102.),
+                                to: (262., 43.),
                             },
                             Line::Holds {
-                                from: (180., 30.),
-                                to: (240., 123.),
+                                from: (220., 102.),
+                                to: (262., 217.),
                             },
                             Line::Arrow {
-                                from: (240., 51.),
-                                to: (240., 87.),
-                                out: -20.,
-                            },
-                            Line::Arrow {
-                                from: (600., 15.),
-                                to: (600., 51.),
-                                out: 20.,
+                                from: (652., 43.),
+                                to: (652., 120.),
+                                out: 26.,
                             },
                         ];
                         div()
                             .relative()
-                            .w(px(660.))
-                            .h(px(140.))
-                            .child(graph::lines(lines, cx))
+                            .w(px(720.))
+                            .h(px(350.))
+                            .child(graph::lines(lines, 1., cx))
                             .child(at(
                                 0.,
+                                102. - tall / 2.,
+                                220.,
+                                tall,
+                                Node::new("MISSION-PAID", PAID, Hue::Purple)
+                                    .serif()
+                                    .pill("1 of 4 done", Tone::Rest)
+                                    .into_any_element(),
+                            ))
+                            .child(at(
+                                262.,
                                 0.,
-                                180.,
-                                graph::card_height(180., PAID, None, true),
-                                Node::new("MISSION-PAID", PAID)
-                                    .card()
-                                    .lead("1")
-                                    .note("1 of 4 done"),
+                                390.,
+                                box_h,
+                                row("RETRY", "Retry failed cards", "Discussion", Tone::Call)
+                                    .into_any_element(),
                             ))
                             .child(at(
-                                240.,
+                                262.,
+                                98.,
+                                390.,
+                                box_h,
+                                row("CHECKOUT", "Checkout", "Executing", Tone::Busy)
+                                    .chosen(true)
+                                    .into_any_element(),
+                            ))
+                            .child(at(
+                                262.,
+                                196.,
+                                390.,
+                                48.,
+                                graph::more_box(
+                                    "more".into(),
+                                    "… 14 more".into(),
+                                    "3 ready, 11 done".into(),
+                                    Hue::Green,
+                                    false,
+                                    1.,
+                                    cx,
+                                )
+                                .into_any_element(),
+                            ))
+                            .child(at(
+                                262.,
+                                256.,
+                                390.,
+                                box_h,
+                                row("GIFT", "Gift wrapping", "Decided", Tone::Rest)
+                                    .faint(true)
+                                    .into_any_element(),
+                            ))
+                            .child(at(
                                 0.,
-                                360.,
-                                30.,
-                                row("RETRY", "Retry failed cards", "Discussion", Tone::Warn)
-                                    .joined(true),
-                            ))
-                            .child(at(
-                                240.,
-                                36.,
-                                360.,
-                                30.,
-                                row("CHECKOUT", "Checkout", "Executing", Tone::Built).chosen(true),
-                            ))
-                            .child(at(
-                                240.,
-                                72.,
-                                360.,
-                                30.,
-                                row("SIGNUP", "Sign in with Google", "Done", Tone::Live)
-                                    .joined(true),
-                            ))
-                            .child(at(
-                                240.,
-                                108.,
-                                360.,
-                                30.,
-                                row("GIFT", "Gift wrapping", "Decided", Tone::Idea).faint(true),
-                            ))
-                            .child(at(
-                                620.,
-                                108.,
-                                40.,
-                                30. * 0.3,
-                                row("SMALL", "Too small for words", "Done", Tone::Live).zoom(0.3),
+                                256.,
+                                117.,
+                                box_h * 0.3,
+                                row("SMALL", "Too small for words", "Done", Tone::Good)
+                                    .zoom(0.3)
+                                    .into_any_element(),
                             ))
                     }))
+                    .child(
+                        section("Page beside a view", cx).child(
+                            div().w(px(420.)).child(
+                                plumb_ui::PanelHead::new(
+                                    "GROW-ORDERS",
+                                    plumb_ui::Hue::Blue,
+                                    "Grow paid orders",
+                                    "intent/goals/grow-orders.md",
+                                )
+                                .pill("2 of 5 done", Tone::Rest)
+                                .on_close(|_, _, _| {}),
+                            ),
+                        ),
+                    )
+                    .child(
+                        section("Whose turn", cx).child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap(px(22.))
+                                .child(plumb_ui::legend("Your turn", Tone::Call))
+                                .child(plumb_ui::legend("Agents’ turn", Tone::Busy))
+                                .child(plumb_ui::legend("Waiting", Tone::Rest))
+                                .child(plumb_ui::legend("Done", Tone::Good))
+                                .child(Pill::new("Accept", Tone::Call).strong())
+                                .child(Pill::new("Checking", Tone::Busy).strong())
+                                .child(Pill::new("Idea", Tone::Rest).strong())
+                                .child(Pill::new("Done", Tone::Good).strong())
+                                .child(Button::new("tall-sign", "+").tall(34.))
+                                .child(
+                                    Button::new("tall-on", "All")
+                                        .kind(plumb_ui::ButtonKind::Outline)
+                                        .tall(32.)
+                                        .on(true),
+                                )
+                                .child(
+                                    Button::new("tall-off", "Done 11")
+                                        .kind(plumb_ui::ButtonKind::Outline)
+                                        .tall(32.),
+                                ),
+                        ),
+                    )
                     .child(
                         section("Menu", cx).child(
                             div().w(px(220.)).child(

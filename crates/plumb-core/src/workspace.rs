@@ -230,6 +230,12 @@ impl Workspace {
             .collect()
     }
 
+    /// Tells whether a spec with a status is built, as `Stage::Done` counts it.
+    pub fn built(&self) -> impl Fn(&str) -> bool + use<> {
+        let statuses = crate::link::status_defs(&self.files);
+        move |status| crate::stage::is_built(&statuses, status)
+    }
+
     pub fn render(&self, path: &str) -> Option<crate::render::Doc> {
         let text = self.text(path).or_else(|| self.doc_text(path))?;
         Some(self.render_text(path, text))

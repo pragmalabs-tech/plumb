@@ -13,12 +13,24 @@ struct Spec {
     built: bool,
 }
 
+/// Where a spec counts as agreed and as built, in the order of the repo's statuses.
+fn marks(statuses: &[StatusDef]) -> (usize, usize) {
+    let index = |name: &str| statuses.iter().position(|s| s.name == name);
+    let agreed = index("agreed").unwrap_or(1);
+    (agreed, index("built").unwrap_or(agreed + 1))
+}
+
+/// Whether a spec with this status is built, as its feature's stage counts it.
+pub(crate) fn is_built(statuses: &[StatusDef], status: &str) -> bool {
+    let at = statuses.iter().position(|s| s.name == status).unwrap_or(0);
+    at >= marks(statuses).1
+}
+
 /// Sets every feature's `stage` and `waits_for`. Runs last, because an error on a spec that
 /// isn't built yet holds its feature back.
 pub(crate) fn fill(nodes: &mut [Node], edges: &[Edge], issues: &[Issue], statuses: &[StatusDef]) {
     let index = |name: &str| statuses.iter().position(|s| s.name == name);
-    let agreed = index("agreed").unwrap_or(1);
-    let built = index("built").unwrap_or(agreed + 1);
+    let (agreed, built) = marks(statuses);
 
     let mut specs: BTreeMap<Id, Spec> = BTreeMap::new();
     let mut with_specs: BTreeSet<Id> = BTreeSet::new();

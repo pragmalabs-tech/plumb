@@ -2,7 +2,7 @@
 
 use gpui_kit::{App, Global, Hsla, SharedString, rgb};
 
-use crate::tokens::{Rgb, Tone, color, font};
+use crate::tokens::{Hue, Rgb, Tone, color, font};
 
 pub fn c(x: Rgb) -> Hsla {
     rgb(x).into()
@@ -26,6 +26,13 @@ pub struct Theme {
     pub link_underline: Hsla,
     pub id: Hsla,
     pub warn: Hsla,
+    pub text_strong: Hsla,
+    pub text_soft: Hsla,
+    pub text_aside: Hsla,
+    pub text_quiet: Hsla,
+    pub proven: Hsla,
+    pub bg_on: Hsla,
+    pub holds: Hsla,
     /// Selected text: the accent at 30%, over the text.
     pub selection: Hsla,
     pub ui_font: SharedString,
@@ -63,6 +70,13 @@ impl Theme {
             link_underline: c(color::LINK_UNDERLINE),
             id: c(color::ID),
             warn: c(color::WARN),
+            text_strong: c(color::TEXT_STRONG),
+            text_soft: c(color::TEXT_SOFT),
+            text_aside: c(color::TEXT_ASIDE),
+            text_quiet: c(color::TEXT_QUIET),
+            proven: c(color::PROVEN),
+            bg_on: c(color::BG_ON),
+            holds: c(color::HOLDS),
             selection: {
                 let mut s = c(color::ACCENT);
                 s.a = 0.3;
@@ -77,6 +91,12 @@ impl Theme {
     /// `(background, foreground)` of a tone.
     pub fn tone(&self, tone: Tone) -> (Hsla, Hsla) {
         let (bg, fg) = tone.colors();
+        (c(bg), c(fg))
+    }
+
+    /// `(background, foreground)` of a kind of thing.
+    pub fn hue(&self, hue: Hue) -> (Hsla, Hsla) {
+        let (bg, fg) = hue.colors();
         (c(bg), c(fg))
     }
 }

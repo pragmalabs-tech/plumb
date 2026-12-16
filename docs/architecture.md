@@ -196,16 +196,17 @@ A small design system. It takes plain data and callbacks, so any GPUI app could 
 |---|---|---|
 | `theme` | `Theme` (a GPUI `Global`) built from `design/README.md`: colours, sizes, fonts. `Theme::dark()` only in v1 | everything |
 | `text` | `caption()`, `mono()`, `prose()` text styles | everything |
-| `pill` | `Pill { tone }`, tones `idea/agreed/built/live/neutral/warn` | status pills, inlays, tree, hover |
+| `pill` | `Pill { tone }`, tones `idea/agreed/built/live/neutral/warn`, and `call/busy/rest/good` for whose turn it is; `strong` for the factory's screens; `legend` is a dot with words | status pills, inlays, tree, hover |
 | `id_label` | mono ID in the `id` colour | everywhere an ID shows |
-| `button` | 24 px button, 4 px radius, `Primary/Default/Ghost` | hover card, Fix tab, chips |
+| `button` | 24 px button, 4 px radius, `Primary/Default/Ghost/Outline`; `tall` for the factory's screens | hover card, Fix tab, chips |
 | `segmented` | `Rendered | Source`, the view switcher (with disabled "later" items) | title bar, breadcrumb |
 | `tab_strip` | 32 px tabs with close and an active underline | main tabs, dock tabs, terminal tabs |
 | `row` | list and tree rows: selected, hover, 2 px accent bar, trailing badge | project panel, issues, links tab |
 | `rich_text` | runs of text with style and an optional link payload; dotted and wavy underlines; hover and click per run; syntax colours under the runs | Read view, hover card, Links tab |
 | `code` | syntax colours for a piece of code, from the tree-sitter highlighter and theme Source uses, cached per text | code blocks in Read |
 | `diagram` | a flowchart from plain nodes and edges: layers by longest path, ordered to cross less, loops routed outside | Mermaid in Read |
-| `graph` | a box with an ID, a title and a state at any zoom, and the lines between boxes: what holds what, and arrows around the side of a column | Project |
+| `graph` | a box in its kind's colour (`Hue`) with an ID, a state, a name and parts at any zoom; the dashed box for the rest; and the lines between boxes: what holds what, and arrows around the side of a column | Project |
+| `panel` | the top of a page beside a view: ID, state, name, file, close | Project |
 | `hover_card` | 300 ms delayed card, the only shadow in the app | Read, Source, Tree |
 | `check` | a choice with a square or round mark and a note under it | Set up tab |
 | `chip` | removable chip | Fix tab context, terminal context chip |

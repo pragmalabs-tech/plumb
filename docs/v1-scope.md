@@ -143,14 +143,14 @@ The prompts come from `docs/fix-guide.md`, one section per issue code. The engin
 
 ### Project view (M17, PROJECT-1 to PROJECT-6)
 
-One graph: the vision, its missions in order, their goals, and the features that serve them, each once, under the first goal it serves. What serves nothing hangs at the end. Goals and missions say how many of their features are done, and their boxes are as tall as their whole name needs. Each feature has its stage, the one `plumb show` gives, in words and in the colour of whose turn it is: yours (Discussion, Accept, and anything that asks you), an agent's (Ready, Executing, Checking), waiting (Idea, Decided) or done. It's read from the same files as Board, as often.
+One graph: the vision, its missions in order, their goals, and the features that serve them, each once, under the first goal it serves. What serves nothing hangs at the end. It looks like `design/factory/project.png`, and `design/README.md` lists what differs. Each kind has its own colour and column, a box is as tall as its whole name needs, and what holds others is beside the middle of them. Goals and missions say how many of their features are done. Each feature has its stage, the one `plumb show` gives, in words and in the colour of whose turn it is: yours (Discussion, Accept, and anything that asks you), an agent's (Ready, Executing, Checking), waiting (Idea, Decided) or done. Under its name are its first specs, each "proven" when it's built or the feature is in Accept, else "not yet". With no feature chosen, arrows on the right go from each feature that isn't done to the ones that wait for it. It's read from the same files as Board, as often.
 
 | Control | Result |
 |---|---|
 | Node | Click chooses it. Double-click, or Enter when it's chosen, opens its file in Read |
 | A chosen feature | Lines go to each feature it needs, around the left, and from each one that needs it, around the right. No other lines show, and the rest steps back. The bar above names them. A needed feature that is behind "… more" takes the place of one that isn't joined to it |
-| Click on the background, Esc | Chooses nothing, so the lines are again what holds what |
-| … 14 more | Ends a goal with more than 6 features: the 6 are yours first, then an agent's, waiting and done. Click, or Enter when it's chosen, opens the list of all of them beside the graph |
+| Click on the background, Esc | Chooses nothing, so the lines are again what holds what, and what waits for what |
+| … 14 more | Ends a goal with more than 6 features, and says how many are in each stage: the 6 are yours first, then an agent's, waiting and done. Click, or Enter when it's chosen, opens the list of all of them beside the graph |
 | List: search | Keeps the features whose ID, title or stage has the words. Enter opens the chosen one, or the first |
 | List: a stage | Keeps the features in that stage. All shows every stage |
 | List: a feature | Click, ↑ or ↓ chooses it in the graph. Double-click opens its file in Read |
@@ -159,7 +159,8 @@ One graph: the vision, its missions in order, their goals, and the features that
 | Drag, scroll | Moves the graph |
 | ⌘ scroll, pinch, − and + (also as keys) | Zooms out or in. When words would be too small to read, only the colours show |
 | Fit, 0 | Shows all of it, or as much as fits at the smallest zoom |
-| ↑ ↓ on a mission, ⌥↑ ⌥↓ when it's chosen | Moves it one place in `intent/vision.md` and commits that on `main`, so the next pick follows it. Nothing else in the file changes, and a build that is running goes on. When it can't be committed (another branch is checked out, or the file has changes of its own) nothing changes, and the bar above says why. In a folder that isn't a git repo it's only written |
+| The vision, chosen | Opens its missions in order beside the graph, each with ↑ and ↓. Close or Esc chooses nothing, so it closes |
+| ↑ ↓ on a mission or in that list, ⌥↑ ⌥↓ when it's chosen | Moves it one place in `intent/vision.md` and commits that on `main`, so the next pick follows it. Nothing else in the file changes, and a build that is running goes on. When it can't be committed (another branch is checked out, or the file has changes of its own) nothing changes, and the bar above says why. In a folder that isn't a git repo it's only written |
 
 ### Board view (M17, BOARD-1 to BOARD-3)
 

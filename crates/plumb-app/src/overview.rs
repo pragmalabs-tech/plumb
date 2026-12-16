@@ -14,20 +14,24 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use plumb_core::model::{Id, Stage};
 use plumb_run::board::STAGES;
-use plumb_ui::graph::{Line, Node, WORDS, lines};
+use plumb_ui::graph::{Line, Node, Part, WORDS, lines, more_box};
 use plumb_ui::tokens::size;
-use plumb_ui::{Button, Pill, caption, id_label, theme};
+use plumb_ui::{Button, ButtonKind, PanelHead, Pill, Tone, legend, mono, theme};
 
 use crate::app::{Goto, Plumb};
-use crate::present::{Turn, turn_tone};
-use whole::{Goal, Key, Layout, PAD, Rect, SHOWN, WIDTH, Way, What, Whole};
+use crate::present::{FEATURE, GOAL, MISSION, Turn, VISION, turn_tone};
+use whole::{COLUMNS, Key, Layout, PAD, Rect, SHOWN, WIDTH, Way, What, Whole};
 
-const HEADER_H: f32 = 32.;
-const LIST_W: f32 = 400.;
-const LIST_ROW_H: f32 = 28.;
+const HEADER_H: f32 = 66.;
+/// The headings of the columns, at zoom 1.
+const HEADS_H: f32 = 32.;
+/// The page beside the graph: this much of the room for both, in these limits.
+const SIDE_SHARE: f32 = 0.45;
+const SIDE_W: (f32, f32) = (380., 540.);
+const LIST_ROW_H: f32 = 47.;
 const ZOOM: (f32, f32) = (0.25, 2.);
-/// It opens at this zoom or larger, so that it can be read.
-const READABLE: f32 = 0.7;
+/// It opens as wide as the view, at this zoom or larger so that it can be read.
+const READABLE: f32 = 0.5;
 
 /// A goal's features, all of them, to search and filter (PROJECT-4).
 struct List {
@@ -112,14 +116,14 @@ impl Overview {
 
     fn bring_in(&mut self, r: Rect) {
         let z = self.zoom();
-        let one = |at: f32, room: f32, from: f32, long: f32| {
+        let one = |at: f32, room: f32, before: f32, from: f32, long: f32| {
             let (from, long) = (from * z, long * z);
             // The start counts when not all of it fits.
-            at.min(room - PAD - from - long).max(PAD - from)
+            at.min(room - PAD - from - long).max(before - from)
         };
         self.at = (
-            one(self.at.0, self.room.0, r.x, r.w),
-            one(self.at.1, self.room.1, r.y, r.h),
+            one(self.at.0, self.room.0, PAD, r.x, r.w),
+            one(self.at.1, self.room.1, HEADS_H * z + 8., r.y, r.h),
         );
     }
 
@@ -140,7 +144,7 @@ impl Plumb {
         {
             return Some(w.clone());
         }
-        let w = Rc::new(Whole::new(p.ws.graph(), columns));
+        let w = Rc::new(Whole::new(p.ws.graph(), columns, p.ws.built()));
         self.overview.whole = Some((now, w.clone()));
         Some(w)
     }
@@ -185,8 +189,15 @@ impl Plumb {
         cx.notify();
     }
 
+    /// What "Fit" does, for a screenshot.
+    #[cfg(feature = "shot")]
+    pub fn fit_project(&mut self, cx: &mut Context<Self>) {
+        self.fit_graph(cx);
+    }
+
     pub fn open_list(&mut self, goal: Option<Id>, window: &mut Window, cx: &mut Context<Self>) {
-        let input = cx.new(|cx| InputState::new(window, cx).placeholder("Search: name, ID, stage"));
+        let input =
+            cx.new(|cx| InputState::new(window, cx).placeholder("Find by name, ID or stage"));
         let sub = cx.subscribe_in(&input, window, |this, _, ev: &InputEvent, w, cx| {
             match ev {
                 InputEvent::Change => {
@@ -398,19 +409,20 @@ impl Plumb {
                 self.dock_w(window)
             } else {
                 0.
-            }
-            + self.overview.list.as_ref().map_or(0., |_| LIST_W);
+            };
+        let wide = (f32::from(window_size.width) - beside).max(1.);
+        let side = self.render_list(&whole, cx);
+        let side = side.or_else(|| self.render_order(&whole, cx));
+        let side_w = (wide * SIDE_SHARE).clamp(SIDE_W.0, SIDE_W.1);
+        let side_w = if side.is_some() { side_w } else { 0. };
         let above = size::TITLE_BAR + HEADER_H + size::STATUS_BAR;
         let o = &mut self.overview;
         o.room = (
-            (f32::from(window_size.width) - beside).max(1.),
+            (wide - side_w).max(1.),
             (f32::from(window_size.height) - above).max(1.),
         );
         if o.zoom.is_none() {
-            o.zoom = Some(
-                o.fit(lay.height)
-                    .max(READABLE.min(o.room.0 / WIDTH).max(0.5)),
-            );
+            o.zoom = Some((o.room.0 / WIDTH).clamp(READABLE, 1.));
         }
         if std::mem::take(&mut o.reveal)
             && let Some(at) = o.chosen.as_ref().and_then(|k| lay.at(k))
@@ -425,18 +437,34 @@ impl Plumb {
 
         let graph = self.render_graph(&whole, &lay, cx);
         let header = self.render_graph_header(&whole, cx);
-        let list = self.render_list(&whole, cx);
+        let side = side.map(|page| {
+            div()
+                .flex_none()
+                .w(px(side_w))
+                .h_full()
+                .flex()
+                .flex_col()
+                .overflow_hidden()
+                .pt(px(18.))
+                .px(px(26.))
+                .gap(px(18.))
+                .bg(t.bg_panel)
+                .border_l_1()
+                .border_color(t.border)
+                .text_size(px(14.))
+                .child(page)
+        });
         div()
             .flex_1()
             .min_h_0()
             .flex()
-            .flex_col()
-            .child(header)
             .child(
                 div()
                     .flex_1()
-                    .min_h_0()
+                    .min_w_0()
                     .flex()
+                    .flex_col()
+                    .child(header)
                     .child(
                         div()
                             .id("graph")
@@ -444,8 +472,8 @@ impl Plumb {
                             .track_focus(&focus)
                             .relative()
                             .flex_1()
-                            .min_w_0()
-                            .h_full()
+                            .min_h_0()
+                            .w_full()
                             .overflow_hidden()
                             .on_key_down(cx.listener(|this, e, w, cx| this.graph_key(e, w, cx)))
                             .on_scroll(
@@ -485,9 +513,9 @@ impl Plumb {
                                 cx.notify();
                             }))
                             .children(graph),
-                    )
-                    .children(list),
+                    ),
             )
+            .children(side)
             .into_any_element()
     }
 
@@ -540,8 +568,7 @@ impl Plumb {
             };
             seen(from.1, to.1 + 1.).then_some(l)
         });
-        let mut out = vec![lines(drawn.collect(), cx).into_any_element()];
-
+        let mut out = vec![lines(drawn.collect(), z, cx).into_any_element()];
         for s in &lay.spots {
             let (x, y) = place((s.rect.x, s.rect.y));
             let (w, h) = (s.rect.w * z, s.rect.h * z);
@@ -551,8 +578,9 @@ impl Plumb {
             let is_chosen = s.key.is_some() && s.key.as_ref() == chosen;
             let mut node = match s.what {
                 What::Vision => match &whole.vision {
-                    Some(v) => Node::new(v.id.to_string(), v.title.clone())
-                        .card()
+                    Some(v) => Node::new(v.id.to_string(), v.title.clone(), VISION)
+                        .label("VISION")
+                        .serif()
                         .text(v.says.clone())
                         .tip(v.says.clone()),
                     None => continue,
@@ -561,29 +589,55 @@ impl Plumb {
                 What::Goal(m, k) => {
                     let goal = &whole.missions[m].goals[k];
                     let id = goal.id.as_ref().map_or("—".to_owned(), |id| id.to_string());
-                    Node::new(id, goal.title.clone())
-                        .card()
-                        .note(whole.done(std::iter::once(goal)))
+                    Node::new(id, goal.title.clone(), GOAL)
+                        .pill(whole.done(std::iter::once(goal)), Tone::Rest)
                         .tip(goal.title.clone())
                 }
                 What::Feature(f) => {
                     let f = &whole.features[f];
-                    let joins = joined.contains(&f.id);
-                    Node::new(f.id.to_string(), f.title.clone())
+                    let (first, more) = f.first_specs();
+                    let mut node = Node::new(f.id.to_string(), f.title.clone(), FEATURE)
                         .pill(f.label(), turn_tone(f.turn()))
-                        .joined(joins)
-                        .faint(!joined.is_empty() && !joins)
-                        .tip(format!("{}\n{}", f.title, f.says))
+                        .faint(!joined.is_empty() && !joined.contains(&f.id))
+                        .tip(format!("{}\n{}", f.title, f.says));
+                    for s in first {
+                        let state = if s.proven { "proven" } else { "not yet" };
+                        node = node.part(Part {
+                            id: s.id.to_string().into(),
+                            text: s.text.clone(),
+                            state: Some((state.into(), s.proven)),
+                        });
+                    }
+                    if more > 0 {
+                        node = node.part(Part {
+                            id: "…".into(),
+                            text: format!("{more} more specs").into(),
+                            state: None,
+                        });
+                    }
+                    node
                 }
                 What::More(m, k) => {
                     let goal = &whole.missions[m].goals[k];
-                    let more = format!("… {} more", goal.features.len() - SHOWN);
+                    let key = Key::More(goal.id.clone());
+                    let row = more_box(
+                        format!("more-{}", goal.id.as_deref().unwrap_or("")),
+                        format!("… {} more", goal.features.len() - SHOWN),
+                        whole.hidden(goal, &joined),
+                        FEATURE,
+                        is_chosen,
+                        z,
+                        cx,
+                    )
+                    .on_click(cx.listener(move |this, _, w, cx| this.node_click(&key, 1, w, cx)));
                     out.push(
-                        self.more_row(goal, more, is_chosen, z, cx)
+                        div()
                             .absolute()
                             .left(px(x))
                             .top(px(y))
+                            .w(px(w))
                             .h(px(h))
+                            .child(row)
                             .into_any_element(),
                     );
                     continue;
@@ -606,23 +660,56 @@ impl Plumb {
                     .into_any_element(),
             );
         }
+        // The headings stay at the top, over what moves under them.
+        if z >= WORDS {
+            let t = theme(cx);
+            let heads = [
+                ("Vision", VISION),
+                ("Mission", MISSION),
+                ("Goal", GOAL),
+                ("Feature and its specs", FEATURE),
+            ];
+            let heads = heads.into_iter().zip(COLUMNS).map(|((name, hue), (x, _))| {
+                div()
+                    .debug_selector(move || format!("heading-{name}"))
+                    .absolute()
+                    .left(px(at.0 + x * z))
+                    .whitespace_nowrap()
+                    .text_color(t.hue(hue).1)
+                    .child(name)
+            });
+            out.push(
+                div()
+                    .absolute()
+                    .top_0()
+                    .left_0()
+                    .w_full()
+                    .h(px(HEADS_H * z))
+                    .bg(t.bg_editor)
+                    .text_size(px(14. * z))
+                    .line_height(px(21. * z))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .children(heads)
+                    .into_any_element(),
+            );
+        }
         out
     }
 
     fn mission_box(&self, whole: &Whole, m: usize, z: f32, cx: &mut Context<Self>) -> Node {
         let mission = &whole.missions[m];
         let Some(id) = mission.id.clone() else {
-            return Node::new("—", mission.text.clone())
-                .card()
-                .note(whole.done(mission.goals.iter()));
+            return Node::new("—", mission.text.clone(), MISSION)
+                .serif()
+                .pill(whole.done(mission.goals.iter()), Tone::Rest);
         };
         let t = theme(cx).clone();
         let last = whole.missions.iter().rposition(|m| m.id.is_some()) == Some(m);
-        let mut node = Node::new(id.to_string(), mission.text.clone())
-            .card()
-            .lead((m + 1).to_string())
-            .note(whole.done(mission.goals.iter()))
-            .tip(mission.text.clone());
+        let done = whole.done(mission.goals.iter());
+        let mut node = Node::new(id.to_string(), mission.text.clone(), MISSION)
+            .serif()
+            .tip(format!("{}\n{done}", mission.text))
+            .pill(done, Tone::Rest);
         for (up, can) in [(true, m > 0), (false, !last)] {
             if !can {
                 continue;
@@ -647,16 +734,15 @@ impl Plumb {
                     .id(ElementId::Name(name.clone().into()))
                     .debug_selector(move || name)
                     .flex_none()
-                    .w(px(16. * z))
-                    .h(px(16. * z))
+                    .size(px(22. * z))
                     .flex()
                     .items_center()
                     .justify_center()
                     .rounded(px(3.))
-                    .text_size(px(12. * z))
-                    .text_color(t.text_muted)
+                    .text_size(px(14. * z))
+                    .text_color(t.text)
                     .cursor_pointer()
-                    .hover(|s| s.bg(t.bg_selected).text_color(t.text))
+                    .hover(|s| s.bg(t.bg_on))
                     .tooltip(plumb_ui::tip(tip))
                     .child(sign)
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
@@ -667,43 +753,6 @@ impl Plumb {
             );
         }
         node
-    }
-
-    fn more_row(
-        &self,
-        goal: &Goal,
-        label: String,
-        chosen: bool,
-        z: f32,
-        cx: &mut Context<Self>,
-    ) -> Stateful<Div> {
-        let t = theme(cx);
-        let hover = t.bg_hover_row;
-        let name = format!("more-{}", goal.id.as_deref().unwrap_or(""));
-        let key = Key::More(goal.id.clone());
-        let says = label.clone();
-        div()
-            .id(ElementId::Name(name.clone().into()))
-            .debug_selector(move || name)
-            .flex()
-            .items_center()
-            .px(px(11. * z))
-            .rounded(px(size::BUTTON_RADIUS))
-            .border_1()
-            .border_color(if chosen {
-                t.accent
-            } else {
-                transparent_black()
-            })
-            .when(chosen, |d| d.bg(t.bg_selected))
-            .text_size(px(12. * z))
-            .text_color(t.text_muted)
-            .cursor_pointer()
-            .hover(move |s| s.bg(hover))
-            .when(z >= WORDS, |d| {
-                d.child(div().debug_selector(move || says).child(label))
-            })
-            .on_click(cx.listener(move |this, _, w, cx| this.node_click(&key, 1, w, cx)))
     }
 
     fn render_graph_header(&self, whole: &Whole, cx: &mut Context<Self>) -> AnyElement {
@@ -721,55 +770,34 @@ impl Plumb {
                 };
                 let needs = all(whole.needs(id).collect());
                 let unlocks = all(whole.unlocks(id).collect());
-                div()
-                    .text_color(t.text_muted)
-                    .child(format!("{id} needs {needs} · unlocks {unlocks}"))
+                div().child(format!("{id} needs {needs} · unlocks {unlocks}"))
             }
-            _ => caption("Vision → mission → goal → feature", cx),
+            _ => div().child("Lines on the right: what is still waiting for what"),
         };
-        let count = |turn: Turn| whole.features.iter().filter(|f| f.turn() == turn).count();
-        let key = Turn::ALL.map(|turn| {
-            let colour = t.tone(turn_tone(turn)).1;
-            div()
-                .flex()
-                .flex_none()
-                .items_center()
-                .gap(px(5.))
-                .child(div().size(px(8.)).rounded(px(2.)).bg(colour))
-                .child(format!("{} {}", count(turn), turn.as_str()))
-        });
-        let button = |id: &'static str, label: &'static str| Button::new(id, label).ghost();
+        let button = |id: &'static str, label: &'static str| Button::new(id, label).tall(34.);
         div()
             .flex()
             .flex_none()
             .items_center()
-            .gap(px(12.))
+            .gap(px(22.))
             .h(px(HEADER_H))
             .overflow_hidden()
             .px(px(PAD))
-            .border_b_1()
-            .border_color(t.border)
-            .text_size(px(12.))
-            .text_color(t.text_muted)
+            .text_size(px(13.))
+            .text_color(t.text_soft)
+            .children(Turn::ALL.map(|turn| legend(turn.as_str(), turn_tone(turn))))
             .child(says.flex_1().min_w_0().truncate())
-            .children(key)
             .child(
                 div()
                     .flex()
                     .flex_none()
-                    .items_center()
+                    .gap(px(4.))
                     .child(
                         button("zoom-out", "−").on_click(cx.listener(|this, _, _, cx| {
                             this.overview.zoom_by(0.8);
                             this.overview.take_focus = true;
                             cx.notify();
                         })),
-                    )
-                    .child(
-                        div()
-                            .w(px(38.))
-                            .text_center()
-                            .child(format!("{:.0}%", o.zoom() * 100.)),
                     )
                     .child(
                         button("zoom-in", "+").on_click(cx.listener(|this, _, _, cx| {
@@ -788,6 +816,121 @@ impl Plumb {
             .into_any_element()
     }
 
+    /// The file a node is in.
+    fn file_of(&self, id: &Id, cx: &App) -> String {
+        let p = self.project(cx);
+        let n = p.and_then(|p| p.ws.graph().node(id));
+        n.map(|n| n.file.to_string()).unwrap_or_default()
+    }
+
+    /// With the vision chosen, its missions in order, each with buttons to move it (PROJECT-6).
+    fn render_order(&self, whole: &Whole, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let v = whole.vision.as_ref()?;
+        if self.overview.chosen != Some(Key::Node(v.id.clone())) {
+            return None;
+        }
+        let t = theme(cx).clone();
+        let missions = whole
+            .missions
+            .iter()
+            .filter_map(|m| Some((m, m.id.clone()?)));
+        let last = missions.clone().count().saturating_sub(1);
+        let rows: Vec<Div> = missions
+            .enumerate()
+            .map(|(i, (m, id))| {
+                let button = |up: bool, cx: &mut Context<Self>| {
+                    let (name, sign) = if up {
+                        ("first", "↑")
+                    } else {
+                        ("later", "↓")
+                    };
+                    let name = format!("{name}-{id}");
+                    let id = id.clone();
+                    let says = name.clone();
+                    div().debug_selector(move || says).flex_none().child(
+                        Button::new(ElementId::Name(name.into()), sign)
+                            .kind(ButtonKind::Outline)
+                            .tall(36.)
+                            .disabled(if up { i == 0 } else { i == last })
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.overview.take_focus = true;
+                                this.move_mission(&id, up, cx);
+                                cx.notify();
+                            })),
+                    )
+                };
+                div()
+                    .flex()
+                    .flex_none()
+                    .items_center()
+                    .gap(px(10.))
+                    .min_h(px(48.))
+                    .py(px(5.))
+                    .border_t_1()
+                    .border_color(t.border)
+                    .child(
+                        div()
+                            .flex_none()
+                            .w(px(18.))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(t.hue(MISSION).1)
+                            .child((i + 1).to_string()),
+                    )
+                    .child(div().flex_1().min_w_0().child(m.text.clone()))
+                    .child(button(true, cx))
+                    .child(button(false, cx))
+            })
+            .collect();
+        Some(
+            div()
+                .id("mission-order")
+                .debug_selector(|| "mission-order".into())
+                .flex_1()
+                .min_h_0()
+                .overflow_y_scroll()
+                .flex()
+                .flex_col()
+                .gap(px(18.))
+                .pb(px(26.))
+                .child(
+                    PanelHead::new("VISION", VISION, v.title.clone(), self.file_of(&v.id, cx))
+                        .on_close(cx.listener(|this, _, _, cx| {
+                            this.overview.choose(None, false);
+                            this.overview.take_focus = true;
+                            cx.notify();
+                        })),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .flex_none()
+                        .flex_col()
+                        .child(subhead("What comes first"))
+                        .child(
+                            div()
+                                .mt(px(2.))
+                                .mb(px(8.))
+                                .text_color(t.text_aside)
+                                .child("The Master starts work in this order."),
+                        )
+                        .children(rows),
+                )
+                .child(
+                    div()
+                        .flex_none()
+                        .border_t_1()
+                        .border_color(t.border)
+                        .pt(px(22.))
+                        .font_family(t.prose_font.clone())
+                        .text_size(px(16.))
+                        .line_height(px(25.))
+                        .text_color(t.text_soft)
+                        .child(v.says.clone()),
+                )
+                .into_any_element(),
+        )
+    }
+
     fn render_list(&mut self, whole: &Rc<Whole>, cx: &mut Context<Self>) -> Option<AnyElement> {
         let t = theme(cx).clone();
         let (_, rows) = self.list_rows(cx)?;
@@ -803,18 +946,15 @@ impl Plumb {
                     return None;
                 }
                 let name = s.map_or("All", Stage::as_str);
-                let kind = if s == picked {
-                    plumb_ui::ButtonKind::Default
-                } else {
-                    plumb_ui::ButtonKind::Ghost
-                };
+                let label = s.map_or(name.to_owned(), |_| format!("{name} {n}"));
                 Some(
                     div()
                         .debug_selector(move || format!("only-{name}"))
                         .child(
-                            Button::new(ElementId::Name(format!("only-{name}").into()), name)
-                                .keys(n.to_string())
-                                .kind(kind)
+                            Button::new(ElementId::Name(format!("only-{name}").into()), label)
+                                .kind(ButtonKind::Outline)
+                                .tall(32.)
+                                .on(s == picked)
                                 .on_click(cx.listener(move |this, _, w, cx| {
                                     if let Some(l) = &mut this.overview.list {
                                         l.stage = s;
@@ -829,7 +969,7 @@ impl Plumb {
             })
             .collect();
         let count = if rows.len() == total {
-            format!("{total} features")
+            format!("All {total} features")
         } else {
             format!("{} of {total} features", rows.len())
         };
@@ -838,106 +978,114 @@ impl Plumb {
         let chosen = self.overview.chosen.clone();
         let shown = whole.clone();
         let table = uniform_list("list-rows", rows.len(), move |range, _, cx| {
-            let one =
-                |i: usize| {
-                    let f = shown.features.get(*rows.get(i)?)?;
-                    let key = Key::Node(f.id.clone());
-                    let this = this.clone();
-                    let name = format!("list-{}", f.id);
-                    let row =
-                        plumb_ui::Row::new(ElementId::Name(name.clone().into()))
-                            .selected(chosen.as_ref() == Some(&key))
-                            .child(div().flex_none().w(px(86.)).child(
-                                id_label(f.id.to_string(), cx).text_size(px(11.)).truncate(),
-                            ))
-                            .child(div().flex_1().min_w_0().truncate().child(f.title.clone()))
-                            .badge(Pill::new(f.label(), turn_tone(f.turn())))
-                            .on_click(move |e, w, cx| {
-                                let _ = this.update(cx, |this, cx| {
-                                    this.overview.choose(Some(key.clone()), true);
-                                    if e.click_count() >= 2 {
-                                        this.open_chosen(w, cx);
-                                    } else {
-                                        this.focus_list(w, cx);
-                                    }
-                                    cx.notify();
-                                });
-                            });
-                    Some(
+            let one = |i: usize| {
+                let f = shown.features.get(*rows.get(i)?)?;
+                let key = Key::Node(f.id.clone());
+                let this = this.clone();
+                let name = format!("list-{}", f.id);
+                let is_chosen = chosen.as_ref() == Some(&key);
+                let t = theme(cx);
+                let hover = t.bg_hover_row;
+                let row = div()
+                    .id(ElementId::Name(name.clone().into()))
+                    .size_full()
+                    .flex()
+                    .items_center()
+                    .gap(px(10.))
+                    .px(px(4.))
+                    .border_t_1()
+                    .border_color(t.border)
+                    .cursor_pointer()
+                    .when(is_chosen, |d| d.bg(t.bg_selected))
+                    .when(!is_chosen, |d| d.hover(move |s| s.bg(hover)))
+                    .child(
                         div()
-                            .debug_selector(move || name)
-                            .h(px(LIST_ROW_H))
-                            .child(row)
-                            .into_any_element(),
+                            .flex_1()
+                            .min_w_0()
+                            .line_height(px(19.))
+                            .child(div().truncate().child(f.title.clone()))
+                            .child(
+                                mono(f.id.to_string(), cx)
+                                    .truncate()
+                                    .text_color(t.hue(FEATURE).1),
+                            ),
                     )
-                };
+                    .child(Pill::new(f.label(), turn_tone(f.turn())).strong())
+                    .on_click(move |e, w, cx| {
+                        let _ = this.update(cx, |this, cx| {
+                            this.overview.choose(Some(key.clone()), true);
+                            if e.click_count() >= 2 {
+                                this.open_chosen(w, cx);
+                            } else {
+                                this.focus_list(w, cx);
+                            }
+                            cx.notify();
+                        });
+                    });
+                Some(
+                    div()
+                        .debug_selector(move || name)
+                        .h(px(LIST_ROW_H))
+                        .child(row)
+                        .into_any_element(),
+                )
+            };
             range.filter_map(one).collect()
         })
         .track_scroll(&l.scroll)
         .flex_1()
         .min_h_0();
+        let (id, file) = match &goal.id {
+            Some(id) => (id.to_string(), self.file_of(id, cx)),
+            None => ("—".into(), String::new()),
+        };
         Some(
             div()
                 .debug_selector(|| "feature-list".into())
-                .flex_none()
-                .w(px(LIST_W))
-                .h_full()
+                .flex_1()
+                .min_h_0()
                 .flex()
                 .flex_col()
-                .bg(t.bg_panel)
-                .border_l_1()
-                .border_color(t.border)
+                .gap(px(18.))
                 .capture_key_down(cx.listener(|this, e, _, cx| this.list_key(e, cx)))
                 .child(
+                    PanelHead::new(id, GOAL, goal.title.clone(), file)
+                        .pill(whole.done(std::iter::once(goal)), Tone::Rest)
+                        .on_close(cx.listener(|this, _, _, cx| this.close_list(cx))),
+                )
+                .child(
                     div()
+                        .flex_1()
+                        .min_h_0()
                         .flex()
-                        .flex_none()
                         .flex_col()
                         .gap(px(8.))
-                        .p(px(10.))
-                        .border_b_1()
-                        .border_color(t.border)
+                        .child(subhead(count))
+                        .child(Styled::h(Input::new(&l.input), px(38.)).flex_none())
                         .child(
                             div()
                                 .flex()
-                                .items_center()
-                                .gap(px(8.))
-                                .children(goal.id.as_ref().map(|id| {
-                                    id_label(id.to_string(), cx).flex_none().text_size(px(11.))
-                                }))
-                                .child(
-                                    div()
-                                        .flex_1()
-                                        .min_w_0()
-                                        .truncate()
-                                        .child(goal.title.clone()),
-                                )
-                                .child(
-                                    div()
-                                        .flex_none()
-                                        .text_size(px(12.))
-                                        .text_color(t.text_muted)
-                                        .child(count),
-                                )
-                                .child(
-                                    Button::new("list-close", "Close")
-                                        .ghost()
-                                        .keys("Esc")
-                                        .on_click(
-                                            cx.listener(|this, _, _, cx| this.close_list(cx)),
-                                        ),
-                                ),
+                                .flex_none()
+                                .flex_wrap()
+                                .gap(px(4.))
+                                .children(stages),
                         )
-                        .child(Input::new(&l.input))
-                        .child(div().flex().flex_wrap().gap(px(2.)).children(stages)),
+                        .when(none, |d| {
+                            d.child(div().text_color(t.text_faint).child("No match"))
+                        })
+                        .child(table),
                 )
-                .when(none, |d| {
-                    d.child(div().p(px(12.)).text_color(t.text_faint).child("No match"))
-                })
-                .child(table)
                 .into_any_element(),
         )
     }
+}
+
+fn subhead(text: impl Into<SharedString>) -> Div {
+    div()
+        .flex_none()
+        .text_size(px(16.))
+        .font_weight(FontWeight::SEMIBOLD)
+        .child(text.into())
 }
 
 /// A place in the window as one in the graph's view.

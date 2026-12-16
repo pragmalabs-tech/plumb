@@ -7,6 +7,8 @@ root=$(cd "$(dirname "$0")/../../.." && pwd)
 bin="$PLUMB_STATE_DIR/bin"
 
 feature() { # ID, title, what it needs, what it does, status, day, goal
+    # Another picture can ask for only some of them.
+    case " ${ONLY:-$1} " in *" $1 "*) ;; *) return 0 ;; esac
     cat > "intent/features/$(echo "$1" | tr '[:upper:]' '[:lower:]').md" <<END2
 ---
 id: $1
@@ -80,6 +82,7 @@ export PATH="$bin:$PATH"
 echo "\"$plumb\" stop || true" > "$PLUMB_STATE_DIR/after.sh"
 log="$PLUMB_STATE_DIR/run.log"
 for f in SIGNUP STORY; do
+    if [ "$f" = STORY ] && [ ! -f intent/features/story.md ]; then continue; fi
     # It ends without a build to accept, which isn't a success.
     "$plumb" run "$f" >> "$log" 2>&1 || true
 done

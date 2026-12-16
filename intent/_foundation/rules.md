@@ -15,13 +15,13 @@ What every Plumb spec must respect. Each rule comes from a section of the docs, 
   - Source hash: 1460a63
 - **RULE-ONE-RESULT** Every control has exactly one result, written in the scope doc before it is built.
   - Source: docs/v1-scope.md#every-control-and-what-it-does
-  - Source hash: ee21332
+  - Source hash: 5ecb497
 - **RULE-REAL-SHELL** The terminal is the person's own shell; the only thing Plumb rewrites is `@ID`.
   - Source: docs/v1-scope.md#terminal-right-dock
   - Source hash: 3bf636b
 - **RULE-QUIET-LOOK** Every screen is native, quiet and dark, with the colours and sizes from the design reference.
   - Source: design/README.md#look
-  - Source hash: 00bcbf6
+  - Source hash: 0a04af7
 - **RULE-READ-FIRST** Markdown opens rendered; the source is one key away.
   - Source: CLAUDE.md#rules-for-the-ui
   - Source hash: 3a92947
@@ -30,7 +30,7 @@ What every Plumb spec must respect. Each rule comes from a section of the docs, 
   - Source hash: 129f19d
 - **RULE-SAME-LOOK** A control that appears in two places looks and behaves the same in both.
   - Source: docs/architecture.md#7-plumb-ui-the-reusable-layer
-  - Source hash: f168434
+  - Source hash: 3e2d86e
 - **RULE-ONE-ENGINE** The command line, CI and the app read intent with one engine and give the same answers; the app never reads intent text on its own.
   - Source: docs/architecture.md#1-goals-that-shape-every-choice
   - Source hash: ae8a85e

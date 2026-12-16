@@ -33,6 +33,26 @@ The shop in them is made up. Show what the files and runs say, and leave out wha
 - "Teach this agent something", with Add skill, comes with the Coach.
 - A part that another feature's spec covers comes with that feature: the top bar with DESK, the discussion box with SHAPE.
 
+### Where Project differs
+
+| In the design | In Plumb | Why |
+|---|---|---|
+| The new top bar, and no file list | The old ones | They are DESK's |
+| "Behind", "Not started" on missions and goals | "2 of 5 done" | No file says how a goal's number is doing |
+| The vision's name is its sentence | Its name, with its sentence under it | `vision.md` has both |
+| 3 features under a goal | Up to 6 | PROJECT-4 |
+| "Executing" in orange when an agent asks | "Executing · asks you" | Colour is never the only sign (PROJECT-2) |
+| 2 specs, then "… 3 more specs" | The same, but all 3 when there are 3 | The line takes as much room as the third spec |
+| The text size stays | It opens just small enough for its whole width, about 94% in a window of 1440 | The file list takes 240 px |
+| The headings move with the graph | They stay at the top | A long graph has parents far from its first feature |
+| − and + | Also Fit | It shows all of it again (`docs/v1-scope.md`) |
+| A chosen feature opens its page | Its file opens with a double-click; what it isn't joined to steps back | The page is PAGE's, and the lines are PROJECT-3's |
+| With a feature chosen, the lines don't change | Only its own lines show, with arrows to what is needed, on both sides | PROJECT-3 |
+| A goal's page has its number and its text | Only its name, its file and its list | The page is PAGE's. The list is PROJECT-4's |
+| The vision's page has all its text, and a box to discuss it | Its missions in order, and its sentence | The rest is PAGE's and SHAPE's |
+| Missions move only on the vision's page | Also on a mission, with the mouse on it or when it's chosen | It was there first, and works with ⌥↑ and ⌥↓ |
+| The search looks at names and IDs | At stages too | PROJECT-4's list was built so |
+
 ## Screens
 
 | File | v1 | What it shows |
@@ -76,14 +96,23 @@ Native and quiet, like Zed. No shadows except the hover card, no big radii, and 
 | status built | bg `#2A2140`, fg `#D6C8F7` | pill |
 | status live | bg `#1B2A20`, fg `#9FD3A8` | pill |
 
-A feature's stage has the colour of whose turn it is, on Project and on Board. The stage is always in words too.
+A feature's stage has the colour of whose turn it is. The stage is always in words too. On Project they are the ones of `factory/`, below; Board has the older ones until LOOK-1: warn on `#3A2618`, and the status colours built, idea and live.
 
-| Whose turn | Stages | Colours |
+| Whose turn | Stages | Pill | Dot |
+|---|---|---|---|
+| yours | Discussion, Accept, and anything that asks you | `#111214` on `#E8925A`, and a 2 px border on the box | `#E8925A` |
+| the agents' | Ready, Executing, Checking | `#D3E2FC` on `#2B4272` | `#5B86D6` |
+| waiting | Idea, Decided | `#E3E5E8` on `#3B3F48` | `#7A808C` |
+| done | Done | `#BFE8C8` on `#24482F` | `#5FA873` |
+
+Each kind of thing has its own colour, for its box, its ID and its heading:
+
+| Kind | Box | ID and heading |
 |---|---|---|
-| yours | Discussion, Accept, and anything that asks you | warn on `#3A2618` |
-| an agent's | Ready, Executing, Checking | as status built |
-| waiting | Idea, Decided | as status idea |
-| done | Done | as status live |
+| Vision | `#2C2E33` | `#F1F2F4` |
+| Mission | `#2B2340` | `#C3ABF5` |
+| Goal | `#1B2943` | `#8AB4F8` |
+| Feature | `#142D2D` | `#5CC8C2` |
 
 ### Type
 

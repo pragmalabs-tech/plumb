@@ -2,7 +2,7 @@
 
 use plumb_core::model::{NodeData, SpecData, Stage};
 use plumb_core::{Graph, Node, NodeKind};
-use plumb_ui::Tone;
+use plumb_ui::{Hue, Tone};
 
 /// A status's pill tone. Statuses a repo adds itself are neutral.
 pub fn tone(status: &str) -> Tone {
@@ -30,10 +30,10 @@ impl Turn {
 
     pub fn as_str(self) -> &'static str {
         match self {
-            Turn::Yours => "yours",
-            Turn::Agents => "an agent's",
-            Turn::Waiting => "waiting",
-            Turn::Done => "done",
+            Turn::Yours => "Your turn",
+            Turn::Agents => "Agents’ turn",
+            Turn::Waiting => "Waiting",
+            Turn::Done => "Done",
         }
     }
 }
@@ -51,6 +51,16 @@ pub fn turn(stage: Stage, asks: bool) -> Turn {
 
 pub fn turn_tone(t: Turn) -> Tone {
     match t {
+        Turn::Yours => Tone::Call,
+        Turn::Agents => Tone::Busy,
+        Turn::Waiting => Tone::Rest,
+        Turn::Done => Tone::Good,
+    }
+}
+
+/// The colour of a column of the board, which has its older colours until LOOK-1.
+pub fn stage_tone(s: Stage) -> Tone {
+    match turn(s, false) {
         Turn::Yours => Tone::Warn,
         Turn::Agents => Tone::Built,
         Turn::Waiting => Tone::Idea,
@@ -58,10 +68,11 @@ pub fn turn_tone(t: Turn) -> Tone {
     }
 }
 
-/// The colour of a stage by itself, as on the board: whose turn it is there.
-pub fn stage_tone(s: Stage) -> Tone {
-    turn_tone(turn(s, false))
-}
+/// The kinds of things in Project, each with its colour.
+pub const VISION: Hue = Hue::Grey;
+pub const MISSION: Hue = Hue::Purple;
+pub const GOAL: Hue = Hue::Blue;
+pub const FEATURE: Hue = Hue::Green;
 
 pub fn what(n: &Node) -> Option<&SpecData> {
     match &n.data {
