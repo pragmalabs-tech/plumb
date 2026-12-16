@@ -1,0 +1,27 @@
+# SHAPE-2. The large frame: the Shaper's question about an idea, with its choices and the recommended
+# one marked, to compare with `page-discuss`.
+#
+# The two pages under it are from the same app, each as large as it is:
+#   1 RECEIPT, which is built: what depends on it, before it's opened again (`page-change`)
+#   2 the same page after the Shaper changed one of its specs, with both texts and the reason
+view board
+wait 1500
+press card-RECEIPT
+until button send
+press words
+keys Show what they paid for
+press send
+expect button reopen
+keep page
+press reopen
+until button agree
+keep page
+key escape
+expect page none
+press card-IDEA-WISH
+until button send
+press words
+keys For birthdays
+press send
+until button decide
+expect page WISH
