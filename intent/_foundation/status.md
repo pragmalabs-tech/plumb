@@ -229,3 +229,4 @@ Plumb's own ledger. Until the GitHub Action exists, whoever lands the work adds 
 | ACCEPT-1 | built | 2026-12-16 | commit 47e1295 |
 | ACCEPT-2 | built | 2026-12-16 | commit 47e1295 |
 | MASTER-1 | built | 2026-12-16 | commit a9328bb |
+| BRAND-2 | agreed | 2026-12-16 | commit 213c146 |
