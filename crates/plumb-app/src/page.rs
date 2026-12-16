@@ -400,12 +400,23 @@ impl Plumb {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
+        let t = theme(cx).clone();
+        // As high as the buttons beside it.
+        let high = if hint == talk::MESSAGE { 42. } else { 40. };
         let show = |input: &Entity<TextareaState>| {
             let name = || "words".to_owned();
             let field = div().debug_selector(name).relative().flex_1().min_w_0();
             field
                 .children(spot(|| "words".into()))
-                .child(Textarea::new(input).text_size(px(14.)).min_h(px(40.)))
+                .child(
+                    Textarea::new(input)
+                        .text_size(px(14.))
+                        .min_h(px(high))
+                        // With the 10 it has inside.
+                        .px(px(4.))
+                        .bg(t.bg_editor)
+                        .border_color(t.border_field),
+                )
                 .into_any_element()
         };
         if let Some(w) = self.page.words.as_ref().filter(|w| w.hint == hint) {
@@ -577,10 +588,10 @@ impl Plumb {
                 .child(
                     Button::new(id, label)
                         .kind(kind)
-                        .tall(if id == "stop" || id == "close-change" {
-                            38.
-                        } else {
-                            40.
+                        .tall(match id {
+                            "stop" | "close-change" => 38.,
+                            "send" => 42.,
+                            _ => 40.,
                         })
                         .disabled(!can)
                         .on_click(cx.listener(move |this, _, w, cx| f(this, w, cx))),

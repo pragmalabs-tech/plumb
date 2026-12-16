@@ -15,7 +15,7 @@ use super::{Act, Page, Seen, recommendation, said};
 use crate::app::Plumb;
 use crate::present::{FEATURE, turn, turn_tone};
 
-const MESSAGE: &str = "Discuss or change this";
+pub(super) const MESSAGE: &str = "Discuss or change this";
 
 /// What the owner can do with a talk beside answering it.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -408,7 +408,7 @@ impl Plumb {
     ) -> AnyElement {
         let field = self.field(MESSAGE, window, cx);
         let can = !self.page.typed(cx).trim().is_empty() && !self.page.reopening;
-        let send = self.button("send", "Send", ButtonKind::Outline, can, cx, {
+        let send = self.button("send", "Send", ButtonKind::Default, can, cx, {
             move |this, _, cx| {
                 if agreed {
                     this.page.reopening = true;

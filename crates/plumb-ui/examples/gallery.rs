@@ -572,6 +572,7 @@ impl Render for Gallery {
                                 .child(Pill::new("Idea", Tone::Rest).strong())
                                 .child(Pill::new("Done", Tone::Good).strong())
                                 .child(Button::new("tall-sign", "+").tall(34.))
+                                .child(Button::new("tall-send", "Send").tall(42.))
                                 .child(
                                     Button::new("tall-on", "All")
                                         .kind(plumb_ui::ButtonKind::Outline)

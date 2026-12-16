@@ -129,6 +129,11 @@ The large frame of `page-discuss` is the Shaper's question. Under it are two pag
 | "These depend on it" | The features that need it, and the specs linked to its specs | SHAPE-5 |
 | "What customers have today keeps working until you accept the new version" | "What is merged stays as it is until you accept the new version". For what isn't built yet, that nothing starts while it's discussed | Not every product has customers |
 | An idea that fits no mission has "Fits no mission" on its card, Scout as its agent and a box with Drop it and "Discuss it anyway" | The same page, with "What should come of it?", the field and Drop it. Once it's discussed and serves no goal, the Shaper asks which goal it should serve or whether to drop it | Scout finds the goal before anyone asks, and it doesn't exist yet |
+| "These depend on it" names the features once | A feature that only needs it through a spec is named, and so is that spec | SHAPE-5 lists both |
+| "Its specs go back to you to agree again" | "Each spec that changes comes back to you to agree again" | What is built and stays as it was stays built |
+| "Finished" as the agent of a feature that is done, and "Finished. Features that need it may start." | "Nobody. It's merged." and "Nothing more. It's done." | The page said so before |
+| Send looks the same when there is nothing to send | It's paler then, as every button that is off | It can't be pressed |
+| The message is one line | The field grows to 6 lines, and has a blue border while you type | What and why take more than a line |
 | "The Scout is looking for the goal this serves" | "Not known yet. The Shaper looks for the goal it serves." | The same |
 
 ### Where Agents differs
