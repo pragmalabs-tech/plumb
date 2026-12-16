@@ -54,6 +54,15 @@ Native and quiet, like Zed. No shadows except the hover card, no big radii, and 
 | status built | bg `#2A2140`, fg `#D6C8F7` | pill |
 | status live | bg `#1B2A20`, fg `#9FD3A8` | pill |
 
+A feature's stage has the colour of whose turn it is, on Project and on Board. The stage is always in words too.
+
+| Whose turn | Stages | Colours |
+|---|---|---|
+| yours | Discussion, Accept, and anything that asks you | warn on `#3A2618` |
+| an agent's | Ready, Executing, Checking | as status built |
+| waiting | Idea, Decided | as status idea |
+| done | Done | as status live |
+
 ### Type
 
 | Use | Font |

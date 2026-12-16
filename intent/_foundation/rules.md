@@ -10,27 +10,27 @@ What every Plumb spec must respect. Each rule comes from a section of the docs, 
 - **RULE-TOLERANT** One bad file never stops the rest from being read; its problem becomes an issue with a position.
   - Source: docs/format-spec.md#10-what-the-parser-must-guarantee
   - Source hash: 49c2502
-- **RULE-LOCAL-WRITES** In the owner's checkout, Plumb writes only under `intent/`, and only when the owner saves, approves, answers or sets up an agent; agents commit only on their own branch in their own copy of the repo; only the owner's Accept merges one into `main`; and nothing is ever pushed.
+- **RULE-LOCAL-WRITES** In the owner's checkout, Plumb writes only under `intent/`, and only when the owner saves, approves, answers, sets up an agent or moves a mission; agents commit only on their own branch in their own copy of the repo; only the owner's Accept merges one into `main`; and nothing is ever pushed.
   - Source: docs/v1-scope.md#decided-defaults
-  - Source hash: 702c8da
+  - Source hash: 1460a63
 - **RULE-ONE-RESULT** Every control has exactly one result, written in the scope doc before it is built.
   - Source: docs/v1-scope.md#every-control-and-what-it-does
-  - Source hash: adee6a7
+  - Source hash: b6abe39
 - **RULE-REAL-SHELL** The terminal is the person's own shell; the only thing Plumb rewrites is `@ID`.
   - Source: docs/v1-scope.md#terminal-right-dock
   - Source hash: 3bf636b
 - **RULE-QUIET-LOOK** Every screen is native, quiet and dark, with the colours and sizes from the design reference.
   - Source: design/README.md#look
-  - Source hash: 3174138
+  - Source hash: 00bcbf6
 - **RULE-READ-FIRST** Markdown opens rendered; the source is one key away.
   - Source: CLAUDE.md#rules-for-the-ui
-  - Source hash: 00eac38
+  - Source hash: 3a92947
 - **RULE-BUDGETS** Plumb stays inside its speed and size budgets, and each budget is checked by a test or in CI.
   - Source: docs/architecture.md#5-budgets-tested-not-hoped-for
-  - Source hash: ebfe381
+  - Source hash: 129f19d
 - **RULE-SAME-LOOK** A control that appears in two places looks and behaves the same in both.
   - Source: docs/architecture.md#7-plumb-ui-the-reusable-layer
-  - Source hash: 587c0b6
+  - Source hash: f168434
 - **RULE-ONE-ENGINE** The command line, CI and the app read intent with one engine and give the same answers; the app never reads intent text on its own.
   - Source: docs/architecture.md#1-goals-that-shape-every-choice
   - Source hash: ae8a85e

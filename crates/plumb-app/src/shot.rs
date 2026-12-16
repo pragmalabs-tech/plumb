@@ -1,6 +1,6 @@
 //! Dev only (feature `shot`): play `PLUMB_STEPS` and save frames to `PLUMB_SHOT` (a folder).
-//! Steps are separated by `|`: `open PATH`, `goto ID`, `view read|tree|issues|designs|board|agents`, `source`,
-//! `hover LABEL`, `select ID`, `fold KEY`, `dock WIDTH`, `save`, `link LABEL N`, `menu WHAT ARG`, `focus panel`, `key NAME`, `issue N`, `type TEXT`, `wait MS`, `ready`, `move X Y`, `drag X1 Y1 X2 Y2`, `click X Y [N|s]`, `rclick X Y`, `page JS` (prints what the
+//! Steps are separated by `|`: `open PATH`, `goto ID`, `view read|tree|issues|designs|project|board|agents`, `source`,
+//! `hover LABEL`, `select ID`, `choose ID`, `more GOAL`, `fold KEY`, `dock WIDTH`, `save`, `link LABEL N`, `menu WHAT ARG`, `focus panel`, `key NAME`, `issue N`, `type TEXT`, `wait MS`, `ready`, `move X Y`, `drag X1 Y1 X2 Y2`, `click X Y [N|s]`, `rclick X Y`, `page JS` (prints what the
 //! design's page gives), `pstate N`, `width N`, `shot NAME`, `quit`.
 
 use std::path::PathBuf;
@@ -277,6 +277,7 @@ pub fn run(view: Entity<Plumb>, window: &mut Window, cx: &mut App) {
                                 "tree" => View::Tree,
                                 "issues" => View::Issues,
                                 "designs" => View::Designs,
+                                "project" => View::Project,
                                 "board" => View::Board,
                                 "agents" => View::Agents,
                                 _ => View::Read,
@@ -381,6 +382,10 @@ pub fn run(view: Entity<Plumb>, window: &mut Window, cx: &mut App) {
                             this.tree_reveal = true;
                             cx.notify();
                         }
+                        // `choose ID` and `more GOAL`: a click on a node, or on a goal's
+                        // "… more", in Project (PROJECT-3, PROJECT-4).
+                        "choose" => this.choose_node(&arg, cx),
+                        "more" => this.open_list(Some(arg.as_str().into()), window, cx),
                         "issue" => {
                             if let Ok(n) = arg.parse() {
                                 this.select_issue(n, window, cx);

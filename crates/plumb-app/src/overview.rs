@@ -1,0 +1,952 @@
+//! The Project view: one graph from the vision down to every feature, with the stage of each
+//! (PROJECT-1..6).
+//!
+//! What it shows is worked out from the same board as the Board view, so a feature has one stage
+//! everywhere. `Whole` is that as a tree, `Layout` says where each box goes, and both are plain
+//! data. The view itself only has what the owner looks at: the place, the zoom and what's chosen.
+
+mod whole;
+
+use std::rc::Rc;
+
+use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+use plumb_core::model::{Id, Stage};
+use plumb_run::board::STAGES;
+use plumb_ui::graph::{Line, Node, WORDS, lines};
+use plumb_ui::tokens::size;
+use plumb_ui::{Button, Pill, caption, id_label, theme};
+
+use crate::app::{Goto, Plumb};
+use crate::present::{Turn, turn_tone};
+use whole::{Goal, Key, Layout, PAD, Rect, SHOWN, WIDTH, Way, What, Whole};
+
+const HEADER_H: f32 = 32.;
+const LIST_W: f32 = 400.;
+const LIST_ROW_H: f32 = 28.;
+const ZOOM: (f32, f32) = (0.25, 2.);
+/// It opens at this zoom or larger, so that it can be read.
+const READABLE: f32 = 0.7;
+
+/// A goal's features, all of them, to search and filter (PROJECT-4).
+struct List {
+    goal: Option<Id>,
+    input: Entity<InputState>,
+    stage: Option<Stage>,
+    scroll: UniformListScrollHandle,
+    _sub: Subscription,
+}
+
+struct Drag {
+    from: Point<Pixels>,
+    at: (f32, f32),
+    moved: bool,
+}
+
+#[derive(Default)]
+pub struct Overview {
+    /// With the project's and the board's generation it was worked out from.
+    whole: Option<((u64, u64), Rc<Whole>)>,
+    pub chosen: Option<Key>,
+    /// Where the graph's top left is in the view, and its zoom once it was shown.
+    at: (f32, f32),
+    zoom: Option<f32>,
+    /// The size it's drawn in.
+    room: (f32, f32),
+    /// Brings what is chosen into view with the next frame.
+    reveal: bool,
+    drag: Option<Drag>,
+    /// The press that ends now was on a node.
+    hit: bool,
+    focus: Option<FocusHandle>,
+    /// Takes the keys with the next frame.
+    take_focus: bool,
+    list: Option<List>,
+    /// A new order is being written. Another press waits for it.
+    moving: bool,
+    /// Why the last move wasn't made.
+    refused: Option<String>,
+}
+
+impl Overview {
+    /// The view opens: its keys work at once.
+    pub fn open(&mut self) {
+        self.take_focus = true;
+    }
+
+    fn zoom(&self) -> f32 {
+        self.zoom.unwrap_or(1.)
+    }
+
+    /// Zooms around a point of the view, which stays where it is.
+    fn zoom_to(&mut self, zoom: f32, around: (f32, f32)) {
+        let (was, is) = (self.zoom(), zoom.clamp(ZOOM.0, ZOOM.1));
+        let keep = |at: f32, p: f32| p - (p - at) / was * is;
+        self.at = (keep(self.at.0, around.0), keep(self.at.1, around.1));
+        self.zoom = Some(is);
+    }
+
+    fn zoom_by(&mut self, by: f32) {
+        let middle = (self.room.0 / 2., self.room.1 / 2.);
+        self.zoom_to(self.zoom() * by, middle);
+    }
+
+    /// The zoom at which all of it is in view.
+    fn fit(&self, height: f32) -> f32 {
+        (self.room.0 / WIDTH).min(self.room.1 / height).min(1.)
+    }
+
+    /// The graph can't be moved out of the view.
+    fn keep_in(&mut self, height: f32) {
+        let z = self.zoom();
+        let keep = |at: f32, room: f32, all: f32| {
+            let free = room - all;
+            at.clamp(free.min(0.), free.max(0.))
+        };
+        self.at = (
+            keep(self.at.0, self.room.0, WIDTH * z),
+            keep(self.at.1, self.room.1, height * z),
+        );
+    }
+
+    fn bring_in(&mut self, r: Rect) {
+        let z = self.zoom();
+        let one = |at: f32, room: f32, from: f32, long: f32| {
+            let (from, long) = (from * z, long * z);
+            // The start counts when not all of it fits.
+            at.min(room - PAD - from - long).max(PAD - from)
+        };
+        self.at = (
+            one(self.at.0, self.room.0, r.x, r.w),
+            one(self.at.1, self.room.1, r.y, r.h),
+        );
+    }
+
+    fn choose(&mut self, key: Option<Key>, reveal: bool) {
+        self.chosen = key;
+        self.reveal |= reveal;
+        self.refused = None;
+    }
+}
+
+impl Plumb {
+    fn whole(&mut self, cx: &App) -> Option<Rc<Whole>> {
+        let p = self.project.as_ref()?.read(cx);
+        let (version, columns) = self.board.known()?;
+        let now = (p.generation, version);
+        if let Some((at, w)) = &self.overview.whole
+            && *at == now
+        {
+            return Some(w.clone());
+        }
+        let w = Rc::new(Whole::new(p.ws.graph(), columns));
+        self.overview.whole = Some((now, w.clone()));
+        Some(w)
+    }
+
+    /// Opens a node's file in Read, at the node.
+    fn open_node(&mut self, id: &Id, window: &mut Window, cx: &mut Context<Self>) {
+        let file = self
+            .project(cx)
+            .and_then(|p| p.ws.graph().node(id))
+            .map(|n| n.file.to_string());
+        if let Some(file) = file {
+            self.focus.focus(window, cx);
+            self.open(&file, Goto::Id(id.clone()), window, cx);
+        }
+    }
+
+    /// Enter or a double-click on what is chosen.
+    fn open_chosen(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        match self.overview.chosen.clone() {
+            Some(Key::Node(id)) => self.open_node(&id, window, cx),
+            Some(Key::More(goal)) => self.open_list(goal, window, cx),
+            None => {}
+        }
+    }
+
+    /// What a click on a node does, for a screenshot.
+    #[cfg(feature = "shot")]
+    pub fn choose_node(&mut self, id: &str, cx: &mut Context<Self>) {
+        self.overview.choose(Some(Key::Node(id.into())), true);
+        cx.notify();
+    }
+
+    fn node_click(&mut self, key: &Key, count: usize, window: &mut Window, cx: &mut Context<Self>) {
+        self.overview.hit = true;
+        if self.overview.drag.take().is_some_and(|d| d.moved) {
+            return;
+        }
+        self.overview.choose(Some(key.clone()), false);
+        if count >= 2 || matches!(key, Key::More(_)) {
+            self.open_chosen(window, cx);
+        }
+        cx.notify();
+    }
+
+    pub fn open_list(&mut self, goal: Option<Id>, window: &mut Window, cx: &mut Context<Self>) {
+        let input = cx.new(|cx| InputState::new(window, cx).placeholder("Search: name, ID, stage"));
+        let sub = cx.subscribe_in(&input, window, |this, _, ev: &InputEvent, w, cx| {
+            match ev {
+                InputEvent::Change => {
+                    if let Some(l) = &this.overview.list {
+                        l.scroll.scroll_to_item(0, ScrollStrategy::Top);
+                    }
+                }
+                InputEvent::PressEnter { .. } => {
+                    // The chosen one if it's in the list, else the first.
+                    let Some((whole, rows)) = this.list_rows(cx) else {
+                        return;
+                    };
+                    let ids: Vec<&Id> = rows.iter().map(|f| &whole.features[*f].id).collect();
+                    let chosen = match &this.overview.chosen {
+                        Some(Key::Node(id)) if ids.contains(&id) => Some(id.clone()),
+                        _ => ids.first().map(|id| (*id).clone()),
+                    };
+                    if let Some(id) = chosen {
+                        this.overview.choose(Some(Key::Node(id.clone())), true);
+                        this.open_node(&id, w, cx);
+                    }
+                }
+                _ => {}
+            }
+            cx.notify();
+        });
+        input.update(cx, |i, cx| i.focus(window, cx));
+        self.overview.take_focus = false;
+        // The list takes room from the graph, which keeps the row that opened it in view.
+        self.overview.choose(Some(Key::More(goal.clone())), true);
+        self.overview.list = Some(List {
+            goal,
+            input,
+            stage: None,
+            scroll: UniformListScrollHandle::new(),
+            _sub: sub,
+        });
+        cx.notify();
+    }
+
+    /// A press in the list doesn't take the keys from it.
+    fn focus_list(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(l) = &self.overview.list {
+            l.input.update(cx, |i, cx| i.focus(window, cx));
+        }
+    }
+
+    fn close_list(&mut self, cx: &mut Context<Self>) {
+        self.overview.list = None;
+        self.overview.take_focus = true;
+        cx.notify();
+    }
+
+    /// What the open list shows now.
+    fn list_rows(&mut self, cx: &App) -> Option<(Rc<Whole>, Vec<usize>)> {
+        let whole = self.whole(cx)?;
+        let l = self.overview.list.as_ref()?;
+        let rows = whole.listed(whole.goal(&l.goal)?, &l.input.read(cx).value(), l.stage);
+        Some((whole, rows))
+    }
+
+    fn list_key(&mut self, ev: &KeyDownEvent, cx: &mut Context<Self>) {
+        let down = match ev.keystroke.key.as_str() {
+            "escape" => {
+                cx.stop_propagation();
+                return self.close_list(cx);
+            }
+            "down" => true,
+            "up" => false,
+            _ => return,
+        };
+        cx.stop_propagation();
+        let Some((whole, rows)) = self.list_rows(cx) else {
+            return;
+        };
+        let at = match &self.overview.chosen {
+            Some(Key::Node(id)) => rows.iter().position(|f| whole.features[*f].id == *id),
+            _ => None,
+        };
+        let to = match (at, down) {
+            (None, _) => 0,
+            (Some(i), true) => (i + 1).min(rows.len().saturating_sub(1)),
+            (Some(i), false) => i.saturating_sub(1),
+        };
+        if let Some(f) = rows.get(to) {
+            let id = whole.features[*f].id.clone();
+            self.overview.choose(Some(Key::Node(id)), true);
+            if let Some(l) = &self.overview.list {
+                l.scroll.scroll_to_item(to, ScrollStrategy::Center);
+            }
+        }
+        cx.notify();
+    }
+
+    fn graph_key(&mut self, ev: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let k = &ev.keystroke;
+        if k.modifiers.platform || k.modifiers.control {
+            return;
+        }
+        let way = match k.key.as_str() {
+            "up" => Some(Way::Up),
+            "down" => Some(Way::Down),
+            "left" => Some(Way::Left),
+            "right" => Some(Way::Right),
+            _ => None,
+        };
+        match (way, k.key.as_str()) {
+            (Some(way @ (Way::Up | Way::Down)), _) if k.modifiers.alt => {
+                if let Some(Key::Node(id)) = self.overview.chosen.clone() {
+                    self.move_mission(&id, way == Way::Up, cx);
+                }
+            }
+            (Some(_), _) if k.modifiers.alt => return,
+            (Some(way), _) => {
+                let Some(whole) = self.whole(cx) else { return };
+                // Its place is the same in both.
+                let chosen = self.overview.chosen.as_ref();
+                let at = chosen.and_then(|k| Layout::new(&whole, chosen).at(k));
+                let to = Layout::new(&whole, None).step(at, way).cloned();
+                if let Some(to) = to {
+                    self.overview.choose(Some(to), true);
+                }
+            }
+            (_, "enter") => self.open_chosen(window, cx),
+            (_, "escape") if self.overview.list.is_some() => self.close_list(cx),
+            (_, "escape") => self.overview.choose(None, false),
+            (_, "=" | "+") => self.overview.zoom_by(1.25),
+            (_, "-") => self.overview.zoom_by(0.8),
+            (_, "0") => self.fit_graph(cx),
+            _ => return,
+        }
+        cx.stop_propagation();
+        cx.notify();
+    }
+
+    fn fit_graph(&mut self, cx: &mut Context<Self>) {
+        if let Some(whole) = self.whole(cx) {
+            let height = Layout::new(&whole, None).height;
+            let o = &mut self.overview;
+            o.zoom = Some(o.fit(height).max(ZOOM.0));
+            o.at = (0., 0.);
+            cx.notify();
+        }
+    }
+
+    /// Moves a mission one place in the vision (PROJECT-6). A build that runs goes on: only the
+    /// next pick reads the order.
+    fn move_mission(&mut self, id: &Id, up: bool, cx: &mut Context<Self>) {
+        let Some(project) = self.project.clone() else {
+            return;
+        };
+        // Until the first look at the runs it isn't known whether there is a repo to commit in.
+        if self.overview.moving || self.board.known().is_none() {
+            return;
+        }
+        let is_mission = |w: &Rc<Whole>| w.missions.iter().any(|m| m.id.as_ref() == Some(id));
+        if !self.whole(cx).is_some_and(|w| is_mission(&w)) {
+            return;
+        }
+        self.overview.moving = true;
+        self.overview.refused = None;
+        let store = self.board.store();
+        let root = project.read(cx).root.clone();
+        let id = id.clone();
+        cx.spawn(async move |this, cx| {
+            let done = cx
+                .background_executor()
+                .spawn(
+                    async move { plumb_run::order::move_mission(&root, store.as_deref(), &id, up) },
+                )
+                .await;
+            let _ = this.update(cx, |this, cx| {
+                this.overview.moving = false;
+                this.overview.refused = done.err();
+                this.overview.reveal = true;
+                // It's on screen at once, without waiting for the file watcher.
+                project.update(cx, |p, cx| {
+                    let vision = format!("{}/vision.md", p.ws.config().root);
+                    p.reread(&vision, cx);
+                });
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    pub fn render_project(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        let t = theme(cx).clone();
+        let Some(whole) = self.whole(cx) else {
+            let why = self.board.unread();
+            return div()
+                .flex_1()
+                .flex()
+                .items_center()
+                .justify_center()
+                .text_color(t.text_muted)
+                .child(why.unwrap_or_else(|| "Reading the project…".into()))
+                .into_any_element();
+        };
+        let list = self.overview.list.as_ref();
+        if list.is_some_and(|l| whole.goal(&l.goal).is_none()) {
+            // Its goal is gone.
+            self.close_list(cx);
+        }
+        let lay = Layout::new(&whole, self.overview.chosen.as_ref());
+        let window_size = window.viewport_size();
+        let beside = crate::shell::PROJECT_PANEL_W
+            + if self.dock_shows() {
+                self.dock_w(window)
+            } else {
+                0.
+            }
+            + self.overview.list.as_ref().map_or(0., |_| LIST_W);
+        let above = size::TITLE_BAR + HEADER_H + size::STATUS_BAR;
+        let o = &mut self.overview;
+        o.room = (
+            (f32::from(window_size.width) - beside).max(1.),
+            (f32::from(window_size.height) - above).max(1.),
+        );
+        if o.zoom.is_none() {
+            o.zoom = Some(
+                o.fit(lay.height)
+                    .max(READABLE.min(o.room.0 / WIDTH).max(0.5)),
+            );
+        }
+        if std::mem::take(&mut o.reveal)
+            && let Some(at) = o.chosen.as_ref().and_then(|k| lay.at(k))
+        {
+            o.bring_in(lay.spots[at].rect);
+        }
+        o.keep_in(lay.height);
+        let focus = o.focus.get_or_insert_with(|| cx.focus_handle()).clone();
+        if std::mem::take(&mut o.take_focus) {
+            window.focus(&focus, cx);
+        }
+
+        let graph = self.render_graph(&whole, &lay, cx);
+        let header = self.render_graph_header(&whole, cx);
+        let list = self.render_list(&whole, cx);
+        div()
+            .flex_1()
+            .min_h_0()
+            .flex()
+            .flex_col()
+            .child(header)
+            .child(
+                div()
+                    .flex_1()
+                    .min_h_0()
+                    .flex()
+                    .child(
+                        div()
+                            .id("graph")
+                            .debug_selector(|| "graph".into())
+                            .track_focus(&focus)
+                            .relative()
+                            .flex_1()
+                            .min_w_0()
+                            .h_full()
+                            .overflow_hidden()
+                            .on_key_down(cx.listener(|this, e, w, cx| this.graph_key(e, w, cx)))
+                            .on_scroll(
+                                cx.listener(|this, e: &ScrollEvent, _, cx| {
+                                    this.graph_scroll(e, cx)
+                                }),
+                            )
+                            .on_pinch(cx.listener(|this, e: &PinchEvent, _, cx| {
+                                let o = &mut this.overview;
+                                o.zoom_to(o.zoom() * (1. + e.delta), in_graph(e.position));
+                                cx.notify();
+                            }))
+                            .on_mouse_down(
+                                MouseButton::Left,
+                                cx.listener(move |this, e: &MouseDownEvent, w, cx| {
+                                    w.focus(&focus, cx);
+                                    let at = this.overview.at;
+                                    this.overview.hit = false;
+                                    this.overview.drag = Some(Drag {
+                                        from: e.position,
+                                        at,
+                                        moved: false,
+                                    });
+                                }),
+                            )
+                            .on_mouse_move(
+                                cx.listener(|this, e: &MouseMoveEvent, _, cx| {
+                                    this.graph_drag(e, cx)
+                                }),
+                            )
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                let o = &mut this.overview;
+                                let moved = o.drag.take().is_some_and(|d| d.moved);
+                                if !std::mem::take(&mut o.hit) && !moved {
+                                    o.choose(None, false);
+                                }
+                                cx.notify();
+                            }))
+                            .children(graph),
+                    )
+                    .children(list),
+            )
+            .into_any_element()
+    }
+
+    fn graph_scroll(&mut self, e: &ScrollEvent, cx: &mut Context<Self>) {
+        let by = e.delta.pixel_delta(px(20.));
+        let o = &mut self.overview;
+        if e.modifiers.platform {
+            let by = (f32::from(by.y) * 0.005).exp();
+            o.zoom_to(o.zoom() * by, in_graph(e.position));
+        } else {
+            o.at = (o.at.0 + f32::from(by.x), o.at.1 + f32::from(by.y));
+        }
+        cx.notify();
+    }
+
+    fn graph_drag(&mut self, e: &MouseMoveEvent, cx: &mut Context<Self>) {
+        let o = &mut self.overview;
+        if e.pressed_button != Some(MouseButton::Left) {
+            o.drag = None;
+            return;
+        }
+        let Some(d) = &mut o.drag else { return };
+        let by = e.position - d.from;
+        // A hand that shakes while it clicks doesn't move anything.
+        d.moved |= by.x.abs() > px(4.) || by.y.abs() > px(4.);
+        if d.moved {
+            o.at = (d.at.0 + f32::from(by.x), d.at.1 + f32::from(by.y));
+            cx.notify();
+        }
+    }
+
+    /// The lines, then the boxes that are in view.
+    fn render_graph(&self, whole: &Whole, lay: &Layout, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let o = &self.overview;
+        let (z, at, room) = (o.zoom(), o.at, o.room);
+        let chosen = o.chosen.as_ref();
+        let joined = whole.joined(chosen);
+        let place = |(x, y): (f32, f32)| (at.0 + x * z, at.1 + y * z);
+        let seen = |y1: f32, y2: f32| y1.min(y2) < room.1 && y1.max(y2) > 0.;
+        let drawn = lay.lines(whole, chosen).into_iter().filter_map(|l| {
+            let (from, to, l) = match l {
+                Line::Holds { from, to } => {
+                    let (from, to) = (place(from), place(to));
+                    (from, to, Line::Holds { from, to })
+                }
+                Line::Arrow { from, to, out } => {
+                    let (from, to, out) = (place(from), place(to), out * z);
+                    (from, to, Line::Arrow { from, to, out })
+                }
+            };
+            seen(from.1, to.1 + 1.).then_some(l)
+        });
+        let mut out = vec![lines(drawn.collect(), cx).into_any_element()];
+
+        for s in &lay.spots {
+            let (x, y) = place((s.rect.x, s.rect.y));
+            let (w, h) = (s.rect.w * z, s.rect.h * z);
+            if !seen(y, y + h) || x > room.0 || x + w < 0. {
+                continue;
+            }
+            let is_chosen = s.key.is_some() && s.key.as_ref() == chosen;
+            let mut node = match s.what {
+                What::Vision => match &whole.vision {
+                    Some(v) => Node::new(v.id.to_string(), v.title.clone())
+                        .card()
+                        .text(v.says.clone())
+                        .tip(v.says.clone()),
+                    None => continue,
+                },
+                What::Mission(m) => self.mission_box(whole, m, z, cx),
+                What::Goal(m, k) => {
+                    let goal = &whole.missions[m].goals[k];
+                    let id = goal.id.as_ref().map_or("—".to_owned(), |id| id.to_string());
+                    Node::new(id, goal.title.clone())
+                        .card()
+                        .note(whole.done(std::iter::once(goal)))
+                        .tip(goal.title.clone())
+                }
+                What::Feature(f) => {
+                    let f = &whole.features[f];
+                    let joins = joined.contains(&f.id);
+                    Node::new(f.id.to_string(), f.title.clone())
+                        .pill(f.label(), turn_tone(f.turn()))
+                        .joined(joins)
+                        .faint(!joined.is_empty() && !joins)
+                        .tip(format!("{}\n{}", f.title, f.says))
+                }
+                What::More(m, k) => {
+                    let goal = &whole.missions[m].goals[k];
+                    let more = format!("… {} more", goal.features.len() - SHOWN);
+                    out.push(
+                        self.more_row(goal, more, is_chosen, z, cx)
+                            .absolute()
+                            .left(px(x))
+                            .top(px(y))
+                            .h(px(h))
+                            .into_any_element(),
+                    );
+                    continue;
+                }
+            };
+            node = node.zoom(z).chosen(is_chosen);
+            if let Some(key) = s.key.clone() {
+                node = node.on_click(cx.listener(move |this, e: &ClickEvent, w, cx| {
+                    this.node_click(&key, e.click_count(), w, cx)
+                }));
+            }
+            out.push(
+                div()
+                    .absolute()
+                    .left(px(x))
+                    .top(px(y))
+                    .w(px(w))
+                    .h(px(h))
+                    .child(node)
+                    .into_any_element(),
+            );
+        }
+        out
+    }
+
+    fn mission_box(&self, whole: &Whole, m: usize, z: f32, cx: &mut Context<Self>) -> Node {
+        let mission = &whole.missions[m];
+        let Some(id) = mission.id.clone() else {
+            return Node::new("—", mission.text.clone())
+                .card()
+                .note(whole.done(mission.goals.iter()));
+        };
+        let t = theme(cx).clone();
+        let last = whole.missions.iter().rposition(|m| m.id.is_some()) == Some(m);
+        let mut node = Node::new(id.to_string(), mission.text.clone())
+            .card()
+            .lead((m + 1).to_string())
+            .note(whole.done(mission.goals.iter()))
+            .tip(mission.text.clone());
+        for (up, can) in [(true, m > 0), (false, !last)] {
+            if !can {
+                continue;
+            }
+            let (name, sign, tip) = if up {
+                (
+                    "up",
+                    "↑",
+                    "Move up, so it comes first in the next pick · ⌥↑",
+                )
+            } else {
+                (
+                    "down",
+                    "↓",
+                    "Move down, so it comes later in the next pick · ⌥↓",
+                )
+            };
+            let name = format!("{name}-{id}");
+            let id = id.clone();
+            node = node.control(
+                div()
+                    .id(ElementId::Name(name.clone().into()))
+                    .debug_selector(move || name)
+                    .flex_none()
+                    .w(px(16. * z))
+                    .h(px(16. * z))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .rounded(px(3.))
+                    .text_size(px(12. * z))
+                    .text_color(t.text_muted)
+                    .cursor_pointer()
+                    .hover(|s| s.bg(t.bg_selected).text_color(t.text))
+                    .tooltip(plumb_ui::tip(tip))
+                    .child(sign)
+                    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        cx.stop_propagation();
+                        this.move_mission(&id, up, cx);
+                    })),
+            );
+        }
+        node
+    }
+
+    fn more_row(
+        &self,
+        goal: &Goal,
+        label: String,
+        chosen: bool,
+        z: f32,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
+        let t = theme(cx);
+        let hover = t.bg_hover_row;
+        let name = format!("more-{}", goal.id.as_deref().unwrap_or(""));
+        let key = Key::More(goal.id.clone());
+        let says = label.clone();
+        div()
+            .id(ElementId::Name(name.clone().into()))
+            .debug_selector(move || name)
+            .flex()
+            .items_center()
+            .px(px(11. * z))
+            .rounded(px(size::BUTTON_RADIUS))
+            .border_1()
+            .border_color(if chosen {
+                t.accent
+            } else {
+                transparent_black()
+            })
+            .when(chosen, |d| d.bg(t.bg_selected))
+            .text_size(px(12. * z))
+            .text_color(t.text_muted)
+            .cursor_pointer()
+            .hover(move |s| s.bg(hover))
+            .when(z >= WORDS, |d| {
+                d.child(div().debug_selector(move || says).child(label))
+            })
+            .on_click(cx.listener(move |this, _, w, cx| this.node_click(&key, 1, w, cx)))
+    }
+
+    fn render_graph_header(&self, whole: &Whole, cx: &mut Context<Self>) -> AnyElement {
+        let t = theme(cx).clone();
+        let o = &self.overview;
+        let says = match (&o.refused, &o.chosen) {
+            (Some(why), _) => div()
+                .debug_selector(|| "refused".into())
+                .text_color(t.warn)
+                .child(format!("It can't be moved: {why}")),
+            (None, Some(Key::Node(id))) if whole.home.contains_key(id) => {
+                let all = |ids: Vec<&Id>| match ids.len() {
+                    0 => "nothing".to_owned(),
+                    _ => ids.iter().map(|i| &***i).collect::<Vec<_>>().join(", "),
+                };
+                let needs = all(whole.needs(id).collect());
+                let unlocks = all(whole.unlocks(id).collect());
+                div()
+                    .text_color(t.text_muted)
+                    .child(format!("{id} needs {needs} · unlocks {unlocks}"))
+            }
+            _ => caption("Vision → mission → goal → feature", cx),
+        };
+        let count = |turn: Turn| whole.features.iter().filter(|f| f.turn() == turn).count();
+        let key = Turn::ALL.map(|turn| {
+            let colour = t.tone(turn_tone(turn)).1;
+            div()
+                .flex()
+                .flex_none()
+                .items_center()
+                .gap(px(5.))
+                .child(div().size(px(8.)).rounded(px(2.)).bg(colour))
+                .child(format!("{} {}", count(turn), turn.as_str()))
+        });
+        let button = |id: &'static str, label: &'static str| Button::new(id, label).ghost();
+        div()
+            .flex()
+            .flex_none()
+            .items_center()
+            .gap(px(12.))
+            .h(px(HEADER_H))
+            .overflow_hidden()
+            .px(px(PAD))
+            .border_b_1()
+            .border_color(t.border)
+            .text_size(px(12.))
+            .text_color(t.text_muted)
+            .child(says.flex_1().min_w_0().truncate())
+            .children(key)
+            .child(
+                div()
+                    .flex()
+                    .flex_none()
+                    .items_center()
+                    .child(
+                        button("zoom-out", "−").on_click(cx.listener(|this, _, _, cx| {
+                            this.overview.zoom_by(0.8);
+                            this.overview.take_focus = true;
+                            cx.notify();
+                        })),
+                    )
+                    .child(
+                        div()
+                            .w(px(38.))
+                            .text_center()
+                            .child(format!("{:.0}%", o.zoom() * 100.)),
+                    )
+                    .child(
+                        button("zoom-in", "+").on_click(cx.listener(|this, _, _, cx| {
+                            this.overview.zoom_by(1.25);
+                            this.overview.take_focus = true;
+                            cx.notify();
+                        })),
+                    )
+                    .child(
+                        button("zoom-fit", "Fit").on_click(cx.listener(|this, _, _, cx| {
+                            this.overview.take_focus = true;
+                            this.fit_graph(cx)
+                        })),
+                    ),
+            )
+            .into_any_element()
+    }
+
+    fn render_list(&mut self, whole: &Rc<Whole>, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let t = theme(cx).clone();
+        let (_, rows) = self.list_rows(cx)?;
+        let l = self.overview.list.as_ref()?;
+        let goal = whole.goal(&l.goal)?;
+        let total = goal.features.len();
+        let picked = l.stage;
+        let stages = std::iter::once(None).chain(STAGES.map(Some));
+        let stages: Vec<AnyElement> = stages
+            .filter_map(|s| {
+                let n = whole.listed(goal, "", s).len();
+                if n == 0 {
+                    return None;
+                }
+                let name = s.map_or("All", Stage::as_str);
+                let kind = if s == picked {
+                    plumb_ui::ButtonKind::Default
+                } else {
+                    plumb_ui::ButtonKind::Ghost
+                };
+                Some(
+                    div()
+                        .debug_selector(move || format!("only-{name}"))
+                        .child(
+                            Button::new(ElementId::Name(format!("only-{name}").into()), name)
+                                .keys(n.to_string())
+                                .kind(kind)
+                                .on_click(cx.listener(move |this, _, w, cx| {
+                                    if let Some(l) = &mut this.overview.list {
+                                        l.stage = s;
+                                        l.scroll.scroll_to_item(0, ScrollStrategy::Top);
+                                    }
+                                    this.focus_list(w, cx);
+                                    cx.notify();
+                                })),
+                        )
+                        .into_any_element(),
+                )
+            })
+            .collect();
+        let count = if rows.len() == total {
+            format!("{total} features")
+        } else {
+            format!("{} of {total} features", rows.len())
+        };
+        let none = rows.is_empty();
+        let this = cx.entity().downgrade();
+        let chosen = self.overview.chosen.clone();
+        let shown = whole.clone();
+        let table = uniform_list("list-rows", rows.len(), move |range, _, cx| {
+            let one =
+                |i: usize| {
+                    let f = shown.features.get(*rows.get(i)?)?;
+                    let key = Key::Node(f.id.clone());
+                    let this = this.clone();
+                    let name = format!("list-{}", f.id);
+                    let row =
+                        plumb_ui::Row::new(ElementId::Name(name.clone().into()))
+                            .selected(chosen.as_ref() == Some(&key))
+                            .child(div().flex_none().w(px(86.)).child(
+                                id_label(f.id.to_string(), cx).text_size(px(11.)).truncate(),
+                            ))
+                            .child(div().flex_1().min_w_0().truncate().child(f.title.clone()))
+                            .badge(Pill::new(f.label(), turn_tone(f.turn())))
+                            .on_click(move |e, w, cx| {
+                                let _ = this.update(cx, |this, cx| {
+                                    this.overview.choose(Some(key.clone()), true);
+                                    if e.click_count() >= 2 {
+                                        this.open_chosen(w, cx);
+                                    } else {
+                                        this.focus_list(w, cx);
+                                    }
+                                    cx.notify();
+                                });
+                            });
+                    Some(
+                        div()
+                            .debug_selector(move || name)
+                            .h(px(LIST_ROW_H))
+                            .child(row)
+                            .into_any_element(),
+                    )
+                };
+            range.filter_map(one).collect()
+        })
+        .track_scroll(&l.scroll)
+        .flex_1()
+        .min_h_0();
+        Some(
+            div()
+                .debug_selector(|| "feature-list".into())
+                .flex_none()
+                .w(px(LIST_W))
+                .h_full()
+                .flex()
+                .flex_col()
+                .bg(t.bg_panel)
+                .border_l_1()
+                .border_color(t.border)
+                .capture_key_down(cx.listener(|this, e, _, cx| this.list_key(e, cx)))
+                .child(
+                    div()
+                        .flex()
+                        .flex_none()
+                        .flex_col()
+                        .gap(px(8.))
+                        .p(px(10.))
+                        .border_b_1()
+                        .border_color(t.border)
+                        .child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap(px(8.))
+                                .children(goal.id.as_ref().map(|id| {
+                                    id_label(id.to_string(), cx).flex_none().text_size(px(11.))
+                                }))
+                                .child(
+                                    div()
+                                        .flex_1()
+                                        .min_w_0()
+                                        .truncate()
+                                        .child(goal.title.clone()),
+                                )
+                                .child(
+                                    div()
+                                        .flex_none()
+                                        .text_size(px(12.))
+                                        .text_color(t.text_muted)
+                                        .child(count),
+                                )
+                                .child(
+                                    Button::new("list-close", "Close")
+                                        .ghost()
+                                        .keys("Esc")
+                                        .on_click(
+                                            cx.listener(|this, _, _, cx| this.close_list(cx)),
+                                        ),
+                                ),
+                        )
+                        .child(Input::new(&l.input))
+                        .child(div().flex().flex_wrap().gap(px(2.)).children(stages)),
+                )
+                .when(none, |d| {
+                    d.child(div().p(px(12.)).text_color(t.text_faint).child("No match"))
+                })
+                .child(table)
+                .into_any_element(),
+        )
+    }
+}
+
+/// A place in the window as one in the graph's view.
+fn in_graph(p: Point<Pixels>) -> (f32, f32) {
+    (
+        f32::from(p.x) - crate::shell::PROJECT_PANEL_W,
+        f32::from(p.y) - size::TITLE_BAR - HEADER_H,
+    )
+}
+
+#[cfg(test)]
+mod tests;

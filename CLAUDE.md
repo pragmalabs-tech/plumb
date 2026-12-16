@@ -64,7 +64,7 @@ See `docs/architecture.md` §6 for every dependency and the reason for it. In sh
 - Every button has exactly the result written in `docs/v1-scope.md`. If a control seems missing, add it to the doc and to `intent/` first.
 - Native, quiet, dark, like Zed. No web-style cards, shadows (except the hover card) or big radii.
 - The terminal is a real shell. The only rewrite is `@ID` expansion.
-- **Fix with Claude** runs `claude` in a terminal tab, on a new branch, allowed to edit only `intent/`. The app never pushes or edits files outside `intent/`. It commits one thing: an agent's file, when the owner sets that agent up (AGENTS-2).
+- **Fix with Claude** runs `claude` in a terminal tab, on a new branch, allowed to edit only `intent/`. The app never pushes or edits files outside `intent/`. It commits two things: an agent's file, when the owner sets that agent up (AGENTS-2), and the vision, when the owner moves a mission (PROJECT-6).
 
 ## Self-hosting loop
 

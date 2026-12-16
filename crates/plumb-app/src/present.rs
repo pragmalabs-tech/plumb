@@ -15,14 +15,52 @@ pub fn tone(status: &str) -> Tone {
     }
 }
 
-/// The colour of a column on the board: waiting, agreed, in an agent's hands, done.
-pub fn stage_tone(s: Stage) -> Tone {
-    match s {
-        Stage::Idea | Stage::Discussion => Tone::Idea,
-        Stage::Decided | Stage::Ready => Tone::Agreed,
-        Stage::Executing | Stage::Checking | Stage::Accept => Tone::Built,
-        Stage::Done => Tone::Live,
+/// Who has to do something before a feature moves on (PROJECT-2). In the order the owner looks
+/// for them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Turn {
+    Yours,
+    Agents,
+    Waiting,
+    Done,
+}
+
+impl Turn {
+    pub const ALL: [Turn; 4] = [Turn::Yours, Turn::Agents, Turn::Waiting, Turn::Done];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Turn::Yours => "yours",
+            Turn::Agents => "an agent's",
+            Turn::Waiting => "waiting",
+            Turn::Done => "done",
+        }
     }
+}
+
+/// `asks` is for an agent that has stopped until the owner says something.
+pub fn turn(stage: Stage, asks: bool) -> Turn {
+    match stage {
+        _ if asks => Turn::Yours,
+        Stage::Discussion | Stage::Accept => Turn::Yours,
+        Stage::Ready | Stage::Executing | Stage::Checking => Turn::Agents,
+        Stage::Idea | Stage::Decided => Turn::Waiting,
+        Stage::Done => Turn::Done,
+    }
+}
+
+pub fn turn_tone(t: Turn) -> Tone {
+    match t {
+        Turn::Yours => Tone::Warn,
+        Turn::Agents => Tone::Built,
+        Turn::Waiting => Tone::Idea,
+        Turn::Done => Tone::Live,
+    }
+}
+
+/// The colour of a stage by itself, as on the board: whose turn it is there.
+pub fn stage_tone(s: Stage) -> Tone {
+    turn_tone(turn(s, false))
 }
 
 pub fn what(n: &Node) -> Option<&SpecData> {

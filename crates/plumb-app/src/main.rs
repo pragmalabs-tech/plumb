@@ -7,6 +7,7 @@ mod board;
 mod designs;
 mod issues;
 mod menus;
+mod overview;
 mod panel;
 mod present;
 mod preview;
