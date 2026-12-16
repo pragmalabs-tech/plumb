@@ -27,11 +27,12 @@
 - **M14 (on branch `designs-view`).** Ideas toward a goal (IDEAS-1..3): `plumb brief GOAL`, `--prompt`, and **Ask Claude for ideas** in Tree. Plumb never starts Claude on its own; a scheduled run belongs outside the app.
 - **After M14, on main.** Read selects and copies text (READ-12..16). Plumb has a mark (the P monogram, DEC-LOGO), an app icon, a README front page, a social card, a dmg window, and screenshots remade by `scripts/screenshots.sh` (BRAND-1..5, 7). HTML designs open rendered in a Preview tab on the system web view (PREVIEW-1..8, crate `plumb-web`): states bar, widths, ⌘/ to Source, reload on change, no network.
 - **The factory, F0 and F1** (docs/factory.md). Format v0.3: a vision with ordered missions, `mission:` on goals, `needs:` on features, `Checked by:` on specs, ideas in `intent/ideas/`, and stages worked out from the files. `plumb next` says what to build next and why; `plumb diff A..B` lists what changed between two versions; `plumb migrate` adds a starting vision to an older repo.
+- **The factory, F2: the runner** (RUN, VERIFY, ACCEPT, MASTER). `plumb run` builds the next ready feature with Claude Code in its own copy of the repo; its checks run and a Validator judges them; `plumb accept` merges it. MASTER was the first feature built this way: 23 minutes, first try, no questions.
 - Screenshot runs need the screen awake and unlocked, with Plumb in front: macOS stops drawing a covered or locked window, and the frames go stale.
 
 ## Next
 
-- F2, the runner: its specs are drafted first, for the owner to agree. Later: 147 built specs name no check yet, and Read draws numbered lists as bullets, which hides the missions' order (for F3).
+- F3, the app: its specs are drafted first, for the owner to agree. Later: 147 built specs name no check yet, and Read draws numbered lists as bullets, which hides the missions' order (for F3).
 
 - Release v0.2.0: the format change breaks v0.1 repos, so the notes must point at `plumb migrate`.
 
