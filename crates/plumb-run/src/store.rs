@@ -131,6 +131,11 @@ impl Run {
         self.is_begun() && !matches!(self.state, State::Merged { .. })
     }
 
+    /// The worker is at it, or was when it broke off.
+    pub fn is_going(&self) -> bool {
+        matches!(self.state, State::Working | State::Paused { .. })
+    }
+
     pub fn seconds(&self) -> u64 {
         self.worked + self.since.map_or(0, |s| now().saturating_sub(s))
     }
@@ -257,22 +262,15 @@ impl Store {
 
     /// Puts what the Master holds over what the files say, then the open runs.
     pub fn overlay(&self, g: &mut Graph) -> Result<(), String> {
-        let holds = self.holds()?.into_iter().filter(|(_, h)| !h.lifted);
-        stage::with_holds(g, &holds.map(|(id, h)| (id, h.why)).collect());
-        stage::with_runs(g, &self.stages());
-        Ok(())
+        self.overlay_with(g, &self.all())
     }
 
-    /// The stage of every feature with an open run, for `stage::with_runs` (VERIFY-4).
-    pub fn stages(&self) -> BTreeMap<String, Stage> {
-        let at = |r: &Run| match r.phase {
-            Phase::Master | Phase::Build => Stage::Executing,
-            Phase::Check => Stage::Checking,
-            Phase::Accept => Stage::Accept,
-        };
-        let all = self.all();
-        let open = all.iter().filter(|r| r.is_open());
-        open.map(|r| (r.feature.clone(), at(r))).collect()
+    /// The same, for runs that are already read.
+    pub fn overlay_with(&self, g: &mut Graph, runs: &[Run]) -> Result<(), String> {
+        let holds = self.holds()?.into_iter().filter(|(_, h)| !h.lifted);
+        stage::with_holds(g, &holds.map(|(id, h)| (id, h.why)).collect());
+        stage::with_runs(g, &stages(runs));
+        Ok(())
     }
 
     /// The process that works on a run, and all it has started.
@@ -288,6 +286,17 @@ impl Store {
             .iter()
             .any(|(p, s)| proc::started(*p).as_ref() == Some(s))
     }
+}
+
+/// The stage of every feature with an open run, for `stage::with_runs` (VERIFY-4).
+fn stages(runs: &[Run]) -> BTreeMap<String, Stage> {
+    let at = |r: &Run| match r.phase {
+        Phase::Master | Phase::Build => Stage::Executing,
+        Phase::Check => Stage::Checking,
+        Phase::Accept => Stage::Accept,
+    };
+    let open = runs.iter().filter(|r| r.is_open());
+    open.map(|r| (r.feature.clone(), at(r))).collect()
 }
 
 /// Written beside and moved into place, so a crash never leaves half a record.

@@ -7,6 +7,7 @@
 //! What may be built comes from `plumb-core`. The Master can hold some of it back, never add to it.
 
 pub mod agent;
+pub mod board;
 pub mod check;
 mod claude;
 pub mod crew;

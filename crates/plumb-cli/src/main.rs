@@ -675,6 +675,9 @@ fn print_show(out: &mut impl Write, g: &Graph, n: &Node) -> std::io::Result<()> 
             (_, Some(why)) => writeln!(out, "Said {} · dropped: {why}", i.date)?,
             _ => writeln!(out, "Said {} · waiting", i.date)?,
         }
+        if let Some(stage) = i.stage {
+            writeln!(out, "Stage: {}", stage.as_str())?;
+        }
         writeln!(out, "{}", i.said)?;
     }
     let edge_line = |e: &plumb_core::Edge, other: &str| {
