@@ -27,6 +27,7 @@ use plumb_ui::{
 use crate::app::{Mode, Plumb, View};
 use crate::overview::Whole;
 use crate::present::{FEATURE, turn, turn_tone, who};
+use crate::spot::spot;
 
 /// The page beside a view: this much of the room for both, in these limits.
 const SHARE: f32 = 0.375;
@@ -577,6 +578,8 @@ impl Plumb {
                 .flex_col()
                 .gap(px(18.))
                 .line_height(relative(1.5))
+                .relative()
+                .children(spot(|| format!("page-{id}")))
                 .debug_selector(move || format!("page-{id}"))
                 .child(head)
                 .child(

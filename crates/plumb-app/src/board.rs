@@ -21,6 +21,7 @@ use plumb_ui::{board as ui, theme};
 use crate::app::Plumb;
 use crate::page;
 use crate::present::{FEATURE, Turn, turn, turn_tone, who};
+use crate::spot::spot;
 
 /// How often it looks at the runs while it's on screen. A card has to move within a second.
 const LOOK: Duration = Duration::from_millis(500);
@@ -261,13 +262,18 @@ impl Plumb {
                 c.cards.len(),
             )
             .children(c.cards.iter().take(shown).map(|c| {
-                ui::Card::new(c.id.to_string(), FEATURE, c.title.clone(), c.says.clone())
-                    .call(turn(stage, c.asks) == Turn::Yours)
-                    .chosen(self.page.open.as_ref() == Some(&c.id))
-                    .when(self.is_feature(&c.id, cx), |card| {
-                        let id = c.id.clone();
-                        card.on_click(cx.listener(move |this, _, w, cx| this.open_page(&id, w, cx)))
-                    })
+                let card =
+                    ui::Card::new(c.id.to_string(), FEATURE, c.title.clone(), c.says.clone())
+                        .call(turn(stage, c.asks) == Turn::Yours)
+                        .chosen(self.page.open.as_ref() == Some(&c.id))
+                        .when(self.is_feature(&c.id, cx), |card| {
+                            let id = c.id.clone();
+                            card.on_click(
+                                cx.listener(move |this, _, w, cx| this.open_page(&id, w, cx)),
+                            )
+                        });
+                let mark = spot(|| format!("card-{}", c.id));
+                div().relative().flex_none().child(card).children(mark)
             }))
             .when(long, |col| {
                 let label = if whole {

@@ -1,6 +1,6 @@
 //! Dev only (feature `shot`): play `PLUMB_STEPS` and save frames to `PLUMB_SHOT` (a folder).
 //! Steps are separated by `|`: `open PATH`, `goto ID`, `view read|tree|issues|designs|project|board|agents`, `source`,
-//! `hover LABEL`, `select ID`, `choose ID`, `feature ID`, `more GOAL`, `fit`, `fold KEY`, `dock WIDTH`, `save`, `link LABEL N`, `menu WHAT ARG`, `focus panel`, `key NAME`, `issue N`, `type TEXT`, `wait MS`, `ready`, `move X Y`, `drag X1 Y1 X2 Y2`, `click X Y [N|s]`, `rclick X Y`, `page JS` (prints what the
+//! `hover LABEL`, `select ID`, `choose ID`, `feature ID`, `press card-ID|node-ID` (the mouse, where it was drawn), `expect page ID|none` and `expect source PATH` (no picture unless it's so), `keep` (this frame shows small under the picture), `more GOAL`, `fit`, `fold KEY`, `dock WIDTH`, `save`, `link LABEL N`, `menu WHAT ARG`, `focus panel`, `key NAME`, `issue N`, `type TEXT`, `wait MS`, `ready`, `move X Y`, `drag X1 Y1 X2 Y2`, `click X Y [N|s]`, `rclick X Y`, `page JS` (prints what the
 //! design's page gives), `pstate N`, `width N`, `shot NAME`, `quit`.
 
 use std::path::PathBuf;
@@ -8,13 +8,38 @@ use std::time::Duration;
 
 use gpui_kit::*;
 
-use crate::app::{Goto, HoverKey, Plumb, View};
+use crate::app::{Goto, HoverKey, Mode, Plumb, View};
+use crate::sheet::{self, Frame};
+use crate::spot;
 
 /// Draws a frame now, without waiting for macOS to ask for one. `render_to_image` gives the last
 /// frame drawn, which in a covered window is the first one the app ever drew.
 fn draw(window: &mut Window, cx: &mut App) {
+    spot::forget();
     window.refresh();
     window.draw(cx).clear(cx);
+}
+
+/// No picture may be taken of something else than it says.
+fn give_up(why: String) -> ! {
+    eprintln!("plumb: {why}");
+    std::process::exit(1);
+}
+
+/// Whether the screen is what a step says, as a person would see it.
+fn is_so(what: &str, view: &Entity<Plumb>, cx: &App) -> bool {
+    let this = view.read(cx);
+    let open = this.page.open.as_deref();
+    let shows = |id| spot::at(&format!("page-{id}")).is_some();
+    match what.split_once(' ') {
+        Some(("page", "none")) => !open.is_some_and(shows),
+        Some(("page", id)) => open == Some(id) && shows(id),
+        Some(("source", path)) => {
+            let tab = this.tabs.get(this.active);
+            this.view == View::Read && tab.is_some_and(|t| t.path == path && t.mode == Mode::Source)
+        }
+        _ => give_up(format!("can't tell whether {what:?}")),
+    }
 }
 
 pub fn run(view: Entity<Plumb>, window: &mut Window, cx: &mut App) {
@@ -36,11 +61,39 @@ pub fn run(view: Entity<Plumb>, window: &mut Window, cx: &mut App) {
             cx.background_executor()
                 .timer(Duration::from_millis(600))
                 .await;
+            let mut kept: Vec<Frame> = Vec::new();
             for step in steps {
                 // Each step acts on what the one before it left on screen.
                 let _ = cx.update(draw);
-                let (cmd, arg) = step.split_once(' ').unwrap_or((step.as_str(), ""));
-                let arg = arg.to_owned();
+                let (mut cmd, arg) = step.split_once(' ').unwrap_or((step.as_str(), ""));
+                let mut arg = arg.to_owned();
+                if cmd == "press" {
+                    let Some(b) = spot::at(&arg) else {
+                        give_up(format!("{arg:?} isn't on the screen"));
+                    };
+                    let p = b.center();
+                    (cmd, arg) = ("click", format!("{} {}", p.x.as_f32(), p.y.as_f32()));
+                }
+                if cmd == "expect" {
+                    if !cx.update(|_, cx| is_so(&arg, &view, cx)).unwrap_or(false) {
+                        give_up(format!(
+                            "expected {arg}, and the screen shows something else"
+                        ));
+                    }
+                    continue;
+                }
+                if cmd == "keep" {
+                    let frame = cx.update(|window, _| window.render_to_image());
+                    match frame {
+                        Ok(Ok(img)) => kept.push(Frame {
+                            width: img.width() as usize,
+                            height: img.height() as usize,
+                            rgba: img.into_raw(),
+                        }),
+                        e => give_up(format!("no frame to keep: {e:?}")),
+                    }
+                    continue;
+                }
                 if cmd == "wait" {
                     let ms = arg.parse().unwrap_or(300);
                     cx.background_executor()
@@ -480,7 +533,19 @@ pub fn run(view: Entity<Plumb>, window: &mut Window, cx: &mut App) {
                         match window.render_to_image() {
                             Ok(img) => {
                                 let path = dir.join(format!("{name}.png"));
-                                match img.save(&path) {
+                                let saved = if kept.is_empty() {
+                                    img.save(&path).map_err(|e| e.to_string())
+                                } else {
+                                    let last = Frame {
+                                        width: img.width() as usize,
+                                        height: img.height() as usize,
+                                        rgba: img.into_raw(),
+                                    };
+                                    let (w, h, rgb) = sheet::sheet(&last, &kept);
+                                    std::fs::write(&path, sheet::png(w, h, &rgb))
+                                        .map_err(|e| e.to_string())
+                                };
+                                match saved {
                                     Ok(()) => eprintln!("plumb: saved {}", path.display()),
                                     Err(e) => eprintln!("plumb: {e}"),
                                 }

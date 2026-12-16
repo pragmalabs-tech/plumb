@@ -2,5 +2,6 @@
 # its result, its proof and the Validator's words (PAGE-4, PAGE-6).
 view board
 wait 1500
-feature ACCOUNT
+press card-ACCOUNT
 wait 1200
+expect page ACCOUNT

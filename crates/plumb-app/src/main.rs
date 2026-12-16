@@ -16,10 +16,13 @@ mod project;
 mod quick_open;
 mod read;
 mod selection;
+#[cfg(any(feature = "shot", test))]
+mod sheet;
 mod shell;
 #[cfg(feature = "shot")]
 mod shot;
 mod source;
+mod spot;
 mod state;
 mod terminal;
 #[cfg(test)]

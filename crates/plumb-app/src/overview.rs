@@ -21,6 +21,7 @@ use plumb_ui::{Button, ButtonKind, PanelHead, Pill, Tone, legend, mono, theme};
 use crate::app::{Goto, Plumb, View};
 use crate::page;
 use crate::present::{FEATURE, GOAL, MISSION, Turn, VISION, turn_tone};
+use crate::spot::spot;
 pub use whole::Whole;
 use whole::{COLUMNS, Key, Layout, PAD, Rect, SHOWN, WIDTH, Way, What};
 
@@ -754,6 +755,10 @@ impl Plumb {
                     .w(px(w))
                     .h(px(h))
                     .child(node)
+                    .children(s.key.as_ref().and_then(|k| match k {
+                        Key::Node(id) => spot(|| format!("node-{id}")),
+                        Key::More(_) => None,
+                    }))
                     .into_any_element(),
             );
         }

@@ -2,5 +2,6 @@
 # PAGE-6).
 view board
 wait 1500
-feature SIGNUP
+press card-SIGNUP
 wait 1200
+expect page SIGNUP
