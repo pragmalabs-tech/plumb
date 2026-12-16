@@ -1056,7 +1056,17 @@ fn agent_files_are_read() {
     };
     assert_eq!(a.tools.as_deref().unwrap(), ["Read", "Bash"]);
     assert_eq!((a.seconds, a.says.as_str()), (Some(2700), "Be brief."));
+    assert_eq!((&a.skills, a.servers.len()), (&None, 0));
+    let more = file("skills: []\nservers: [docs]\n");
+    let ws = Workspace::in_memory(&[(A, &more)]);
+    let Some(NodeData::Agent(a)) = ws.graph().node("B").map(|n| &n.data) else {
+        panic!("no agent")
+    };
+    assert_eq!(a.skills, Some(vec![]));
+    assert_eq!(a.servers, ["docs"]);
     for (bad, col) in [
+        // What an agent must never do is Plumb's own, not something a file can say (AGENTS-1).
+        ("never: [push]\n", 8),
         ("tols: [Read]\n", 7),
         ("tools: [Read, Telnet]\n", 15),
         ("time: soon\n", 7),

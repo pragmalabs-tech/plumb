@@ -64,6 +64,151 @@ fn in_frontmatter(text: &str, ix: usize) -> bool {
     false
 }
 
+/// Sets one key of the frontmatter, and changes only that key's line (AGENTS-2). `None` takes the
+/// key out. A comment after the value stays. Returns `None` when the text has no closed
+/// frontmatter.
+pub fn set_key(text: &str, key: &str, value: Option<&str>) -> Option<String> {
+    let (lines, close) = front_lines(text)?;
+    let eol = eol(text);
+    let Some(at) = key_line(text, &lines, key) else {
+        return match value {
+            Some(v) => replace(text, close..close, &format!("{key}: {v}{eol}")),
+            None => Some(text.to_owned()),
+        };
+    };
+    let first = lines.get(at)?.clone();
+    // A value can go on for more lines: they are all part of it until the next key.
+    let end = lines
+        .iter()
+        .skip(at + 1)
+        .take_while(|l| goes_on(text, l))
+        .last()
+        .map_or(first.end, |l| l.end);
+    let Some(v) = value else {
+        return replace(text, first.start..end, "");
+    };
+    let line = text.get(first)?;
+    let after = line.split_once(':').map_or("", |(_, v)| v);
+    let after = after
+        .rfind(']')
+        .and_then(|i| after.get(i..))
+        .unwrap_or(after);
+    let note = after
+        .find(" #")
+        .and_then(|i| after.get(i..))
+        .map_or("", str::trim_end);
+    let head = line.split_once(':').map_or(key, |(k, _)| k);
+    replace(
+        text,
+        lines.get(at)?.start..end,
+        &format!("{head}: {v}{note}{eol}"),
+    )
+}
+
+/// Puts `item` in a list in the frontmatter, or takes it out, and changes one line. `now` is the
+/// list as it is, for a file that doesn't write the key yet.
+pub fn set_in_list(text: &str, key: &str, now: &[String], item: &str, on: bool) -> Option<String> {
+    if now.iter().any(|i| i == item) == on {
+        return Some(text.to_owned());
+    }
+    let (lines, _) = front_lines(text)?;
+    let bullet = |l: &Range<usize>| -> Option<(usize, String)> {
+        let line = text.get(l.clone())?;
+        let rest = line.trim_start().strip_prefix("- ")?;
+        let value = rest.split(" #").next().unwrap_or(rest).trim();
+        Some((
+            line.len() - line.trim_start().len(),
+            value.trim_matches(['"', '\'']).to_owned(),
+        ))
+    };
+    // One item on each line: only that item's line comes or goes.
+    if let Some(at) = key_line(text, &lines, key) {
+        let items: Vec<_> = lines
+            .iter()
+            .skip(at + 1)
+            .take_while(|l| goes_on(text, l))
+            .filter_map(|l| bullet(l).map(|(indent, v)| (l.clone(), indent, v)))
+            .collect();
+        if let Some((last, indent, _)) = items.last() {
+            if on {
+                let line = format!("{}- {}{}", " ".repeat(*indent), quoted(item), eol(text));
+                return replace(text, last.end..last.end, &line);
+            }
+            // The last one out leaves `[]`, because a key with nothing after it says nothing.
+            if items.len() > 1 {
+                let (l, ..) = items.iter().find(|(_, _, v)| v == item)?;
+                return replace(text, l.clone(), "");
+            }
+        }
+    }
+    let mut list: Vec<&str> = now
+        .iter()
+        .map(String::as_str)
+        .filter(|i| *i != item)
+        .collect();
+    if on {
+        list.push(item);
+    }
+    let list: Vec<String> = list.into_iter().map(quoted).collect();
+    set_key(text, key, Some(&format!("[{}]", list.join(", "))))
+}
+
+/// As it is when it reads the same in YAML, else in quotes.
+fn quoted(s: &str) -> String {
+    let plain = s.starts_with(|c: char| c.is_ascii_alphabetic())
+        && s.chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | '/'))
+        && !["true", "false", "null"].contains(&s.to_lowercase().as_str());
+    if plain {
+        s.to_owned()
+    } else {
+        format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""))
+    }
+}
+
+/// Each line between the `---` fences, and where the closing one starts.
+fn front_lines(text: &str) -> Option<(Vec<Range<usize>>, usize)> {
+    let mut at = 0;
+    let mut lines = Vec::new();
+    for (i, l) in text.split_inclusive('\n').enumerate() {
+        let fence = l.trim_end() == "---";
+        match (i, fence) {
+            (0, false) => return None,
+            (0, true) => {}
+            (_, true) => return Some((lines, at)),
+            (_, false) => lines.push(at..at + l.len()),
+        }
+        at += l.len();
+    }
+    None
+}
+
+fn key_line(text: &str, lines: &[Range<usize>], key: &str) -> Option<usize> {
+    lines.iter().position(|l| {
+        text.get(l.clone())
+            .and_then(|l| l.strip_prefix(key))
+            .is_some_and(|rest| rest.trim_start().starts_with(':'))
+    })
+}
+
+/// Whether a line belongs to the key above it: it's indented, or an item of its list.
+fn goes_on(text: &str, line: &Range<usize>) -> bool {
+    text.get(line.clone())
+        .is_some_and(|l| l.starts_with([' ', '\t', '-', ']']) && !l.trim().is_empty())
+}
+
+fn eol(text: &str) -> &'static str {
+    if text
+        .split_inclusive('\n')
+        .next()
+        .is_some_and(|l| l.ends_with("\r\n"))
+    {
+        "\r\n"
+    } else {
+        "\n"
+    }
+}
+
 /// A new design that shows one spec (DESIGNS-7): the smallest file that passes lint, with the
 /// design header, a title, and one `default` state linked to the spec. `name` is the file
 /// name to use, the spec ID in lowercase (`REFERRAL-2` → `referral-2.html`).
@@ -111,6 +256,64 @@ mod tests {
         assert_eq!(w.text, "New text.");
         assert_eq!(w.done_when.as_deref(), Some("z."));
         assert!(g.nodes.iter().any(|n| &*n.id == "F-2"));
+    }
+
+    /// AGENTS-2: however the file is written, one line changes and it reads back as meant.
+    #[test]
+    fn a_setting_changes_one_line() {
+        let list = |l: &[&str]| l.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>();
+        let now = list(&["Read", "Bash"]);
+        let file = |tools: &str| {
+            format!("---\nid: B\njob: builder\n{tools}time: 2h # a while\n---\n\n# B\n")
+        };
+        let off = |tools: &str| set_in_list(&file(tools), "tools", &now, "Bash", false);
+        for (was, is) in [
+            ("tools: [Read, Bash]\n", "tools: [Read]\n"),
+            ("tools: [Read, Bash] # few\n", "tools: [Read] # few\n"),
+            ("tools:\n  - Read\n  - Bash # risky\n", "tools:\n  - Read\n"),
+            ("tools:\n- Bash\n- Read\n", "tools:\n- Read\n"),
+            ("tools: [\n  Read,\n  Bash,\n]\n", "tools: [Read]\n"),
+        ] {
+            assert_eq!(off(was), Some(file(is)), "{was}");
+        }
+        assert_eq!(
+            off("").as_deref(),
+            Some("---\nid: B\njob: builder\ntime: 2h # a while\ntools: [Read]\n---\n\n# B\n")
+        );
+        let on = |tools: &str, now: &[&str], item: &str| {
+            set_in_list(&file(tools), "tools", &list(now), item, true)
+        };
+        assert_eq!(
+            on("tools: []\n", &[], "Read"),
+            Some(file("tools: [Read]\n"))
+        );
+        assert_eq!(
+            on("tools:\n  - Read\n", &["Read"], "my tool"),
+            Some(file("tools:\n  - Read\n  - \"my tool\"\n"))
+        );
+        assert_eq!(
+            set_in_list(
+                &file("tools:\n  - Read\n"),
+                "tools",
+                &list(&["Read"]),
+                "Read",
+                false
+            ),
+            Some(file("tools: []\n"))
+        );
+
+        let text = file("model: opus\n");
+        assert_eq!(
+            set_key(&text, "time", Some("45m")),
+            Some(text.replace("2h", "45m"))
+        );
+        assert_eq!(set_key(&text, "model", None), Some(file("")));
+        let dos = text.replace('\n', "\r\n");
+        assert_eq!(
+            set_key(&dos, "model", Some("haiku")),
+            Some(dos.replace("opus", "haiku"))
+        );
+        assert_eq!(set_key("# No frontmatter\n", "time", Some("1h")), None);
     }
 
     #[test]

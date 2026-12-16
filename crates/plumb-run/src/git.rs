@@ -208,17 +208,26 @@ pub fn export(copy: &Path, base: &str, to: &Path) -> Result<(), String> {
     let repo = to.join("repo");
     let io = |e: std::io::Error| format!("{}: {e}", to.display());
     std::fs::create_dir_all(&repo).map_err(io)?;
-    let tar = to.join("repo.tar");
-    let (tar_s, repo_s) = (tar.display().to_string(), repo.display().to_string());
-    git(copy, &["archive", "--format=tar", "-o", &tar_s, "HEAD"])?;
+    unpack(copy, &["HEAD"], &repo)?;
+    std::fs::write(to.join("change.diff"), git(copy, &["diff", base, "HEAD"])?).map_err(io)
+}
+
+/// Puts the files of a commit in a folder, or only those under the paths after it.
+pub fn unpack(repo: &Path, what: &[&str], to: &Path) -> Result<(), String> {
+    let io = |e: std::io::Error| format!("{}: {e}", to.display());
+    let tar = to.join(".plumb.tar");
+    let (tar_s, to_s) = (tar.display().to_string(), to.display().to_string());
+    git(
+        repo,
+        &[&["archive", "--format=tar", "-o", &tar_s], what].concat(),
+    )?;
     let done = Command::new("tar")
-        .args(["-xf", &tar_s, "-C", &repo_s])
+        .args(["-xf", &tar_s, "-C", &to_s])
         .status();
     if !done.map_err(io)?.success() {
         return Err("the files can't be unpacked for the Validator".into());
     }
-    std::fs::remove_file(&tar).map_err(io)?;
-    std::fs::write(to.join("change.diff"), git(copy, &["diff", base, "HEAD"])?).map_err(io)
+    std::fs::remove_file(&tar).map_err(io)
 }
 
 /// Every file with changes that aren't committed, new ones included.

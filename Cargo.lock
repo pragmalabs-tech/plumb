@@ -5560,6 +5560,7 @@ dependencies = [
  "lsp-types",
  "notify",
  "plumb-core",
+ "plumb-run",
  "plumb-term",
  "plumb-ui",
  "plumb-web",

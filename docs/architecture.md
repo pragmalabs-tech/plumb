@@ -40,6 +40,7 @@ flowchart LR
   cli --> run[plumb-run]
   run --> core
   app[plumb-app] --> core
+  app --> run
   app --> ui[plumb-ui]
   app --> term[plumb-term]
   app --> web[plumb-web]
@@ -59,6 +60,8 @@ flowchart LR
 - **The Validator's desk** is an export of the branch without its history, with the change beside it, so there are no commit messages to read. It can only read, and starts a new session each time.
 - **Checks run in the copy, outside Claude Code's sandbox**, as they would when the owner runs them. How to run them is read from `main`, so a branch can't change it.
 - **What an agent can't do is set on the command line:** only its own tools are offered (and checked against what Claude Code says it has), only the project's settings are read, commands run in Claude Code's sandbox with no way out, and nothing can ask for permission. Claude Code calls that sandbox a guard against mistakes, not a security boundary.
+- **Skills and servers** (`kit.rs`) are the repo's own, read from `main`. A skill that is off is switched off by name with Claude Code's `skillOverrides`, along with any that the branch adds, and only the ones that are on are allowed (`Skill(NAME)`). The skills that come with Claude Code are off too. A server that is on is passed with `--mcp-config`, and `--strict-mcp-config` keeps out every other. What Claude Code says it has is checked against both. MCP servers are started by Claude Code outside its sandbox, which is why each is off until the owner turns it on. The Validator works beside the repo, so its skills are laid out there as they are on `main`, and its servers are started inside `repo/`.
+- **Setting up an agent** (`crew.rs`) is for the app's Agents view: every agent as the next run has it, what it does now in the words of `plumb runs`, and one change at a time, read back before it's committed on `main`.
 - **Processes** are found with `ps` and ended with `kill`, because unsafe code is forbidden. Each is remembered with its start time, so a number used again after a restart is never mistaken for ours.
 - **Tests** use a script in place of `claude` that plays a recorded session (`crates/plumb-cli/tests/factory.rs`).
 
@@ -199,6 +202,7 @@ A small design system. It takes plain data and callbacks, so any GPUI app could 
 | `code` | syntax colours for a piece of code, from the tree-sitter highlighter and theme Source uses, cached per text | code blocks in Read |
 | `diagram` | a flowchart from plain nodes and edges: layers by longest path, ordered to cross less, loops routed outside | Mermaid in Read |
 | `hover_card` | 300 ms delayed card, the only shadow in the app | Read, Source, Tree |
+| `check` | a choice with a square or round mark and a note under it | Set up tab |
 | `chip` | removable chip | Fix tab context, terminal context chip |
 | `split` | resizable panels with min/max (dock 300 px to half the window) | shell |
 | `bars` | 36 px title bar and 24 px status bar layouts | shell |
@@ -257,7 +261,7 @@ claude '<prompt>' --permission-mode dontAsk --append-system-prompt '<edit only i
   --settings '{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"plumb still <code> <file> <ids>"}]}]}}'
 ```
 
-`dontAsk` refuses any tool call not allowed above instead of asking, so an edit outside `intent/` is refused (FIX-4). The prompt comes before the options because `--allowedTools` takes a list. The Stop hook runs `plumb still` with the issue's code, file and IDs: while lint still reports that issue, it tells Claude so and Claude keeps going, once; then Claude may stop and say why (AGENT-3). `cargo test -p plumb-app -- --ignored claude_cannot` runs a real session that is asked to edit README.md and commit, and checks it did neither (AGENT-4). The tab stays a shell, so the person commits there after reviewing the diff. FIX-5 needs no exit hook: Claude's edits reach the file watcher like any other, and the Fix tab says "This issue is gone" when its code, file and IDs no longer match an issue. Ignore… writes `<!-- intent: ignore <code> -->` above the issue's line with `plumb_core::patch::ignore_above`, which refuses lines in frontmatter. The app itself never commits, pushes or writes outside `intent/`.
+`dontAsk` refuses any tool call not allowed above instead of asking, so an edit outside `intent/` is refused (FIX-4). The prompt comes before the options because `--allowedTools` takes a list. The Stop hook runs `plumb still` with the issue's code, file and IDs: while lint still reports that issue, it tells Claude so and Claude keeps going, once; then Claude may stop and say why (AGENT-3). `cargo test -p plumb-app -- --ignored claude_cannot` runs a real session that is asked to edit README.md and commit, and checks it did neither (AGENT-4). The tab stays a shell, so the person commits there after reviewing the diff. FIX-5 needs no exit hook: Claude's edits reach the file watcher like any other, and the Fix tab says "This issue is gone" when its code, file and IDs no longer match an issue. Ignore… writes `<!-- intent: ignore <code> -->` above the issue's line with `plumb_core::patch::ignore_above`, which refuses lines in frontmatter. The app itself never pushes or writes outside `intent/`, and commits only an agent's file, when the owner sets that agent up (AGENTS-2).
 
 ## 9. Self-hosting: Plumb plans and checks itself
 

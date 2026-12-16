@@ -161,6 +161,15 @@ pub struct Store {
 
 impl Store {
     pub fn open(path: &Path) -> Result<Store, String> {
+        Store::with(path, folders()?)
+    }
+
+    /// With everything kept in `state`, as `PLUMB_STATE_DIR` does.
+    pub fn open_in(path: &Path, state: &Path) -> Result<Store, String> {
+        Store::with(path, inside(state))
+    }
+
+    fn with(path: &Path, (runs, copies): (PathBuf, PathBuf)) -> Result<Store, String> {
         let repo = path
             .canonicalize()
             .map_err(|e| format!("{}: {e}", path.display()))?;
@@ -172,7 +181,6 @@ impl Store {
         let name = repo.file_name().unwrap_or_default().to_string_lossy();
         let hash = plumb_core::foundation::short_hash(&repo.display().to_string());
         let key = format!("{name}-{hash}");
-        let (runs, copies) = folders()?;
         Ok(Store {
             runs: runs.join(&key),
             copies: copies.join(&key),
@@ -291,12 +299,16 @@ fn write(dir: &Path, name: &str, what: &impl Serialize) -> Result<(), String> {
         .map_err(|e| format!("{}: {e}", p.display()))
 }
 
+fn inside(state: &Path) -> (PathBuf, PathBuf) {
+    (state.join("runs"), state.join("builds"))
+}
+
 /// The folders for runs and for copies. A copy isn't next to the runs on a Mac, because many
 /// build tools fail in a path with a space, as in "Application Support".
 fn folders() -> Result<(PathBuf, PathBuf), String> {
     let var = |k: &str| std::env::var_os(k).map(PathBuf::from);
     if let Some(d) = var("PLUMB_STATE_DIR") {
-        return Ok((d.join("runs"), d.join("builds")));
+        return Ok(inside(&d));
     }
     let home = var("HOME").ok_or("HOME isn't set")?;
     let state = if cfg!(target_os = "macos") {

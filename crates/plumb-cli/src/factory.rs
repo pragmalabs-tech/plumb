@@ -8,8 +8,8 @@ use std::time::Duration;
 use plumb_core::model::NodeData;
 use plumb_core::{Graph, Workspace};
 use plumb_run::check::{Checked, Outcome};
-use plumb_run::store::now;
-use plumb_run::{Phase, Run, Started, State, Store};
+use plumb_run::crew::Doing;
+use plumb_run::{Run, Started, State, Store};
 
 fn me() -> Result<std::path::PathBuf, String> {
     std::env::current_exe().map_err(|e| e.to_string())
@@ -178,77 +178,47 @@ fn watch(out: &mut dyn Write, store: &Store, mut s: Started) -> Result<bool, Str
 fn say(out: &mut dyn Write, r: &Run, store: &Store) -> Result<(), String> {
     let id = &r.feature;
     let live = store.is_live(r);
-    let (is, then) = match &r.state {
-        State::Working if live => (format!("{} · {}", doing(r.phase), r.step), String::new()),
-        State::Paused { until } if live => (
-            format!(
-                "Paused by the usage limit, goes on in {}",
-                time(until.saturating_sub(now()))
-            ),
-            String::new(),
+    let then = match &r.state {
+        State::Working | State::Paused { .. } if live => String::new(),
+        State::Working | State::Paused { .. } => {
+            format!("`plumb run {id}` goes on from where it was.")
+        }
+        State::Asks(q) => format!(
+            "{}\nSuggested: {}\n`plumb answer {id} \"…\"` goes on.",
+            q.question, q.suggestion
         ),
-        State::Working | State::Paused { .. } => (
-            "Broke off".into(),
-            format!("`plumb run {id}` goes on from where it was."),
+        State::Stopped if !r.is_begun() => {
+            format!("Nothing was begun. `plumb run {id}` starts over.")
+        }
+        State::Stopped => format!(
+            "The branch {} is kept. `plumb run {id}` goes on.",
+            r.branch()
         ),
-        State::Asks(q) => (
-            "Asks you".into(),
-            format!(
-                "{}\nSuggested: {}\n`plumb answer {id} \"…\"` goes on.",
-                q.question, q.suggestion
-            ),
+        State::TimeUp => format!("`plumb run {id}` gives it the same time again."),
+        State::Refused { why } => {
+            format!("{why}\n`plumb run {id}` sends it back to be put right.")
+        }
+        State::Failed => r
+            .tries
+            .iter()
+            .enumerate()
+            .map(|(i, t)| format!("Try {}\n{}", i + 1, plumb_run::failures(t)))
+            .chain([format!(
+                "`plumb send-back {id} \"…\"` gives it back with your words."
+            )])
+            .collect(),
+        State::Broke { why } => format!("{why}\n`plumb run {id}` tries again."),
+        State::Waiting => format!(
+            "{}`plumb accept {id}` shows the proof and merges it; `plumb send-back {id} \"…\"` says what should be different.",
+            r.tries.last().map(|t| results(t)).unwrap_or_default()
         ),
-        State::Stopped if !r.is_begun() => (
-            "Stopped while the Master looked".into(),
-            format!("Nothing was begun. `plumb run {id}` starts over."),
-        ),
-        State::Stopped => (
-            "Stopped".into(),
-            format!(
-                "The branch {} is kept. `plumb run {id}` goes on.",
-                r.branch()
-            ),
-        ),
-        State::TimeUp => (
-            "Stopped at its time limit".into(),
-            format!("`plumb run {id}` gives it the same time again."),
-        ),
-        State::Refused { why } => (
-            "Refused: it changes what you agreed".into(),
-            format!("{why}\n`plumb run {id}` sends it back to be put right."),
-        ),
-        State::Failed => (
-            "Failed its checks twice, waits for you".into(),
-            r.tries
-                .iter()
-                .enumerate()
-                .map(|(i, t)| format!("Try {}\n{}", i + 1, plumb_run::failures(t)))
-                .chain([format!(
-                    "`plumb send-back {id} \"…\"` gives it back with your words."
-                )])
-                .collect(),
-        ),
-        State::Broke { why } => (
-            "Broke".into(),
-            format!("{why}\n`plumb run {id}` tries again."),
-        ),
-        State::Waiting => (
-            "Built, waits for you".into(),
-            format!(
-                "{}`plumb accept {id}` shows the proof and merges it; `plumb send-back {id} \"…\"` says what should be different.",
-                r.tries.last().map(|t| results(t)).unwrap_or_default()
-            ),
-        ),
-        State::Held { why, .. } => (
-            "Held by the Master".into(),
-            match store.holds()?.get(id) {
-                Some(h) if !h.lifted => format!("{why}\n`plumb lift {id}` lifts the hold."),
-                _ => format!("{why}\nThe hold was lifted."),
-            },
-        ),
-        State::Merged { commit } => (format!("Accepted as {commit}"), String::new()),
+        State::Held { why, .. } => match store.holds()?.get(id) {
+            Some(h) if !h.lifted => format!("{why}\n`plumb lift {id}` lifts the hold."),
+            _ => format!("{why}\nThe hold was lifted."),
+        },
+        State::Merged { .. } => String::new(),
     };
-    line(out, &format!("{id}  {is} · {}", time(r.seconds())))?;
+    line(out, &Doing::new(r, live).to_string())?;
     for l in then.lines() {
         line(out, &format!("  {l}"))?;
     }
@@ -315,23 +285,6 @@ pub fn with_runs(g: &Graph, path: &Path) -> Result<Graph, String> {
         store.overlay(&mut g)?;
     }
     Ok(g)
-}
-
-fn doing(p: Phase) -> &'static str {
-    match p {
-        Phase::Master => "The Master looks",
-        Phase::Build => "Building",
-        Phase::Check => "Checking",
-        Phase::Accept => "Accept",
-    }
-}
-
-fn time(s: u64) -> String {
-    match s {
-        0..60 => format!("{s} s"),
-        60..3600 => format!("{} min", s / 60),
-        _ => format!("{} h {:02} min", s / 3600, s % 3600 / 60),
-    }
 }
 
 /// A closed pipe ends the watching quietly, never the build.

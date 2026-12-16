@@ -1,6 +1,7 @@
 //! Plumb: a desktop app for the why and what of a product (docs/v1-scope.md).
 //! `Plumb [PATH]` opens the repo at PATH, else the current folder if it has `intent/`.
 
+mod agents;
 mod app;
 mod designs;
 mod issues;

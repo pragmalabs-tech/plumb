@@ -89,15 +89,21 @@ impl Project {
         } = loaded;
 
         let (tx, rx) = async_channel::unbounded::<PathBuf>();
-        let watcher = notify::recommended_watcher(move |res: notify::Result<notify::Event>| {
-            if let Ok(ev) = res {
-                for p in ev.paths {
-                    let _ = tx.try_send(p);
+        // The watcher has a thread of its own, and gpui's tests fail when another thread wakes the
+        // app: a test that changes files says so itself.
+        let watcher = if cfg!(test) {
+            None
+        } else {
+            notify::recommended_watcher(move |res: notify::Result<notify::Event>| {
+                if let Ok(ev) = res {
+                    for p in ev.paths {
+                        let _ = tx.try_send(p);
+                    }
                 }
-            }
-        })
-        .and_then(|mut w| w.watch(&root, RecursiveMode::Recursive).map(|()| w))
-        .ok();
+            })
+            .and_then(|mut w| w.watch(&root, RecursiveMode::Recursive).map(|()| w))
+            .ok()
+        };
 
         let task = cx.spawn(async move |this, cx| {
             while let Ok(first) = rx.recv().await {

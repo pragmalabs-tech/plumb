@@ -10,10 +10,13 @@ use std::time::{Duration, Instant};
 use serde_json::{Value, json};
 
 use crate::agent::Agent;
+use crate::kit::Kit;
 use crate::proc::{self, Seen};
 
 pub struct Ask<'a> {
     pub agent: &'a Agent,
+    /// The repo's skills and servers it has.
+    pub kit: &'a Kit,
     /// Where it works. Its file tools and its commands can't write anywhere else.
     pub cwd: &'a Path,
     pub prompt: &'a str,
@@ -40,24 +43,39 @@ pub enum End {
 }
 
 impl Ask<'_> {
+    /// Claude Code's own tools it's offered. `Skill` is there when it has a skill to use it for.
+    fn tools(&self) -> Vec<&str> {
+        let own = self.agent.tools.iter().map(String::as_str);
+        own.filter(|t| *t != "Skill")
+            .chain((!self.kit.on.is_empty()).then_some("Skill"))
+            .collect()
+    }
+
     /// Only the agent's own tools are offered, only project settings are read (the owner's own
     /// plugins could add tools), and commands run in Claude Code's sandbox with no way out.
     fn args(&self) -> Vec<String> {
         let a = self.agent;
-        let edits = |t: &String| matches!(t.as_str(), "Edit" | "Write" | "NotebookEdit");
-        let reads = |t: &String| matches!(t.as_str(), "Read" | "Glob" | "Grep" | "LSP");
-        let mode = if a.tools.iter().any(edits) {
+        let tools = self.tools();
+        let edits = |t: &&str| matches!(*t, "Edit" | "Write" | "NotebookEdit");
+        let reads = |t: &&str| matches!(*t, "Read" | "Glob" | "Grep" | "LSP");
+        let mode = if tools.iter().any(edits) {
             "acceptEdits"
         } else {
             "dontAsk"
         };
-        let sandbox = json!({"sandbox": {
-            "enabled": true,
-            "failIfUnavailable": true,
-            "autoAllowBashIfSandboxed": true,
-            "allowUnsandboxedCommands": false,
-            "filesystem": {"allowWrite": a.writes},
-        }});
+        let off = self.kit.off.iter().map(|s| (s.clone(), json!("off")));
+        let settings = json!({
+            "sandbox": {
+                "enabled": true,
+                "failIfUnavailable": true,
+                "autoAllowBashIfSandboxed": true,
+                "allowUnsandboxedCommands": false,
+                "filesystem": {"allowWrite": a.writes},
+            },
+            // The repo's skills that are off, and the ones that come with Claude Code.
+            "skillOverrides": off.collect::<serde_json::Map<_, _>>(),
+            "disableBundledSkills": true,
+        });
         let mut v: Vec<String> = [
             "-p",
             "--output-format",
@@ -72,22 +90,27 @@ impl Ask<'_> {
             "--permission-mode",
             mode,
             "--tools",
-            &a.tools.join(","),
+            &tools.join(","),
             "--settings",
-            &sandbox.to_string(),
+            &settings.to_string(),
             "--json-schema",
             &self.answer.to_string(),
         ]
         .map(str::to_owned)
         .into();
         // Reading and editing inside the folder need no permission; outside it they get none.
-        let allow: Vec<&str> = a
-            .tools
+        // A skill is allowed by its name, so one that appears later isn't.
+        let allow: Vec<String> = tools
             .iter()
-            .filter(|t| !edits(t) && !reads(t))
-            .map(String::as_str)
+            .filter(|t| !edits(t) && !reads(t) && **t != "Skill")
+            .map(|t| (*t).to_owned())
+            .chain(self.kit.on.iter().map(|s| format!("Skill({s})")))
+            .chain(self.kit.server_tools())
             .collect();
+        let servers = &self.kit.servers;
+        let servers = (!servers.is_empty()).then(|| json!({ "mcpServers": servers }).to_string());
         for (flag, value) in [
+            ("--mcp-config", servers),
             ("--allowedTools", Some(allow.join(","))),
             ("--model", a.model.clone()),
             ("--resume", self.resume.map(str::to_owned)),
@@ -227,16 +250,34 @@ impl Heard {
         let v: Value = serde_json::from_str(line).ok()?;
         match (v["type"].as_str()?, v["subtype"].as_str()) {
             ("system", Some("init")) => {
-                // Proof that a tool that is off is off, from Claude Code itself (RUN-7).
-                let extra = v["tools"].as_array().into_iter().flatten().find(|t| {
-                    t.as_str().is_some_and(|t| {
-                        t != "StructuredOutput" && !ask.agent.tools.iter().any(|x| x == t)
-                    })
-                });
-                if let Some(t) = extra.and_then(Value::as_str) {
+                // Proof that what is off is off, from Claude Code itself (RUN-7, AGENTS-3,
+                // AGENTS-4).
+                let names = |k: &str| {
+                    let all = v[k].as_array().into_iter().flatten();
+                    all.filter_map(Value::as_str).collect::<Vec<_>>()
+                };
+                let (tools, servers) = (ask.tools(), ask.kit.server_tools());
+                let of_server = |t: &str| {
+                    // Claude Code's own two, for a server that has files to read.
+                    let shared = ["ListMcpResourcesTool", "ReadMcpResourceTool"].contains(&t);
+                    shared && !servers.is_empty()
+                        || servers.iter().any(|s| {
+                            t.strip_prefix(s.as_str())
+                                .is_some_and(|rest| rest.starts_with("__"))
+                        })
+                };
+                let tool = names("tools")
+                    .into_iter()
+                    .find(|t| *t != "StructuredOutput" && !tools.contains(t) && !of_server(t))
+                    .map(str::to_owned);
+                let skill = names("skills")
+                    .into_iter()
+                    .find(|s| ask.kit.off.iter().any(|x| x == s))
+                    .map(|s| format!("the skill {s}"));
+                if let Some(extra) = tool.or(skill) {
                     let who = &ask.agent.job;
                     return Some(End::Broke(format!(
-                        "Claude Code gave the {who} {t}, which is off"
+                        "Claude Code gave the {who} {extra}, which is off"
                     )));
                 }
                 if let Some(s) = v["session_id"].as_str() {

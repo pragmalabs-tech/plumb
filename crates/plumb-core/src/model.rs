@@ -131,6 +131,13 @@ pub struct AgentData {
     /// Folders outside its copy of the repo that its commands may write to.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub writes: Vec<String>,
+    /// The repo's skills it has, by folder name (AGENTS-3). None when the file doesn't say:
+    /// then it has all of them if `Skill` is in its tools, and none otherwise.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub skills: Option<Vec<String>>,
+    /// The servers in `.mcp.json` that it can use (AGENTS-4).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub servers: Vec<String>,
     /// The time limit for one feature.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub seconds: Option<u64>,
