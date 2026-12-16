@@ -1,6 +1,6 @@
 //! Intent → plumb-ui: the only place that knows both (architecture §7, RULE-UI-APART).
 
-use plumb_core::model::{NodeData, SpecData};
+use plumb_core::model::{NodeData, SpecData, Stage};
 use plumb_core::{Graph, Node, NodeKind};
 use plumb_ui::Tone;
 
@@ -12,6 +12,16 @@ pub fn tone(status: &str) -> Tone {
         "built" => Tone::Built,
         "live" => Tone::Live,
         _ => Tone::Neutral,
+    }
+}
+
+/// The colour of a column on the board: waiting, agreed, in an agent's hands, done.
+pub fn stage_tone(s: Stage) -> Tone {
+    match s {
+        Stage::Idea | Stage::Discussion => Tone::Idea,
+        Stage::Decided | Stage::Ready => Tone::Agreed,
+        Stage::Executing | Stage::Checking | Stage::Accept => Tone::Built,
+        Stage::Done => Tone::Live,
     }
 }
 

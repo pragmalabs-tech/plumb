@@ -66,6 +66,7 @@ pub enum View {
     Tree,
     Issues,
     Designs,
+    Board,
     Agents,
 }
 
@@ -174,6 +175,7 @@ pub struct Plumb {
     pub selected_issue: Option<usize>,
     pub fix: Option<crate::issues::FixDraft>,
     pub agents: crate::agents::Agents,
+    pub board: crate::board::Board,
     pub terminals: crate::terminal::Terminals,
     pub flash_task: Option<Task<()>>,
     /// The code block whose Copy was just clicked, `(path, block)`, and the task that
@@ -227,6 +229,7 @@ impl Plumb {
             selected_issue: None,
             fix: None,
             agents: Default::default(),
+            board: Default::default(),
             terminals: crate::terminal::Terminals::default(),
             flash_task: None,
             tick: None,
@@ -294,9 +297,8 @@ impl Plumb {
         window.set_window_title(&format!("{} — Plumb", project.read(cx).name()));
         self.project = Some(project);
         self.agents = Default::default();
-        if self.view == View::Agents {
-            self.watch_agents(cx);
-        }
+        self.board = Default::default();
+        self.watch_view(cx);
         self.tabs.clear();
         self.error = None;
         // Shells of the previous repo end with it.
@@ -371,7 +373,19 @@ impl Plumb {
         }
         self.sync_terminal_ids(cx);
         self.reload_previews(cx);
+        if self.view == View::Board {
+            self.watch_board(cx);
+        }
         cx.notify();
+    }
+
+    /// The views that show the runs look at them for as long as they're open.
+    fn watch_view(&mut self, cx: &mut Context<Self>) {
+        match self.view {
+            View::Agents => self.watch_agents(cx),
+            View::Board => self.watch_board(cx),
+            _ => {}
+        }
     }
 
     // ---- navigation (nav.rs in architecture §8.2) ----
@@ -610,7 +624,7 @@ impl Plumb {
                     format!("{}:{}", i.file, i.pos.line),
                 ))
             }
-            View::Designs | View::Agents => None,
+            View::Designs | View::Board | View::Agents => None,
         }
     }
 
@@ -644,9 +658,7 @@ impl Plumb {
         if self.dock_tab == DockTab::Panel {
             self.dock_open = true;
         }
-        if view == View::Agents {
-            self.watch_agents(cx);
-        }
+        self.watch_view(cx);
         cx.notify();
     }
 
@@ -727,7 +739,7 @@ impl Render for Plumb {
                 .min_h_0()
                 .child(self.render_project_panel(window, cx))
                 .child(self.render_main(window, cx))
-                .when(self.dock_open, |d| d.child(self.render_dock(window, cx)))
+                .when(self.dock_shows(), |d| d.child(self.render_dock(window, cx)))
                 .into_any_element()
         } else {
             self.render_welcome(cx).into_any_element()

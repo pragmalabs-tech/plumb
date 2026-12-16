@@ -5,7 +5,8 @@ use gpui_kit::*;
 use plumb_ui::tokens::{Tone, color, size as sz};
 use plumb_ui::{
     Button, Chip, HoverCard, Look, Pill, RichText, Row, Segment, Segmented, Span, TabItem,
-    TabStrip, TextBase, caption, id_label, mono, status_bar, theme, title_bar, title_bar_control,
+    TabStrip, TextBase, board, caption, id_label, mono, status_bar, theme, title_bar,
+    title_bar_control,
 };
 
 /// Two runs of selectable text share the window's selection (READ-12).
@@ -332,6 +333,38 @@ impl Render for Gallery {
                                     plumb_ui::Check::new("c4", "release", false)
                                         .note("Cut a release. Use when asked to ship."),
                                 ),
+                        ),
+                    )
+                    .child(
+                        section("Board", cx).child(
+                            div()
+                                .flex()
+                                .gap(px(8.))
+                                .w(px(460.))
+                                .h(px(230.))
+                                .child(
+                                    board::Column::new("Ready", Tone::Agreed, 1).child(
+                                        board::Card::new("SIGNUP", "Sign in", "Next to build"),
+                                    ),
+                                )
+                                .child(
+                                    board::Column::new("Executing", Tone::Built, 5)
+                                        .child(board::Card::new(
+                                            "CHECKOUT",
+                                            "Checkout",
+                                            "Building · Edit cart.ts · 12 min",
+                                        ))
+                                        .child(
+                                            board::Card::new(
+                                                "RETRY",
+                                                "Retry failed cards",
+                                                "Asks you: How many times?",
+                                            )
+                                            .warn(true),
+                                        )
+                                        .more("… more", |_, _, _| {}),
+                                )
+                                .child(board::Column::new("Checking", Tone::Built, 0)),
                         ),
                     )
                     .child(

@@ -47,7 +47,7 @@ struct Seen {
     now: Vec<(&'static str, Doing)>,
 }
 
-fn open(root: &Path) -> Result<Store, String> {
+pub(crate) fn open(root: &Path) -> Result<Store, String> {
     // A test never reads or writes the person's own runs.
     if cfg!(test) {
         return Store::open_in(root, &root.with_extension("state"));
@@ -423,17 +423,10 @@ fn doing(d: &Doing) -> String {
 mod tests {
     // By name: all of gpui's would bring its own `test` with it.
     use super::{LOOK, Plumb, View, facts, open};
+    use crate::testing::{self, app, git, run, settle};
     use gpui_kit::{Entity, Modifiers, TestAppContext, VisualTestContext, px};
-    use plumb_run::{Phase, Question, Run, State};
+    use plumb_run::{Phase, Question, State};
     use std::path::{Path, PathBuf};
-
-    fn git(root: &Path, args: &[&str]) -> String {
-        let mut git = std::process::Command::new("git");
-        let out = git.arg("-C").arg(root).args(args).output().unwrap();
-        let said = String::from_utf8_lossy(&out.stderr);
-        assert!(out.status.success(), "git {args:?}: {said}");
-        String::from_utf8_lossy(&out.stdout).into_owned()
-    }
 
     const FILE: &str = "intent/agents/b.md";
     const FILES: [(&str, &str); 4] = [
@@ -455,47 +448,9 @@ mod tests {
         ),
     ];
 
-    /// A repo with a Builder, two skills and a server, committed on `main`.
+    /// A repo with a Builder, two skills and a server.
     fn repo(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("plumb-agents-{name}"));
-        let _ = std::fs::remove_dir_all(&dir);
-        let root = dir.join("repo");
-        for (path, text) in FILES {
-            let p = root.join(path);
-            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
-            std::fs::write(p, text).unwrap();
-        }
-        let root = root.canonicalize().unwrap();
-        git(&root, &["init", "-q", "--template=", "-b", "main"]);
-        git(&root, &["config", "user.name", "Owner"]);
-        git(&root, &["config", "user.email", "owner@example.com"]);
-        git(&root, &["add", "-A"]);
-        git(&root, &["commit", "-q", "-m", "Start"]);
-        root
-    }
-
-    /// The app itself on that repo, with Agents open.
-    fn app<'a>(
-        root: &Path,
-        cx: &'a mut TestAppContext,
-    ) -> (Entity<Plumb>, &'a mut VisualTestContext) {
-        cx.update(|cx| {
-            gpui_kit::init(cx);
-            plumb_ui::theme::init(cx);
-        });
-        let root = root.to_owned();
-        let (app, cx) = cx.add_window_view(|w, cx| Plumb::new(Some(root), w, cx));
-        app.update(cx, |app, cx| app.set_view(View::Agents, cx));
-        settle(cx);
-        (app, cx)
-    }
-
-    fn settle(cx: &mut VisualTestContext) {
-        cx.run_until_parked();
-        cx.update(|w, cx| {
-            w.refresh();
-            let _ = w.draw(cx);
-        });
+        testing::repo(&format!("agents-{name}"), &FILES)
     }
 
     fn click(cx: &mut VisualTestContext, what: &'static str) {
@@ -527,7 +482,7 @@ mod tests {
     #[gpui_kit::test]
     fn agents_are_listed(cx: &mut TestAppContext) {
         let root = repo("listed");
-        let (app, cx) = app(&root, cx);
+        let (app, cx) = app(&root, View::Agents, cx);
         for row in ["agent-builder", "agent-validator", "agent-master"] {
             assert!(cx.debug_bounds(row).is_some(), "{row}");
         }
@@ -545,26 +500,7 @@ mod tests {
         );
 
         // A run that changes while the screen is open is on it a second later.
-        let run = Run {
-            feature: "CART".into(),
-            title: "Cart".into(),
-            n: 1,
-            named: false,
-            phase: Phase::Build,
-            state: State::Asks(Question::default()),
-            step: String::new(),
-            base: String::new(),
-            started: 0,
-            worked: 125,
-            since: None,
-            heard: 0,
-            limit_from: 0,
-            session: None,
-            tell: vec![],
-            words: vec![],
-            checked: String::new(),
-            tries: vec![],
-        };
+        let run = run("CART", Phase::Build, State::Asks(Question::default()));
         open(&root).unwrap().save(&run).unwrap();
         cx.executor().advance_clock(LOOK);
         settle(cx);
@@ -582,7 +518,7 @@ mod tests {
     #[gpui_kit::test]
     fn set_up_an_agent(cx: &mut TestAppContext) {
         let root = repo("set-up");
-        let (app, cx) = app(&root, cx);
+        let (app, cx) = app(&root, View::Agents, cx);
         click(cx, "tool-WebSearch");
         assert_eq!(
             last_change(&root),
@@ -618,7 +554,7 @@ mod tests {
     #[gpui_kit::test]
     fn skills_are_per_agent(cx: &mut TestAppContext) {
         let root = repo("skills");
-        let (app, cx) = app(&root, cx);
+        let (app, cx) = app(&root, View::Agents, cx);
         // Each skill is on the Set up tab, with what it does written in its row.
         for (skill, about) in [
             ("skill-release", "skill-release: Cut a release."),
@@ -646,7 +582,7 @@ mod tests {
     #[gpui_kit::test]
     fn servers_are_per_agent(cx: &mut TestAppContext) {
         let root = repo("servers");
-        let (app, cx) = app(&root, cx);
+        let (app, cx) = app(&root, View::Agents, cx);
         for i in 0..3 {
             assert_eq!(shown(&app, cx, i, "Servers"), NONE);
         }

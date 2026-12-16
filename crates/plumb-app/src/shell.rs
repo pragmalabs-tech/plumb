@@ -40,6 +40,7 @@ impl Plumb {
             View::Tree => 1,
             View::Issues => 2,
             View::Designs => 3,
+            View::Board => 4,
             View::Agents => 5,
         };
         let has_project = self.project.is_some();
@@ -56,7 +57,7 @@ impl Plumb {
                             Segment::new("Tree"),
                             Segment::new("Issues").badge(issues.to_string()),
                             Segment::new("Designs"),
-                            Segment::new("Board").disabled("Later: not in v1"),
+                            Segment::new("Board"),
                             Segment::new("Agents"),
                         ],
                         selected,
@@ -67,6 +68,7 @@ impl Plumb {
                             1 => Some(View::Tree),
                             2 => Some(View::Issues),
                             3 => Some(View::Designs),
+                            4 => Some(View::Board),
                             5 => Some(View::Agents),
                             _ => None,
                         };
@@ -78,7 +80,7 @@ impl Plumb {
             })
             .child(div().flex_1())
             .when(has_project, |d| {
-                let on = self.dock_open;
+                let on = self.dock_shows();
                 d.child(title_bar_control(
                     Button::new("terminal-toggle", "Terminal")
                         .keys("⌃`")
@@ -87,8 +89,12 @@ impl Plumb {
                         } else {
                             plumb_ui::ButtonKind::Ghost
                         })
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.dock_open = !this.dock_open;
+                        .on_click(cx.listener(|this, _, w, cx| {
+                            this.dock_open = !this.dock_shows();
+                            if this.dock_open && this.view == View::Board {
+                                this.dock_tab = DockTab::Terminal;
+                                this.ensure_terminal(w, cx);
+                            }
                             cx.notify();
                         })),
                 ))
@@ -300,6 +306,7 @@ impl Plumb {
             View::Tree => self.render_tree(window, cx).into_any_element(),
             View::Issues => self.render_issues(window, cx).into_any_element(),
             View::Designs => self.render_designs(window, cx),
+            View::Board => self.render_board(cx),
             View::Agents => self.render_agents(cx),
         };
         div()
@@ -421,14 +428,21 @@ impl Plumb {
         let t = theme(cx).clone();
         let mode = self.tabs.get(self.active).map(|t| t.mode);
         let panel = match (self.view, mode) {
-            (View::Read, Some(Mode::Source)) => "Intent",
-            (View::Read, _) => "Links",
-            (View::Tree, _) => "Selected",
-            (View::Issues, _) => "Fix with Claude",
-            (View::Designs, _) => "Design",
-            (View::Agents, _) => "Set up",
+            (View::Read, Some(Mode::Source)) => Some("Intent"),
+            (View::Read, _) => Some("Links"),
+            (View::Tree, _) => Some("Selected"),
+            (View::Issues, _) => Some("Fix with Claude"),
+            (View::Designs, _) => Some("Design"),
+            (View::Board, _) => None,
+            (View::Agents, _) => Some("Set up"),
         };
-        let active = usize::from(self.dock_tab == DockTab::Terminal);
+        // Where the terminal's tab is.
+        let terminal = usize::from(panel.is_some());
+        let active = match self.dock_tab {
+            DockTab::Panel => 0,
+            DockTab::Terminal => terminal,
+        };
+        let tabs = panel.into_iter().chain(["Terminal"]).map(TabItem::new);
         let this = cx.entity().downgrade();
         let body = match self.dock_tab {
             DockTab::Panel => match (self.view, mode) {
@@ -439,6 +453,7 @@ impl Plumb {
                 (View::Tree, _) => self.render_selected_panel(window, cx).into_any_element(),
                 (View::Issues, _) => self.render_fix_panel(window, cx).into_any_element(),
                 (View::Designs, _) => self.render_design_panel(window, cx),
+                (View::Board, _) => div().into_any_element(),
                 (View::Agents, _) => self.render_agent_panel(cx),
             },
             DockTab::Terminal => self.render_terminals(window, cx).into_any_element(),
@@ -471,26 +486,29 @@ impl Plumb {
                     ),
             )
             .child(
-                TabStrip::new(
-                    "dock-tabs",
-                    vec![TabItem::new(panel), TabItem::new("Terminal")],
-                    Some(active),
-                )
-                .on_select(move |i, w, cx| {
-                    let _ = this.update(cx, |this, cx| {
-                        this.dock_tab = if i == 0 {
-                            DockTab::Panel
-                        } else {
-                            DockTab::Terminal
-                        };
-                        if this.dock_tab == DockTab::Terminal {
-                            this.ensure_terminal(w, cx);
-                        }
-                        cx.notify();
-                    });
-                }),
+                TabStrip::new("dock-tabs", tabs.collect(), Some(active)).on_select(
+                    move |i, w, cx| {
+                        let _ = this.update(cx, |this, cx| {
+                            this.dock_tab = if i < terminal {
+                                DockTab::Panel
+                            } else {
+                                DockTab::Terminal
+                            };
+                            if this.dock_tab == DockTab::Terminal {
+                                this.ensure_terminal(w, cx);
+                            }
+                            cx.notify();
+                        });
+                    },
+                ),
             )
             .child(div().flex().flex_col().flex_1().min_h_0().child(body))
+    }
+
+    /// Whether the dock is on screen. The Board has no panel of its own, and its columns need
+    /// the room, so there only the terminal opens it.
+    pub fn dock_shows(&self) -> bool {
+        self.dock_open && (self.view != View::Board || self.dock_tab == DockTab::Terminal)
     }
 
     /// The dock's width now: what the person dragged to, kept within half the window as it
