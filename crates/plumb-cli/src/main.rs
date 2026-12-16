@@ -29,6 +29,7 @@ Usage:
                                   the one named, in its own copy of the repo
   plumb runs    [PATH]            each run: its step, its time, and what it needs
   plumb stop    [FEATURE] [PATH]  end a run and keep its branch
+  plumb lift    <FEATURE> [PATH]  lift the Master's hold on a feature
   plumb check   [ID] [PATH]       run the checks of a spec, a feature or everything:
                                   each spec's result, with its proof
   plumb answer  <FEATURE> <WORDS> [PATH]
@@ -95,6 +96,10 @@ enum Cmd {
     },
     Stop {
         feature: Option<String>,
+        path: PathBuf,
+    },
+    Lift {
+        feature: String,
         path: PathBuf,
     },
     Check {
@@ -239,6 +244,10 @@ fn parse_args() -> Result<Cmd, String> {
             let (feature, path) = id_and_path(arg("").ok(), arg("").ok());
             Cmd::Stop { feature, path }
         }
+        Some("lift") => Cmd::Lift {
+            feature: arg("FEATURE")?,
+            path: path(arg("").ok()),
+        },
         Some("check") => {
             let (id, path) = id_and_path(arg("").ok(), arg("").ok());
             Cmd::Check { id, path }
@@ -360,7 +369,7 @@ fn run(cmd: Cmd) -> Result<ExitCode, String> {
         }
         Cmd::Show { id, path } => {
             let ws = open(&path)?;
-            let g = &factory::with_runs(ws.graph(), &path);
+            let g = &factory::with_runs(ws.graph(), &path)?;
             let node = g.node(&id).ok_or(format!("no node {id}"))?;
             w(print_show(&mut out, g, node))?;
             Ok(ExitCode::SUCCESS)
@@ -381,7 +390,7 @@ fn run(cmd: Cmd) -> Result<ExitCode, String> {
         }
         Cmd::Next { path } => {
             let ws = open(&path)?;
-            let n = plumb_core::stage::next(&factory::with_runs(ws.graph(), &path));
+            let n = plumb_core::stage::next(&factory::with_runs(ws.graph(), &path)?);
             w(write!(out, "{}", plumb_core::stage::to_text(&n)))?;
             Ok(ExitCode::SUCCESS)
         }
@@ -399,6 +408,10 @@ fn run(cmd: Cmd) -> Result<ExitCode, String> {
         }
         Cmd::Stop { feature, path } => {
             factory::stop(&mut out, feature.as_deref(), &path)?;
+            Ok(ExitCode::SUCCESS)
+        }
+        Cmd::Lift { feature, path } => {
+            factory::lift(&mut out, &feature, &path)?;
             Ok(ExitCode::SUCCESS)
         }
         Cmd::Check { id, path } => {

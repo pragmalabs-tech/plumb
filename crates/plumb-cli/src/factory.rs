@@ -1,4 +1,5 @@
-//! The factory's commands: run, runs, stop and answer (intent/features/run.md).
+//! The factory's commands: run, runs, stop, answer, accept and lift
+//! (intent/features/run.md).
 
 use std::io::Write;
 use std::path::Path;
@@ -108,6 +109,17 @@ pub fn stop(out: &mut dyn Write, feature: Option<&str>, path: &Path) -> Result<(
     say(out, &run, &store)
 }
 
+/// Lifts the Master's hold (MASTER-1). It starts nothing.
+pub fn lift(out: &mut dyn Write, feature: &str, path: &Path) -> Result<(), String> {
+    let why = plumb_run::lift(&Store::open(path)?, feature)?;
+    line(
+        out,
+        &format!(
+            "{feature} is no longer held. The Master's reason was: {why}\n`plumb next` shows its place."
+        ),
+    )
+}
+
 pub fn runs(out: &mut dyn Write, path: &Path) -> Result<(), String> {
     let store = Store::open(path)?;
     let runs = store.all();
@@ -135,6 +147,15 @@ fn watch(out: &mut dyn Write, store: &Store, mut s: Started) -> Result<bool, Str
     loop {
         let ended = s.worker.try_wait().map_err(|e| e.to_string())?.is_some();
         let run = store.load(&s.run.name())?;
+        if let State::Held {
+            then: Some(then), ..
+        } = &run.state
+        {
+            say(out, &run, store)?;
+            s.run = store.load(then)?;
+            line(out, &format!("{} starts: {}", s.run.feature, s.run.title))?;
+            continue;
+        }
         if run.step != last && !ended {
             line(out, &format!("  {}", run.step))?;
             last.clone_from(&run.step);
@@ -143,6 +164,9 @@ fn watch(out: &mut dyn Write, store: &Store, mut s: Started) -> Result<bool, Str
             // `plumb stop` holds the lock until it has written how the run ended.
             let _lock = store.lock()?;
             let run = store.load(&s.run.name())?;
+            if matches!(run.state, State::Held { then: Some(_), .. }) {
+                continue;
+            }
             say(out, &run, store)?;
             return Ok(run.state == State::Waiting);
         }
@@ -173,6 +197,10 @@ fn say(out: &mut dyn Write, r: &Run, store: &Store) -> Result<(), String> {
                 "{}\nSuggested: {}\n`plumb answer {id} \"…\"` goes on.",
                 q.question, q.suggestion
             ),
+        ),
+        State::Stopped if !r.is_begun() => (
+            "Stopped while the Master looked".into(),
+            format!("Nothing was begun. `plumb run {id}` starts over."),
         ),
         State::Stopped => (
             "Stopped".into(),
@@ -210,6 +238,13 @@ fn say(out: &mut dyn Write, r: &Run, store: &Store) -> Result<(), String> {
                 "{}`plumb accept {id}` shows the proof and merges it; `plumb send-back {id} \"…\"` says what should be different.",
                 r.tries.last().map(|t| results(t)).unwrap_or_default()
             ),
+        ),
+        State::Held { why, .. } => (
+            "Held by the Master".into(),
+            match store.holds()?.get(id) {
+                Some(h) if !h.lifted => format!("{why}\n`plumb lift {id}` lifts the hold."),
+                _ => format!("{why}\nThe hold was lifted."),
+            },
         ),
         State::Merged { commit } => (format!("Accepted as {commit}"), String::new()),
     };
@@ -270,18 +305,19 @@ pub fn check(out: &mut dyn Write, id: Option<&str>, path: &Path) -> Result<bool,
     Ok(failed == 0)
 }
 
-/// The graph with the stage of every open run in it (VERIFY-4). A folder that isn't the top of
-/// a git repo has no runs.
-pub fn with_runs(g: &Graph, path: &Path) -> Graph {
+/// The graph with the Master's holds (MASTER-1) and the stage of every open run in it
+/// (VERIFY-4). A folder that isn't the top of a git repo has neither.
+pub fn with_runs(g: &Graph, path: &Path) -> Result<Graph, String> {
     let mut g = g.clone();
     if let Ok(store) = Store::open(path) {
-        plumb_core::stage::with_runs(&mut g, &store.stages());
+        store.overlay(&mut g)?;
     }
-    g
+    Ok(g)
 }
 
 fn doing(p: Phase) -> &'static str {
     match p {
+        Phase::Master => "The Master looks",
         Phase::Build => "Building",
         Phase::Check => "Checking",
         Phase::Accept => "Accept",

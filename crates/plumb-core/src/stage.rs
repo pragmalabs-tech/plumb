@@ -121,6 +121,25 @@ pub(crate) fn fill(nodes: &mut [Node], edges: &[Edge], issues: &[Issue], statuse
     }
 }
 
+/// Who a held feature waits for. Not written like an ID, so no feature can have this name.
+pub const MASTER: &str = "the Master";
+
+/// Puts the Master's holds, each with its reason, over what the files say (MASTER-1). A hold
+/// only ever takes Ready away: no other stage changes, so nothing here can start a feature.
+pub fn with_holds(g: &mut Graph, holds: &BTreeMap<String, String>) {
+    for n in &mut g.nodes {
+        if let (NodeData::Feature(f), Some(why)) = (&mut n.data, holds.get(&*n.id))
+            && f.stage == Stage::Ready
+        {
+            f.stage = Stage::Decided;
+            f.waits_for = vec![Wait {
+                id: MASTER.into(),
+                why: why.clone(),
+            }];
+        }
+    }
+}
+
 /// Puts the stage of each open run over what the files say (VERIFY-4). A feature that has gone
 /// back to discussion, or is done, stays what it is.
 pub fn with_runs(g: &mut Graph, runs: &BTreeMap<String, Stage>) {
@@ -292,6 +311,9 @@ pub fn to_text(n: &Next) -> String {
         }
         for x in &w.waits_for {
             let _ = writeln!(out, "     {}: {}", x.id, x.why);
+            if &*x.id == MASTER {
+                let _ = writeln!(out, "     `plumb lift {}` lifts the hold", w.id);
+            }
         }
     }
     out

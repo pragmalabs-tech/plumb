@@ -1,7 +1,8 @@
 //! What each agent is told.
 
-use plumb_core::Workspace;
-use plumb_core::model::{Node, NodeData};
+use plumb_core::model::{Node, NodeData, Stage};
+use plumb_core::stage::Ready;
+use plumb_core::{Graph, Workspace};
 use serde_json::{Value, json};
 
 use crate::agent::Agent;
@@ -78,6 +79,78 @@ End with outcome `done` when every spec is true and committed, or `question`.
         p += "\n";
     }
     p
+}
+
+/// The Master is told what Plumb would build and what else is going on. It reads the rest.
+pub fn master(ws: &Workspace, g: &Graph, look: &[Ready], agent: &Agent) -> String {
+    let file = |id: &str| g.node(id).map_or("", |n| &*n.file);
+    let mut p = format!(
+        "You are the Master. Plumb is about to build the features below, one at a time, in this order. Its own rules have passed: the specs are agreed, and everything each feature needs is done. Say for each one whether to clear it or hold it.
+
+# Ready, in order
+
+{}
+",
+        look.iter()
+            .enumerate()
+            .map(|(i, r)| format!("{}. {}, “{}”: `{}`\n", i + 1, r.id, r.title, file(&r.id)))
+            .collect::<String>()
+    );
+    let others: String = g
+        .nodes
+        .iter()
+        .filter(|n| !look.iter().any(|r| r.id == n.id))
+        .filter_map(|n| {
+            let NodeData::Feature(f) = &n.data else {
+                return None;
+            };
+            let name = format!("- {}, {}: `{}`", n.id, f.stage.as_str(), n.file);
+            let waits = f
+                .waits_for
+                .iter()
+                .map(|w| format!("\n  {}: {}", w.id, w.why));
+            (f.stage != Stage::Done).then(|| format!("{name}{}\n", waits.collect::<String>()))
+        })
+        .collect();
+    if !others.is_empty() {
+        p += &format!("# Not finished, and not for you to judge\n\n{others}\n");
+    }
+    p += &format!(
+        "# How you judge
+
+- Read the file of each ready feature, the specs it touches, and `{root}/vision.md`. You are in a copy of the repo.
+- Hold a feature only for what Plumb's rules can't see: it changes the same screen or the same thing as another unfinished feature, another one makes it pointless, or building it now works against the vision.
+- When two are in each other's way, hold only the one that should wait.
+- A hold stays until the owner lifts it, so don't hold for a doubt, for style, or for how it will be built.
+- You can only hold. Clearing a feature that isn't in the first list changes nothing.
+- `why` is one or two plain sentences for the owner. For a hold, name the other feature or the part of the vision, and what would go wrong.
+",
+        root = ws.config().root
+    );
+    if !agent.says.is_empty() {
+        p += &format!("\n# From this repo\n\n{}\n", agent.says);
+    }
+    p
+}
+
+pub fn master_answer() -> Value {
+    json!({
+        "type": "object",
+        "properties": {
+            "features": {"type": "array", "items": {
+                "type": "object",
+                "properties": {
+                    "id": {"type": "string"},
+                    "clear": {"type": "boolean", "description": "false holds it"},
+                    "why": {"type": "string"}
+                },
+                "required": ["id", "clear", "why"],
+                "additionalProperties": false
+            }}
+        },
+        "required": ["features"],
+        "additionalProperties": false
+    })
 }
 
 /// The Validator is told the specs, the change and the results. Not who built it, what they
