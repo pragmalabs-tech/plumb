@@ -1297,6 +1297,12 @@ fn agents_are_listed() {
             ("builder", "haiku", "Read Bash".to_owned(), 45),
             ("validator", "default", "Read Glob Grep".to_owned(), 120),
             ("master", "default", "Read Glob Grep".to_owned(), 120),
+            (
+                "shaper",
+                "default",
+                "Read Edit Write Glob Grep".to_owned(),
+                120
+            ),
         ]
     );
 

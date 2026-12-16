@@ -2,8 +2,8 @@
 //! says what happens now (BOARD-1..3).
 //!
 //! `plumb-run` works the board out from the same files as `plumb show`. This looks again twice a
-//! second, so a card moves by itself; nothing a person does here moves one. A click on a feature's
-//! card opens its page beside the board (PAGE-1).
+//! second, so a card moves by itself; nothing a person does here moves one. A click on a card
+//! opens its page beside the board (PAGE-1).
 
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -143,7 +143,7 @@ type Seen = (
 fn look(
     root: &Path,
     store: Option<Arc<Store>>,
-    g: &Graph,
+    (g, files): (&Graph, u64),
     open: Option<&Id>,
     had: Option<&page::Seen>,
 ) -> Seen {
@@ -152,7 +152,9 @@ fn look(
     let s = store.as_deref();
     let live = |r: &Run| s.is_some_and(|s| is_live(s, r));
     let columns = board::board(g.clone(), s, live);
-    let page = open.zip(s).map(|(id, s)| page::look(s, id, live, had));
+    let page = open
+        .zip(s)
+        .map(|(id, s)| page::look(s, id, (g, files), live, had));
     // A page that can't be read says why where the board does.
     let (columns, page) = match page.transpose() {
         Ok(page) => (columns, page),
@@ -178,14 +180,16 @@ impl Plumb {
                         }
                     };
                     let page = (this.page.open.clone(), this.page.seen());
-                    Some((p.root.clone(), b.store.clone(), graph, page))
+                    Some((p.root.clone(), b.store.clone(), (graph, p.generation), page))
                 });
-                let Ok(Some((root, store, graph, (id, had)))) = asked else {
+                let Ok(Some((root, store, (graph, files), (id, had)))) = asked else {
                     return;
                 };
                 let seen = cx
                     .background_executor()
-                    .spawn(async move { look(&root, store, &graph, id.as_ref(), had.as_deref()) })
+                    .spawn(async move {
+                        look(&root, store, (&graph, files), id.as_ref(), had.as_deref())
+                    })
                     .await;
                 let open = this.update(cx, |this, cx| {
                     this.board_seen(seen, cx);
@@ -266,7 +270,7 @@ impl Plumb {
                     ui::Card::new(c.id.to_string(), FEATURE, c.title.clone(), c.says.clone())
                         .call(turn(stage, c.asks) == Turn::Yours)
                         .chosen(self.page.open.as_ref() == Some(&c.id))
-                        .when(self.is_feature(&c.id, cx), |card| {
+                        .when(self.has_page(&c.id, cx), |card| {
                             let id = c.id.clone();
                             card.on_click(
                                 cx.listener(move |this, _, w, cx| this.open_page(&id, w, cx)),

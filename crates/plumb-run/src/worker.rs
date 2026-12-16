@@ -9,7 +9,7 @@ use crate::check::Outcome;
 use crate::claude::{Ask, End, News};
 use crate::kit::{self, Kit};
 use crate::store::{Phase, Question, Run, State, Store, now};
-use crate::{agent, check, git, goalposts, master, prompt};
+use crate::{agent, check, git, goalposts, master, prompt, shape};
 
 /// Works on a run until the owner is needed. Every way out is written in the run's record.
 pub fn work(store: &Store, name: &str) -> Result<(), String> {
@@ -18,7 +18,7 @@ pub fn work(store: &Store, name: &str) -> Result<(), String> {
         run.rest(State::Broke { why }, 0);
     }
     // The branch is kept in the owner's repo however it went, so nothing is lost with the copy.
-    if run.is_begun()
+    if !matches!(run.phase, Phase::Master | Phase::Shape)
         && let Err(e) = git::publish(&store.repo, &store.copy(&run.feature), &run.branch())
     {
         run.step = format!("The branch isn't in your repo yet: {e}");
@@ -33,6 +33,7 @@ fn steps(store: &Store, run: &mut Run) -> Result<(), String> {
             Phase::Build => build(store, run)?,
             Phase::Check => check(store, run)?,
             Phase::Accept => run.rest(State::Waiting, 0),
+            Phase::Shape => shape::turn(store, run)?,
         }
     }
     Ok(())
@@ -186,10 +187,10 @@ pub(crate) fn ask(
     prompt: impl Fn(&Run) -> String,
 ) -> Result<Option<Value>, String> {
     let dir = store.dir(run);
-    let kit = Kit::new(agent, &store.copy(&run.feature), &run.base, cwd)?;
-    // Only the Builder goes on with its session and hears what happened to it. The Validator
-    // starts with a clear head each time.
-    let builder = agent.job == "builder";
+    let kit = Kit::new(agent, &store.copy_of(run), &run.base, cwd)?;
+    // The Builder and the Shaper go on with their session and hear what happened to it. The
+    // Validator starts with a clear head each time.
+    let goes_on = matches!(&*agent.job, "builder" | "shaper");
     let mut broke = 0;
     loop {
         let used = run.worked.saturating_sub(run.limit_from);
@@ -204,7 +205,7 @@ pub(crate) fn ask(
         run.heard = now();
         store.save(run)?;
 
-        let session = run.session.clone().filter(|_| builder);
+        let session = run.session.clone().filter(|_| goes_on);
         let mut heard = false;
         let text = prompt(run);
         let end = Ask {
@@ -221,7 +222,7 @@ pub(crate) fn ask(
             match news {
                 News::Session(s) => {
                     heard = true;
-                    if builder {
+                    if goes_on {
                         run.session = Some(s);
                     }
                 }
@@ -236,7 +237,7 @@ pub(crate) fn ask(
         run.rest(State::Working, began.elapsed().as_secs());
         match end {
             End::Answer(v) => {
-                if builder {
+                if goes_on {
                     run.tell.clear();
                 }
                 return Ok(Some(v));
@@ -253,7 +254,7 @@ pub(crate) fn ask(
                 while now() < until {
                     std::thread::sleep(Duration::from_millis(500));
                 }
-                if builder {
+                if goes_on {
                     let why = "You were paused by the plan's usage limit, which has reset.";
                     run.tell.push(why.into());
                 }
@@ -265,7 +266,7 @@ pub(crate) fn ask(
                     return Ok(None);
                 }
                 // A session that can't be opened again is left behind; the work is in the copy.
-                if builder {
+                if goes_on {
                     if !heard {
                         run.session = None;
                     }

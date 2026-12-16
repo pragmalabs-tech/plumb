@@ -62,7 +62,8 @@ pub fn turn_tone(t: Turn) -> Tone {
 pub fn who(s: Stage) -> &'static str {
     match s {
         Stage::Idea => "Nobody yet",
-        Stage::Discussion | Stage::Accept => "You",
+        Stage::Discussion => "You and Shaper",
+        Stage::Accept => "You",
         Stage::Decided => "Master holds it",
         Stage::Ready => "Builder can pick it",
         Stage::Executing => "Builder",

@@ -5,8 +5,9 @@ use std::rc::Rc;
 
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    App, ClickEvent, Div, ElementId, FontWeight, InteractiveElement, IntoElement, ParentElement,
-    RenderOnce, SharedString, StatefulInteractiveElement, Styled, Window, div, px, relative,
+    App, ClickEvent, Div, ElementId, FontWeight, HighlightStyle, InteractiveElement, IntoElement,
+    ParentElement, RenderOnce, SharedString, StatefulInteractiveElement, StrikethroughStyle,
+    Styled, StyledText, Window, div, px, relative,
 };
 
 use crate::OnClick;
@@ -35,6 +36,53 @@ pub fn ask_box(title: impl Into<SharedString>, cx: &App) -> Div {
         .border_color(theme(cx).warn)
         .rounded(px(size::BUTTON_RADIUS))
         .child(part_head(title))
+}
+
+/// One line of a list in a box.
+pub fn point(what: impl IntoElement) -> Div {
+    div()
+        .flex()
+        .flex_none()
+        .gap(px(10.))
+        .child(div().flex_none().child("–"))
+        .child(div().flex_1().min_w_0().child(what))
+}
+
+/// What something was, struck through, and what it is now. Either can be missing. `name` says
+/// which part of it, when it isn't the whole.
+pub fn before_and_now(name: &str, before: &str, now: &str, cx: &App) -> Div {
+    let t = theme(cx);
+    let line = |label: &str, what: &str, style: HighlightStyle| {
+        let head = format!("{label}: {name}");
+        let says = format!("{head}{what}");
+        let style = (head.len()..says.len(), style);
+        div()
+            .debug_selector({
+                let says = says.clone();
+                move || says
+            })
+            .child(StyledText::new(says).with_highlights([style]))
+    };
+    let struck = HighlightStyle {
+        strikethrough: Some(StrikethroughStyle {
+            thickness: px(1.),
+            color: None,
+        }),
+        ..Default::default()
+    };
+    let bold = HighlightStyle {
+        font_weight: Some(FontWeight::SEMIBOLD),
+        ..Default::default()
+    };
+    div()
+        .flex()
+        .flex_none()
+        .flex_col()
+        .gap(px(3.))
+        .when(!before.is_empty(), |d| {
+            d.child(line("Before", before, struck).text_color(t.text_aside))
+        })
+        .when(!now.is_empty(), |d| d.child(line("Now", now, bold)))
 }
 
 /// The name of a part of the page.
@@ -99,6 +147,7 @@ pub struct Choice {
     id: SharedString,
     label: SharedString,
     note: Option<SharedString>,
+    tag: Option<SharedString>,
     picked: bool,
     on_click: Option<OnClick>,
 }
@@ -109,6 +158,7 @@ impl Choice {
             id: id.into(),
             label: label.into(),
             note: None,
+            tag: None,
             picked,
             on_click: None,
         }
@@ -116,6 +166,12 @@ impl Choice {
 
     pub fn note(mut self, note: impl Into<SharedString>) -> Self {
         self.note = Some(note.into());
+        self
+    }
+
+    /// A word beside the label that sets it apart, such as the one that is recommended.
+    pub fn tag(mut self, tag: impl Into<SharedString>) -> Self {
+        self.tag = Some(tag.into());
         self
     }
 
@@ -129,6 +185,7 @@ impl RenderOnce for Choice {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let t = theme(cx);
         let (id, hover) = (self.id.clone(), t.bg_hover_row);
+        let tag_of = id.clone();
         // Whether it's picked, so a test can tell that it's shown.
         let state = format!("{id} is {}", if self.picked { "on" } else { "off" });
         let ring = div()
@@ -167,7 +224,27 @@ impl RenderOnce for Choice {
                 div()
                     .flex_1()
                     .min_w_0()
-                    .child(div().font_weight(FontWeight::SEMIBOLD).child(self.label))
+                    .child(
+                        div()
+                            .flex()
+                            .items_baseline()
+                            .gap(px(10.))
+                            .child(
+                                div()
+                                    .min_w_0()
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .child(self.label),
+                            )
+                            .children(self.tag.map(|tag| {
+                                let says = format!("{tag_of}: {tag}");
+                                div()
+                                    .debug_selector(move || says)
+                                    .flex_none()
+                                    .text_size(px(12.5))
+                                    .text_color(t.link)
+                                    .child(tag)
+                            })),
+                    )
                     .children(self.note.map(|n| div().text_color(t.text_soft).child(n))),
             )
             .when_some(self.on_click, |d, f| {

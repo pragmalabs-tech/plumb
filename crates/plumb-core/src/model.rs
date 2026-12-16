@@ -146,7 +146,7 @@ pub struct AgentData {
 }
 
 impl AgentData {
-    pub const JOBS: [&str; 3] = ["builder", "validator", "master"];
+    pub const JOBS: [&str; 4] = ["builder", "validator", "master", "shaper"];
     /// Claude Code's own tools that an agent can have.
     pub const TOOLS: [&str; 13] = [
         "Read",

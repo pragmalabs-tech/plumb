@@ -9,7 +9,7 @@ use plumb_core::model::NodeData;
 use plumb_core::{Graph, Workspace};
 use plumb_run::check::{Checked, Outcome};
 use plumb_run::crew::Doing;
-use plumb_run::{Run, Started, State, Store};
+use plumb_run::{Phase, Run, Started, State, Store};
 
 fn me() -> Result<std::path::PathBuf, String> {
     std::env::current_exe().map_err(|e| e.to_string())
@@ -106,7 +106,10 @@ pub fn send_back(
 pub fn stop(out: &mut dyn Write, feature: Option<&str>, path: &Path) -> Result<(), String> {
     let store = Store::open(path)?;
     let run = plumb_run::stop(&store, feature)?;
-    say(out, &run, &store)
+    match run.phase {
+        Phase::Shape => say_talk(out, &run, false),
+        _ => say(out, &run, &store),
+    }
 }
 
 /// Lifts the Master's hold (MASTER-1). It starts nothing.
@@ -123,6 +126,19 @@ pub fn lift(out: &mut dyn Write, feature: &str, path: &Path) -> Result<(), Strin
 pub fn runs(out: &mut dyn Write, path: &Path) -> Result<(), String> {
     let store = Store::open(path)?;
     let runs = store.all();
+    let talks = plumb_run::crew::talks(&store);
+    let talks = talks
+        .iter()
+        .rev()
+        .filter(|(r, _)| r.state != State::Waiting);
+    let mut talked = false;
+    for (r, live) in talks {
+        talked = true;
+        say_talk(out, r, *live)?;
+    }
+    if runs.is_empty() && talked {
+        return Ok(());
+    }
     if runs.is_empty() {
         return line(
             out,
@@ -172,6 +188,24 @@ fn watch(out: &mut dyn Write, store: &Store, mut s: Started) -> Result<bool, Str
         }
         std::thread::sleep(Duration::from_millis(200));
     }
+}
+
+/// What the Shaper has in hand, and where the owner goes on with it.
+fn say_talk(out: &mut dyn Write, r: &Run, live: bool) -> Result<(), String> {
+    line(out, &Doing::new(r, live).to_string())?;
+    if let State::Asks(q) = &r.state {
+        line(
+            out,
+            &format!("  {}\n  Suggested: {}", q.question, q.suggestion),
+        )?;
+    }
+    if live {
+        return Ok(());
+    }
+    line(
+        out,
+        &format!("  The page of {} in the app goes on with it.", r.feature),
+    )
 }
 
 /// A run in one line, and what the owner can do about it below.

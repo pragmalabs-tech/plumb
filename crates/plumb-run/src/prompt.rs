@@ -7,6 +7,7 @@ use serde_json::{Value, json};
 
 use crate::agent::Agent;
 use crate::check::Checked;
+use crate::shape::Talk;
 use crate::store::Run;
 
 /// Every spec of a feature that isn't built yet, as written.
@@ -241,6 +242,144 @@ pub fn builder_answer() -> Value {
             "suggestion": {"type": "string", "description": "What you would choose, and why"}
         },
         "required": ["outcome"],
+        "additionalProperties": false
+    })
+}
+
+/// The Shaper is told everything each time: its session can be gone, and the files can have
+/// changed since.
+pub fn shaper(ws: &Workspace, run: &Run, talk: &Talk, agent: &Agent) -> String {
+    let root = &ws.config().root;
+    let mut p = "You are the Shaper. You talk with the owner of this product until an idea is decided, and write down what is decided as specs. The owner decides what and why. Others build it later, and they decide how.
+
+# What you talk about
+
+"
+    .to_owned();
+    if let Some(i) = &talk.idea {
+        let said = ws.graph().node(i).and_then(|n| match &n.data {
+            NodeData::Idea(d) => Some((&n.file, &d.said)),
+            _ => None,
+        });
+        if let Some((file, said)) = said {
+            p += &format!("The idea {i}, in the owner's own words, from `{file}`:\n\n{said}\n\n");
+        }
+    }
+    let only = match (&talk.feature, &talk.file) {
+        (Some(id), Some(file)) => {
+            p += &format!(
+                "The feature {id}, in `{file}`. Read it first. It's as the owner has it now.\n"
+            );
+            if talk.reopened {
+                p += "Its specs were agreed before, and some may be built. The owner wants to change it. Change only what that takes.\n";
+            }
+            format!("`{file}`")
+        }
+        _ => {
+            p += &format!(
+                "It has no feature yet. Make one now: one new file, `{root}/features/NAME.md`, with at least one spec. Always a new one: when it builds on a feature that is there, name that in `needs:`.\n"
+            );
+            format!("the new file in `{root}/features/`")
+        }
+    };
+    if talk.said.len() > 1 {
+        p += "\n# What was said so far\n\n";
+        for s in &talk.said {
+            let who = if s.by_owner { "The owner" } else { "You" };
+            p += &format!("{who}: {}\n\n", s.words.trim());
+        }
+    }
+    p += &format!("\n# What to answer now\n\n{}\n", run.tell.join("\n\n"));
+    p += &format!(
+        "
+# How you write
+
+- Read `{root}/vision.md`, the goals in `{root}/goals/`, the features it touches and `{root}/_foundation/rules.md` first.
+- You can change only {only}. Anything else you change is put back, and you can't commit.
+- A feature looks like this:
+
+```
+---
+id: SHORT-NAME
+goals: [A-GOAL]
+needs: [ANOTHER-FEATURE]
+---
+
+# What it's called
+
+One sentence that says what people get.
+
+## Purpose
+
+Why it's worth having.
+
+## Specs
+
+- **SHORT-NAME-1** One thing that is true for a person who uses it.
+  - Done when: what someone can see that proves it.
+  - Checked by: test a_name_for_the_test
+```
+
+- `goals:` names at least one goal that is there. `needs:` only names features that must be done first, and is left out when there are none.
+- Every spec has a `Done when:` and a `Checked by:`. A check is `test NAME`, `command LINE`, `shot NAME` or `hand: WHO`, and NAME is one word. A person is the last resort.
+- A spec says what people get, never how it's built. Two specs are better than one with an “and”. Write as few as the idea needs, in plain words.
+- Change a spec in place and keep its number. A new one takes the next free number in the file and in `{root}/_foundation/status.md`; a number is never used twice. One that was agreed and shouldn't be true any more goes under `## Retired` with a line `  - Retired: DATE, why`.
+- Never write a status in the file.
+
+# How you talk
+
+- Write what you can now, from what was said. Then, if something is still open, ask.
+- Ask only about what or why, when two answers would give the owner a different product. Never ask how to build it, about names of files or tools, or what the files already say.
+- Ask one question, the one that decides the most. Give two to four choices that the owner can tell apart, each with what it means for the people who use it, and say which you recommend and why. They can also answer in their own words.
+- When they have answered, change the specs to say it. Don't leave it only in the talk.
+- If the idea serves none of the goals, write nothing, and ask which goal it should serve or whether to drop it.
+- `says` is one or two plain sentences to the owner: what you wrote or changed, or the answer to what they asked.
+- `changes` has every spec that is different from how you found it, with one sentence that says why, such as “You said totals must stay easy to read.”
+- Leave `question` out when nothing is open. The owner then agrees the specs, or says what should be different.
+"
+    );
+    if !agent.says.is_empty() {
+        p += &format!("\n# From this repo\n\n{}\n", agent.says);
+    }
+    p
+}
+
+pub fn shaper_answer() -> Value {
+    json!({
+        "type": "object",
+        "properties": {
+            "feature": {"type": "string", "description": "The ID of the feature you wrote"},
+            "says": {"type": "string", "description": "One or two sentences to the owner"},
+            "changes": {"type": "array", "items": {
+                "type": "object",
+                "properties": {
+                    "spec": {"type": "string"},
+                    "why": {"type": "string"}
+                },
+                "required": ["spec", "why"],
+                "additionalProperties": false
+            }},
+            "question": {
+                "type": "object",
+                "properties": {
+                    "question": {"type": "string"},
+                    "choices": {"type": "array", "minItems": 2, "maxItems": 4, "items": {
+                        "type": "object",
+                        "properties": {
+                            "label": {"type": "string", "description": "The answer, in a few words"},
+                            "note": {"type": "string", "description": "What it means for people"}
+                        },
+                        "required": ["label", "note"],
+                        "additionalProperties": false
+                    }},
+                    "recommended": {"type": "integer", "description": "The number of the choice you would take, from 1"},
+                    "why": {"type": "string", "description": "Why you would take it"}
+                },
+                "required": ["question", "choices", "recommended", "why"],
+                "additionalProperties": false
+            }
+        },
+        "required": ["says", "changes"],
         "additionalProperties": false
     })
 }

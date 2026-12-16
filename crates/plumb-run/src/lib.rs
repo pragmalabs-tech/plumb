@@ -19,6 +19,7 @@ pub mod order;
 mod owner;
 mod proc;
 mod prompt;
+pub mod shape;
 pub mod store;
 mod worker;
 

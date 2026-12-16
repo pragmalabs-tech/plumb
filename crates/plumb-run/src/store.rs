@@ -12,10 +12,12 @@ use plumb_core::{Graph, stage};
 use serde::{Deserialize, Serialize};
 
 use crate::check::Checked;
-use crate::{git, proc};
+use crate::{git, proc, shape};
 
 /// Every step of a run, one on a line.
 const STEPS: &str = "steps.jsonl";
+/// The folder of the talks, among the runs.
+const TALKS: &str = "talks";
 
 pub fn now() -> u64 {
     SystemTime::now()
@@ -33,6 +35,8 @@ pub enum Phase {
     Check,
     /// Proven; the owner is next.
     Accept,
+    /// The Shaper talks with the owner about what it will be. Nothing is built (SHAPE-1).
+    Shape,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -119,7 +123,12 @@ pub struct Run {
 
 impl Run {
     pub fn name(&self) -> String {
-        format!("{}.{}", self.feature, self.n)
+        let name = format!("{}.{}", self.feature, self.n);
+        // Apart from the builds, so that nothing takes one for the other.
+        match self.phase {
+            Phase::Shape => format!("{TALKS}/{name}"),
+            _ => name,
+        }
     }
 
     pub fn branch(&self) -> String {
@@ -225,13 +234,29 @@ impl Store {
         self.copies.join(feature)
     }
 
-    /// Every run, the oldest first.
+    /// The copy that a run works in.
+    pub fn copy_of(&self, run: &Run) -> PathBuf {
+        match run.phase {
+            Phase::Shape => self.copies.join(".talks").join(&run.feature),
+            _ => self.copy(&run.feature),
+        }
+    }
+
+    /// Every build, the oldest first.
     pub fn all(&self) -> Vec<Run> {
-        let dirs = std::fs::read_dir(&self.runs).into_iter().flatten();
-        let mut out: Vec<Run> = dirs
-            .flatten()
-            .filter_map(|d| self.load(&d.file_name().to_string_lossy()).ok())
-            .collect();
+        self.under("")
+    }
+
+    /// Every talk with the Shaper, the oldest first, also the ones that are over.
+    pub fn talks(&self) -> Vec<Run> {
+        self.under(&format!("{TALKS}/"))
+    }
+
+    fn under(&self, folder: &str) -> Vec<Run> {
+        let dirs = std::fs::read_dir(self.runs.join(folder));
+        let dirs = dirs.into_iter().flatten().flatten();
+        let name = |d: std::fs::DirEntry| format!("{folder}{}", d.file_name().to_string_lossy());
+        let mut out: Vec<Run> = dirs.filter_map(|d| self.load(&name(d)).ok()).collect();
         out.sort_by(|a, b| (a.started, &a.feature, a.n).cmp(&(b.started, &b.feature, b.n)));
         out
     }
@@ -307,13 +332,16 @@ impl Store {
         write(&self.runs, "holds.json", holds)
     }
 
-    /// Puts what the Master holds over what the files say, then the open runs.
+    /// Puts what is being discussed over what the files say, then what the Master holds, then the
+    /// open runs.
     pub fn overlay(&self, g: &mut Graph) -> Result<(), String> {
         self.overlay_with(g, &self.all())
     }
 
     /// The same, for runs that are already read.
     pub fn overlay_with(&self, g: &mut Graph, runs: &[Run]) -> Result<(), String> {
+        let talks = shape::open(self).into_iter().filter_map(|(_, t)| t.feature);
+        stage::with_talks(g, &talks.collect());
         let holds = self.holds()?.into_iter().filter(|(_, h)| !h.lifted);
         stage::with_holds(g, &holds.map(|(id, h)| (id, h.why)).collect());
         stage::with_runs(g, &stages(runs));
@@ -339,6 +367,7 @@ impl Store {
 fn stages(runs: &[Run]) -> BTreeMap<String, Stage> {
     let at = |r: &Run| match r.phase {
         Phase::Master | Phase::Build => Stage::Executing,
+        Phase::Shape => Stage::Discussion,
         Phase::Check => Stage::Checking,
         Phase::Accept => Stage::Accept,
     };
@@ -347,7 +376,7 @@ fn stages(runs: &[Run]) -> BTreeMap<String, Stage> {
 }
 
 /// Written beside and moved into place, so a crash never leaves half a record.
-fn write(dir: &Path, name: &str, what: &impl Serialize) -> Result<(), String> {
+pub(crate) fn write(dir: &Path, name: &str, what: &impl Serialize) -> Result<(), String> {
     let (tmp, p) = (dir.join(format!("{name}.new")), dir.join(name));
     std::fs::create_dir_all(dir)
         .and_then(|()| std::fs::write(&tmp, serde_json::to_vec_pretty(what)?))

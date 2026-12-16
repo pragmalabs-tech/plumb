@@ -169,13 +169,13 @@ It looks like `design/factory/board.png`, and `design/README.md` lists what diff
 
 | Control | Result |
 |---|---|
-| A feature's card | Click opens its page beside the board, and the card has a white border while it's open. An idea's card does nothing |
+| A card | Click opens the page of its feature or idea beside the board, and the card has a white border while it's open |
 | What a card says | Read-only: the ID, the title, and what happens now or what it waits for. A build shows its step and time; a held feature the Master's reason; a feature with something in the way what that is. A question, or checks that failed twice, shows as "Asks you". A card that waits for you has an orange border and orange words. It can't be dragged |
 | … 3 more | Ends a column with more than 5 cards. Click shows them all, and then reads "Show fewer" |
 
 Ready is in the order of `plumb next`, and Done has the newest first. A column scrolls when its cards don't fit, and the board scrolls sideways in a narrow window.
 
-### A feature's page (M17, PAGE-1 to PAGE-6)
+### A feature's page (M17, PAGE-1 to PAGE-6, SHAPE-1 to SHAPE-5)
 
 It opens beside Board or Project, from a card, a node or ⌘P, and stays when you go from one to the other. It looks like the `page-` pictures in `design/factory/`, and `design/README.md` lists what differs. From the top: what needs you, what an agent does or what was found, who has it and what it needs and unlocks, and then its file to read: its purpose, its goal and its specs as written. A spec that names no `Done when` or no check says so. What a run says is read twice a second, from the same files as `plumb runs`. Each button does what the command beside it does, and when that is refused the page says why and nothing changes.
 
@@ -196,6 +196,18 @@ It opens beside Board or Project, from a card, a node or ⌘P, and stays when yo
 | What should be different? and Send back | `plumb send-back`, with your words as typed. It's off while the field is empty. It's there in Accept, and when the checks failed twice |
 | Go on | `plumb run FEATURE`: lets work go on that broke off, that you stopped, whose time ran out, or whose branch was refused. The reason is over it |
 | Lift | `plumb lift`: lifts the Master's hold. The reason is over it. It starts nothing |
+| Discuss or change this, and Send | Sends your words to the Shaper, as typed. It writes or changes the specs in the feature's file, which stays uncommitted until you agree it. The field isn't there while the Shaper works, while it asks something or while the feature is being built. On a feature that was agreed, Send first shows what depends on it, and nothing happens yet (SHAPE-5) |
+| Reopen discussion | Sends the words. The feature is in Discussion until you agree it again or leave it, and nothing that needs it is started until then. What is merged stays |
+| Leave it as it is, before it's opened again | Closes the box and drops the words |
+| An answer to the Shaper's question | Click picks it: one of its choices, where the recommended one is marked and picked at first, or "Something else", your own words. Clicking in the field picks your own words |
+| Decide | Sends the answer that is picked to the Shaper, which puts it in the specs. It's off while that answer is empty |
+| Changed in this discussion | Read-only: each spec that isn't as you last saw it, with before, now and why. You have seen it once you say something or go away from the page |
+| Agree | Commits the feature's file on `main`, with the idea it came from, and then one `agreed` row for each spec that is new or changed. It's off while lint has an error in the feature, and the errors are over it. Nothing is pushed |
+| Drop it | Asks for your reason. With one, it writes `dropped:` in the idea's file, commits that on `main`, takes the draft away and closes the page. It's only there for what began as an idea and isn't agreed |
+| Keep it | Goes back without dropping anything |
+| Leave it as it was, in a discussion | Puts the file of a feature that was opened again back as it was, and ends the discussion |
+
+An idea has a page too, until it has become a feature: its words, and the same field and Drop it. When the Shaper has written the feature, the page is the feature's. While the Shaper works its steps show, with Stop this work; when it broke off, was stopped or ran out of time, Go on lets it go on.
 
 ### Agents view (M17, AGENTS-1 to AGENTS-4)
 
@@ -268,6 +280,6 @@ These were open questions. They're decided now so the work isn't blocked; change
 - **Specs** live only inside feature files, under `## Specs`. There are no standalone spec files.
 - **Status** is read only from the ledger. In v1 the app reads it and lints it, but never writes it.
 - **Evidence** forms are `review PR #N`, `PR #N` and `deploy #N`. They're checked against the status for shape only; GitHub isn't called in v1.
-- **The app writes** only files under `intent/` that the person edits in Source. Fix with Claude edits on a branch. The app commits only when the owner sets up an agent, moves a mission, answers the Builder or accepts a feature: the agent's file, the vision, the answer in its spec, or the merge with its ledger rows. It never pushes.
+- **The app writes** only files under `intent/` that the person edits in Source. Fix with Claude edits on a branch. The app commits only when the owner sets up an agent, moves a mission, answers the Builder, agrees or drops what was discussed, or accepts a feature: the agent's file, the vision, the answer in its spec, the feature with its ledger rows, the reason in the idea's file, or the merge with its ledger rows. It never pushes. While the owner discusses something, the Shaper's draft of that one feature's file, and `became:` in the idea, are written in their checkout without a commit (SHAPE-1).
 - **The factory writes** (DEC-ACCEPT-MERGES, RUN-2): each build has its own copy of the repo and its own branch, `plumb/FEATURE`, and commits there. In the owner's checkout only the owner's own words change anything: `plumb answer`, or Answer on a feature's page, commits them to the spec on `main`. The finished branch is put in the owner's repo without checking it out. `plumb accept`, or Accept on the page, merges it into `main` on the owner's yes, adds the ledger rows in a commit of their own, and removes the copy and the branch (ACCEPT-1). Nothing is ever pushed.
 - **Layout state** (open tabs, dock width, folded folders) is the app's own, not the repo's. It is kept per repo in `~/Library/Application Support/Plumb/state.json` (`$XDG_STATE_HOME/plumb` on Linux), never inside the repo.

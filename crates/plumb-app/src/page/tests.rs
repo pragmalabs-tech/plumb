@@ -70,7 +70,7 @@ fn cart(name: &str) -> (PathBuf, Store, Run) {
     (root, store, r)
 }
 
-fn worker(root: &Path) -> PathBuf {
+pub(in crate::page) fn worker(root: &Path) -> PathBuf {
     root.with_extension("worker")
 }
 
@@ -140,7 +140,7 @@ fn opened<'a>(root: &Path, cx: &'a mut TestAppContext) -> (App, &'a mut VisualTe
     (app, cx)
 }
 
-fn click(cx: &mut VisualTestContext, what: &str) {
+pub(in crate::page) fn click(cx: &mut VisualTestContext, what: &str) {
     let b = at(cx, what).unwrap_or_else(|| panic!("no {what} on the screen"));
     cx.simulate_click(b.center(), Modifiers::default());
     settle(cx);
@@ -155,7 +155,7 @@ fn sees(cx: &mut VisualTestContext, what: &str) {
     );
 }
 
-fn less_than_a_second(cx: &mut VisualTestContext) {
+pub(in crate::page) fn less_than_a_second(cx: &mut VisualTestContext) {
     cx.executor().advance_clock(Duration::from_millis(900));
     settle(cx);
 }
@@ -417,7 +417,7 @@ wait
 "#;
 
 /// The folder that a worker's `claude` is played from.
-struct Acts(PathBuf);
+pub(in crate::page) struct Acts(pub PathBuf);
 
 /// A test that fails halfway leaves no worker behind: the stand-in ends, each time it's asked. It
 /// stays there itself, or the worker would find the person's own `claude`.
@@ -431,6 +431,11 @@ impl Acts {
     /// From now on the repo's worker is this app's own `run-worker`, with the stand-in on its
     /// PATH and no other `claude`.
     fn new(root: &Path) -> Acts {
+        Acts::played(root, CLAUDE)
+    }
+
+    /// The same with another stand-in.
+    pub(in crate::page) fn played(root: &Path, claude: &str) -> Acts {
         let acts = root.with_extension("acts");
         std::fs::create_dir_all(&acts).unwrap();
         let me = std::env::current_exe().unwrap();
@@ -442,14 +447,14 @@ impl Acts {
             me.display(),
         );
         std::fs::create_dir_all(acts.join("bin")).unwrap();
-        for (file, text) in [(worker(root), &*start), (acts.join("bin/claude"), CLAUDE)] {
+        for (file, text) in [(worker(root), &*start), (acts.join("bin/claude"), claude)] {
             std::fs::write(&file, text).unwrap();
             std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o755)).unwrap();
         }
         Acts(acts)
     }
 
-    fn until(&self, f: impl Fn() -> bool, what: &str) {
+    pub(in crate::page) fn until(&self, f: impl Fn() -> bool, what: &str) {
         let began = Instant::now();
         while !f() {
             assert!(began.elapsed() < Duration::from_secs(20), "no {what}");
@@ -493,7 +498,7 @@ fn is_alive(pid: &str) -> bool {
 
 /// Not a test: `plumb-app run-worker RUN REPO`, for the workers that [`Acts`] starts.
 #[test]
-#[ignore = "a worker of page_follows_the_run"]
+#[ignore = "a worker of the tests that run one"]
 fn the_worker() {
     if let Some(done) = crate::worker() {
         done.unwrap();

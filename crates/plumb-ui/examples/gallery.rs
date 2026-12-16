@@ -509,7 +509,9 @@ impl Render for Gallery {
                         ),
                     )
                     .child(section("Parts of a page", cx).child({
-                        use plumb_ui::page::{ask_box, fact, outcome, part_head};
+                        use plumb_ui::page::{
+                            ask_box, before_and_now, fact, outcome, part_head, point,
+                        };
                         use plumb_ui::{Choice, Went};
                         let button = |id: &'static str, label: &'static str| {
                             Button::new(id, label).tall(40.)
@@ -525,6 +527,7 @@ impl Render for Gallery {
                                 ask_box("How long should the cart wait?", cx)
                                     .child(
                                         Choice::new("c-30", "30 minutes", true)
+                                            .tag("Recommended")
                                             .note("Enough time to fetch another card."),
                                     )
                                     .child(Choice::new("c-no", "Something else", false))
@@ -539,6 +542,14 @@ impl Render for Gallery {
                                             .child(button("p-back", "Send back").kind(outline)),
                                     ),
                             )
+                            .child(point("What is merged stays as it is."))
+                            .child(part_head("Changed in this discussion"))
+                            .child(before_and_now(
+                                "",
+                                "Credit works with every coupon",
+                                "Credit works with one coupon",
+                                cx,
+                            ))
                             .child(part_head("What the Validator found"))
                             .child(outcome("Passed", Went::Good, 70., "It works.", cx))
                             .child(outcome("Failed", Went::Bad, 70., "It doesn't.", cx))

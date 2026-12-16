@@ -10,12 +10,12 @@ What every Plumb spec must respect. Each rule comes from a section of the docs, 
 - **RULE-TOLERANT** One bad file never stops the rest from being read; its problem becomes an issue with a position.
   - Source: docs/format-spec.md#10-what-the-parser-must-guarantee
   - Source hash: 49c2502
-- **RULE-LOCAL-WRITES** In the owner's checkout, Plumb writes only under `intent/`, and only when the owner saves, approves, answers, sets up an agent or moves a mission; agents commit only on their own branch in their own copy of the repo; only the owner's Accept merges one into `main`; and nothing is ever pushed.
+- **RULE-LOCAL-WRITES** In the owner's checkout, Plumb writes only under `intent/`, and only when the owner saves, approves, discusses, agrees, drops, answers, sets up an agent or moves a mission; agents commit only on their own branch in their own copy of the repo; only the owner's Accept merges one into `main`; and nothing is ever pushed.
   - Source: docs/v1-scope.md#decided-defaults
-  - Source hash: 007ec89
+  - Source hash: 222769b
 - **RULE-ONE-RESULT** Every control has exactly one result, written in the scope doc before it is built.
   - Source: docs/v1-scope.md#every-control-and-what-it-does
-  - Source hash: 90453d9
+  - Source hash: 8917f5d
 - **RULE-REAL-SHELL** The terminal is the person's own shell; the only thing Plumb rewrites is `@ID`.
   - Source: docs/v1-scope.md#terminal-right-dock
   - Source hash: 3bf636b
@@ -24,7 +24,7 @@ What every Plumb spec must respect. Each rule comes from a section of the docs, 
   - Source hash: 5923ebd
 - **RULE-READ-FIRST** Markdown opens rendered; the source is one key away.
   - Source: CLAUDE.md#rules-for-the-ui
-  - Source hash: 2f91613
+  - Source hash: a2f62c8
 - **RULE-BUDGETS** Plumb stays inside its speed and size budgets, and each budget is checked by a test or in CI.
   - Source: docs/architecture.md#5-budgets-tested-not-hoped-for
   - Source hash: 129f19d

@@ -33,6 +33,7 @@
 - **The factory, F3: Project** (PROJECT-1..6). One graph from the vision to every feature, with whose turn it is, what a feature needs and unlocks, and the missions in an order that can be changed. It looks like `design/factory/`. Tree stays until its specs are retired (DESK-6).
 - **The factory, F3: the look** (LOOK-1). Project, Board and Agents look like `design/factory/`, without the list of files; `design/README.md` lists what still differs, and why.
 - **The factory, F3: a feature's page** (PAGE-1..6). Beside Board and Project: why a feature exists and its specs, the steps of its build, and buttons to answer, accept, send back, stop, go on and lift, each the same as its command.
+- **The factory, F3: discussing** (SHAPE-1..5). An idea has a page where the owner talks to the Shaper until it's decided; Agree and Drop end it, and a feature that was agreed can be opened again.
 - Screenshot runs draw their own frames (`draw` in `src/shot.rs`): macOS asks a covered or locked window for none, and the picture would be of the first frame, Read with no tabs. `scripts/shot.sh` still waits while the screen is locked.
 
 ## Next

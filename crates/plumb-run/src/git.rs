@@ -243,6 +243,33 @@ pub fn changed(repo: &Path) -> Result<Vec<String>, String> {
         .collect())
 }
 
+/// Every file that isn't as it was at `from`, committed or not, new and deleted ones included.
+pub fn since(copy: &Path, from: &str) -> Result<Vec<String>, String> {
+    git(copy, &["add", "-A"])?;
+    let args = [
+        "diff",
+        "--cached",
+        "--name-only",
+        "-z",
+        "--no-renames",
+        from,
+    ];
+    let names = git(copy, &args)?;
+    let names = names.split(|b| *b == 0).filter(|n| !n.is_empty());
+    Ok(names
+        .map(|n| String::from_utf8_lossy(n).into_owned())
+        .collect())
+}
+
+/// Puts one file back as it was at `from`, or takes it away when it wasn't there.
+pub fn put_back(copy: &Path, from: &str, file: &str) -> Result<(), String> {
+    let was = format!("{from}:{file}");
+    if git(copy, &["cat-file", "-e", &was]).is_ok() {
+        return git(copy, &["checkout", "-q", from, "--", file]).map(drop);
+    }
+    git(copy, &["rm", "-q", "-f", "--", file]).map(drop)
+}
+
 /// Undoes what running the checks left in the files, so the Builder doesn't commit it.
 pub fn clean(copy: &Path) -> Result<(), String> {
     git(copy, &["reset", "-q", "--hard"])?;
