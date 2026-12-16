@@ -10,6 +10,7 @@ pub mod check;
 pub mod chip;
 pub mod code;
 pub mod diagram;
+pub mod graph;
 pub mod hover_card;
 pub mod menu;
 pub mod pill;

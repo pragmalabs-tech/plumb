@@ -12,6 +12,7 @@ pub struct Pill {
     label: SharedString,
     tone: Tone,
     dot: bool,
+    zoom: f32,
 }
 
 impl Pill {
@@ -20,7 +21,14 @@ impl Pill {
             label: label.into(),
             tone,
             dot: false,
+            zoom: 1.,
         }
+    }
+
+    /// Larger or smaller, for a view that zooms.
+    pub fn zoom(mut self, zoom: f32) -> Self {
+        self.zoom = zoom;
+        self
     }
 
     /// Starts the pill with a dot, as in inlays (`● built`).
@@ -33,6 +41,7 @@ impl Pill {
 impl RenderOnce for Pill {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let (bg, fg) = theme(cx).tone(self.tone);
+        let z = self.zoom;
         let label = if self.dot {
             format!("● {}", self.label)
         } else {
@@ -40,14 +49,14 @@ impl RenderOnce for Pill {
         };
         div()
             .flex_none()
-            .h(px(18.))
-            .px(px(7.))
+            .h(px(18. * z))
+            .px(px(7. * z))
             .flex()
             .items_center()
-            .rounded(px(size::PILL_RADIUS))
+            .rounded(px(size::PILL_RADIUS * z))
             .bg(bg)
             .text_color(fg)
-            .text_size(px(11.))
+            .text_size(px(11. * z))
             .child(label)
     }
 }

@@ -5,7 +5,7 @@ use gpui_kit::*;
 use plumb_ui::tokens::{Tone, color, size as sz};
 use plumb_ui::{
     Button, Chip, HoverCard, Look, Pill, RichText, Row, Segment, Segmented, Span, TabItem,
-    TabStrip, TextBase, board, caption, id_label, mono, status_bar, theme, title_bar,
+    TabStrip, TextBase, board, caption, graph, id_label, mono, status_bar, theme, title_bar,
     title_bar_control,
 };
 
@@ -367,6 +367,88 @@ impl Render for Gallery {
                                 .child(board::Column::new("Checking", Tone::Built, 0)),
                         ),
                     )
+                    .child(section("Graph", cx).child({
+                        use graph::{Line, Node};
+                        let at = |x: f32, y: f32, w: f32, h: f32, n: Node| {
+                            let place = div().absolute().left(px(x)).top(px(y));
+                            place.w(px(w)).h(px(h)).child(n)
+                        };
+                        let row = |id: &'static str, title: &'static str, stage, tone| {
+                            Node::new(id, title).pill(stage, tone)
+                        };
+                        let lines = vec![
+                            Line::Holds {
+                                from: (180., 30.),
+                                to: (240., 15.),
+                            },
+                            Line::Holds {
+                                from: (180., 30.),
+                                to: (240., 123.),
+                            },
+                            Line::Arrow {
+                                from: (240., 51.),
+                                to: (240., 87.),
+                                out: -20.,
+                            },
+                            Line::Arrow {
+                                from: (600., 15.),
+                                to: (600., 51.),
+                                out: 20.,
+                            },
+                        ];
+                        div()
+                            .relative()
+                            .w(px(660.))
+                            .h(px(140.))
+                            .child(graph::lines(lines, cx))
+                            .child(at(
+                                0.,
+                                0.,
+                                180.,
+                                76.,
+                                Node::new("MISSION-PAID", "Every cart ends in a paid order.")
+                                    .card()
+                                    .lead("1")
+                                    .note("1 of 4 done"),
+                            ))
+                            .child(at(
+                                240.,
+                                0.,
+                                360.,
+                                30.,
+                                row("RETRY", "Retry failed cards", "Discussion", Tone::Warn)
+                                    .joined(true),
+                            ))
+                            .child(at(
+                                240.,
+                                36.,
+                                360.,
+                                30.,
+                                row("CHECKOUT", "Checkout", "Executing", Tone::Built).chosen(true),
+                            ))
+                            .child(at(
+                                240.,
+                                72.,
+                                360.,
+                                30.,
+                                row("SIGNUP", "Sign in with Google", "Done", Tone::Live)
+                                    .joined(true),
+                            ))
+                            .child(at(
+                                240.,
+                                108.,
+                                360.,
+                                30.,
+                                row("GIFT", "Gift wrapping", "Decided", Tone::Idea).faint(true),
+                            ))
+                            .child(at(
+                                620.,
+                                108.,
+                                40.,
+                                30. * 0.3,
+                                row("SMALL", "Too small for words", "Done", Tone::Live).zoom(0.3),
+                            ))
+                    }))
                     .child(
                         section("Menu", cx).child(
                             div().w(px(220.)).child(
