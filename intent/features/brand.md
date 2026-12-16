@@ -20,7 +20,7 @@ Hand-made screenshots go stale with the next view that changes. Plumb already ha
   - Follows: RULE-QUIET-LOOK
 - **BRAND-2** Plumb.app shows the Plumb icon in the Dock, Finder and ⌘Tab, made from the mark in the shape macOS expects.
   - Done when: `scripts/bundle-macos.sh` writes `Contents/Resources/Plumb.icns` with every size from 16 to 1024 at 1x and 2x, Info.plist names it, and a screenshot of the Dock with Plumb running shows the icon.
-  - Checked by: command `scripts/bundle-macos.sh`
+  - Checked by: command `cargo build -q -p plumb-app && scripts/bundle-macos.sh 0.0.0 target/debug/plumb-app target/bundle-check`
   - Checked by: hand: hien
   - Follows: RULE-BUDGETS
   - Needs: BRAND-1
