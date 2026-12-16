@@ -278,3 +278,4 @@ Plumb's own ledger. Until the GitHub Action exists, whoever lands the work adds 
 | PROJECT-4 | built | 2026-12-16 | commit 535446a |
 | PROJECT-5 | built | 2026-12-16 | commit 535446a |
 | PROJECT-6 | built | 2026-12-16 | commit 535446a |
+| LOOK-1 | built | 2026-12-16 | commit 1e7e3b9 |
