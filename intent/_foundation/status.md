@@ -201,3 +201,17 @@ Plumb's own ledger. Until the GitHub Action exists, whoever lands the work adds 
 | STAGES-3 | built | 2026-12-15 | commit 7ffb8dc |
 | INBOX-1 | built | 2026-12-15 | commit fcbe82a |
 | INBOX-2 | built | 2026-12-15 | commit fcbe82a |
+| RUN-1 | agreed | 2026-12-16 | commit 19bc422 |
+| RUN-2 | agreed | 2026-12-16 | commit 19bc422 |
+| RUN-3 | agreed | 2026-12-16 | commit 19bc422 |
+| RUN-4 | agreed | 2026-12-16 | commit 19bc422 |
+| RUN-5 | agreed | 2026-12-16 | commit 19bc422 |
+| RUN-6 | agreed | 2026-12-16 | commit 19bc422 |
+| RUN-7 | agreed | 2026-12-16 | commit 19bc422 |
+| VERIFY-1 | agreed | 2026-12-16 | commit 19bc422 |
+| VERIFY-2 | agreed | 2026-12-16 | commit 19bc422 |
+| VERIFY-3 | agreed | 2026-12-16 | commit 19bc422 |
+| VERIFY-4 | agreed | 2026-12-16 | commit 19bc422 |
+| ACCEPT-1 | agreed | 2026-12-16 | commit 19bc422 |
+| ACCEPT-2 | agreed | 2026-12-16 | commit 19bc422 |
+| MASTER-1 | agreed | 2026-12-16 | commit 19bc422 |
