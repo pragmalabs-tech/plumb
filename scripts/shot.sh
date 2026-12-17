@@ -21,7 +21,7 @@ if [ ! -f "$shots/$name.steps" ]; then
     exit 0
 fi
 
-# A copy outside any git repo: no branch in the title bar, nothing written to the fixture.
+# A copy outside any git repo: no branch in the status bar, nothing written to the fixture.
 work=$(mktemp -d)
 finish() {
     if [ -f "$work/state/after.sh" ]; then
@@ -38,6 +38,8 @@ if [ -f "$shots/$name.sh" ]; then
 fi
 
 export PATH="$work/state/bin:$PATH"
+# A picture with a terminal in it has a shell of its own there, without the person's prompt.
+if [ -x "$work/state/bin/zsh" ]; then export SHELL="$work/state/bin/zsh"; fi
 
 cargo build -q -p plumb-app --features shot --manifest-path "$root/Cargo.toml"
 app="${CARGO_TARGET_DIR:-$root/target}/debug/plumb-app"

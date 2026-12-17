@@ -21,11 +21,10 @@ actions!(
         OpenFolder,
         QuickOpenFile,
         ToggleSource,
-        ShowRead,
-        ShowTree,
-        ShowIssues,
-        ShowDesigns,
+        NewIdea,
         ShowProject,
+        ShowBoard,
+        ShowAgents,
         ToggleTerminal,
         InsertContext,
         Save,
@@ -42,11 +41,12 @@ pub fn keymap() -> Vec<KeyBinding> {
         KeyBinding::new("cmd-p", QuickOpenFile, None),
         KeyBinding::new("cmd-/", ToggleSource, None),
         KeyBinding::new("cmd-/", ToggleSource, Some("Input")),
-        KeyBinding::new("cmd-1", ShowRead, None),
-        KeyBinding::new("cmd-2", ShowTree, None),
-        KeyBinding::new("cmd-3", ShowIssues, None),
-        KeyBinding::new("cmd-4", ShowDesigns, None),
-        KeyBinding::new("cmd-5", ShowProject, None),
+        KeyBinding::new("cmd-n", NewIdea, None),
+        KeyBinding::new("cmd-n", NewIdea, Some("Input")),
+        KeyBinding::new("cmd-n", NewIdea, Some("Terminal")),
+        KeyBinding::new("cmd-1", ShowProject, None),
+        KeyBinding::new("cmd-2", ShowBoard, None),
+        KeyBinding::new("cmd-3", ShowAgents, None),
         KeyBinding::new("ctrl-`", ToggleTerminal, None),
         KeyBinding::new("ctrl-`", ToggleTerminal, Some("Input")),
         KeyBinding::new("ctrl-`", ToggleTerminal, Some("Terminal")),
@@ -62,12 +62,42 @@ pub fn keymap() -> Vec<KeyBinding> {
     ]
 }
 
+/// The app's own menus. What the dock and the keys do is here too, for who looks for it.
+pub fn menus() -> Vec<Menu> {
+    let menu = |name: &'static str, items| Menu {
+        name: name.into(),
+        items,
+        disabled: false,
+    };
+    vec![
+        menu(
+            "Plumb",
+            vec![
+                MenuItem::action("Open Folder…", OpenFolder),
+                MenuItem::action("Quick Open", QuickOpenFile),
+                MenuItem::action("Add Idea", NewIdea),
+                MenuItem::separator(),
+                MenuItem::action("Quit Plumb", Quit),
+            ],
+        ),
+        menu(
+            "View",
+            vec![
+                MenuItem::action("Project", ShowProject),
+                MenuItem::action("Board", ShowBoard),
+                MenuItem::action("Agents", ShowAgents),
+                MenuItem::separator(),
+                MenuItem::action("Terminal", ToggleTerminal),
+            ],
+        ),
+    ]
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum View {
+    /// An open file, with the list of files beside it. It's where a file, its Source or a design
+    /// opens, and not a view to choose (DESK-6).
     Read,
-    Tree,
-    Issues,
-    Designs,
     Project,
     Board,
     Agents,
@@ -81,13 +111,16 @@ impl View {
 
     /// Whether it shows everything by itself, so that the list of files stays away (LOOK-1).
     pub fn is_whole(self) -> bool {
-        matches!(self, View::Project | View::Board | View::Agents)
+        self != View::Read
     }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum DockTab {
+    /// What belongs to the open file: its links, or what Source says about it.
     Panel,
+    /// Every issue, beside any screen (DESK-7).
+    Issues,
     Terminal,
 }
 
@@ -147,30 +180,21 @@ pub struct Plumb {
     pub view: View,
     pub tabs: Vec<Tab>,
     pub active: usize,
-    pub dock_open: bool,
     pub dock_tab: DockTab,
     pub dock_width: f32,
+    /// The list of issues was asked for, and not closed since.
+    pub issues_show: bool,
+    /// The terminal was asked for, and not closed since. Its shells run on when it's closed.
+    pub terminal_shows: bool,
     pub resizing_dock: bool,
     pub hover: Hover,
     pub quick: Option<Entity<QuickOpen>>,
     pub focus: FocusHandle,
     /// Where focus was before ⌃` moved it to the terminal.
     pub focus_before_terminal: Option<FocusHandle>,
-    /// Issues view: show only this file's issues.
+    /// The list of issues: show only this file's issues.
     pub issue_filter: Option<String>,
     pub folded_codes: Vec<plumb_core::Code>,
-    /// Folded groups in the Designs view, by feature ID ("" is Not linked).
-    pub folded_design_groups: std::collections::BTreeSet<String>,
-    /// The Designs view's filter box (DESIGNS-4), made on first use.
-    /// The design selected in the Designs view, shown in the dock's Design tab (DESIGNS-5).
-    pub selected_design: Option<String>,
-    /// The Designs view shows component pages instead of designs (DESIGNS-6).
-    pub design_components: bool,
-    /// Design pictures being made, and ones Quick Look couldn't make (DESIGNS-8).
-    pub pictures_pending: std::collections::HashSet<PathBuf>,
-    pub pictures_failed: std::collections::HashSet<PathBuf>,
-    pub design_filter: Option<(Entity<gpui_kit::component::input::InputState>, Subscription)>,
-    pub selected_node: Option<Id>,
     /// Folded project-panel folders, by key under the intent folder (SHELL-9).
     pub folded: std::collections::BTreeSet<String>,
     /// The project panel's keyboard focus and the row it has selected (SHELL-12).
@@ -184,13 +208,12 @@ pub struct Plumb {
     pub menu_focus: FocusHandle,
     /// The link under the mouse in Read, for its right-click menu (MENU-3).
     pub link_under: Option<HoverKey>,
-    pub tree_scroll: ScrollHandle,
-    /// Set by Show in tree: the next tree frame scrolls the selected node into view (TREE-6).
-    pub tree_reveal: bool,
     pub selected_issue: Option<usize>,
     pub fix: Option<crate::issues::FixDraft>,
     pub agents: crate::agents::Agents,
     pub board: crate::board::Board,
+    /// The bar over every screen, and what changed while the owner was away (DESK-1..5).
+    pub desk: crate::desk::DeskState,
     pub overview: crate::overview::Overview,
     /// The feature's page beside Board or Project (PAGE-1).
     pub page: crate::page::Page,
@@ -205,6 +228,7 @@ pub struct Plumb {
     /// The state last written for this repo, so the tick writes only changes (SHELL-11).
     saved_state: Option<crate::state::RepoState>,
     _quit: Option<Subscription>,
+    _front: Option<Subscription>,
     _subs: Vec<Subscription>,
 }
 
@@ -213,12 +237,13 @@ impl Plumb {
         let mut me = Plumb {
             project: None,
             error: None,
-            view: View::Read,
+            view: View::Project,
             tabs: vec![],
             active: 0,
-            dock_open: true,
             dock_tab: DockTab::Panel,
             dock_width: 360.,
+            issues_show: false,
+            terminal_shows: false,
             resizing_dock: false,
             hover: Hover::default(),
             copied: None,
@@ -228,13 +253,6 @@ impl Plumb {
             focus_before_terminal: None,
             issue_filter: None,
             folded_codes: vec![],
-            folded_design_groups: Default::default(),
-            design_filter: None,
-            selected_design: None,
-            design_components: false,
-            pictures_pending: Default::default(),
-            pictures_failed: Default::default(),
-            selected_node: None,
             folded: Default::default(),
             panel_focus: cx.focus_handle(),
             panel_sel: None,
@@ -242,12 +260,11 @@ impl Plumb {
             still_all: false,
             menu_focus: cx.focus_handle(),
             link_under: None,
-            tree_scroll: ScrollHandle::new(),
-            tree_reveal: false,
             selected_issue: None,
             fix: None,
             agents: Default::default(),
             board: Default::default(),
+            desk: Default::default(),
             overview: Default::default(),
             page: Default::default(),
             terminals: crate::terminal::Terminals::default(),
@@ -256,9 +273,14 @@ impl Plumb {
             notice: None,
             saved_state: None,
             _quit: None,
+            _front: None,
             _subs: vec![],
         };
+        me._front = Some(cx.observe_window_activation(window, |this, window, cx| {
+            this.front_changed(window.is_window_active(), cx);
+        }));
         me._quit = Some(cx.on_app_quit(|this, cx| {
+            this.leave();
             this.save_state(cx);
             async {}
         }));
@@ -313,21 +335,28 @@ impl Plumb {
             },
         )];
         self.save_state(cx);
+        self.leave();
         let root = project.read(cx).root.clone();
         window.set_window_title(&format!("{} — Plumb", project.read(cx).name()));
         self.project = Some(project);
         self.agents = Default::default();
         self.board = Default::default();
+        self.desk = Default::default();
         self.overview = Default::default();
         self.page = Default::default();
-        self.watch_view(cx);
         self.tabs.clear();
+        self.active = 0;
+        (self.fix, self.selected_issue, self.issue_filter) = (None, None, None);
+        self.dock_tab = DockTab::Panel;
+        (self.issues_show, self.terminal_shows) = (false, false);
         self.error = None;
         // Shells of the previous repo end with it.
         self.terminals = crate::terminal::Terminals::default();
         self.terminals.set_root(root);
         self.sync_terminal_ids(cx);
         self.restore_state(window, cx);
+        // The files that were open are there, behind Project (DESK-6).
+        self.set_view(View::Project, cx);
         cx.notify();
     }
 
@@ -388,30 +417,15 @@ impl Plumb {
                 s.update(cx, |s, cx| s.sync(window, cx));
             }
         }
-        if let Some(fix) = &mut self.fix
-            && let Some(p) = self.project.as_ref()
-        {
-            self.selected_issue = fix.refresh(p.read(cx));
-        }
+        // The places in the list shift with each read, so only the one being fixed is found again.
+        self.selected_issue = match (&mut self.fix, &self.project) {
+            (Some(fix), Some(p)) => fix.refresh(p.read(cx)),
+            _ => None,
+        };
         self.sync_terminal_ids(cx);
         self.reload_previews(cx);
-        if matches!(self.view, View::Project | View::Board) {
-            self.watch_board(cx);
-        }
+        self.watch_board(cx);
         cx.notify();
-    }
-
-    /// The views that show the runs look at them for as long as they're open.
-    fn watch_view(&mut self, cx: &mut Context<Self>) {
-        match self.view {
-            View::Agents => {
-                self.watch_agents(cx);
-                // What may run, for the Master.
-                self.watch_board(cx);
-            }
-            View::Project | View::Board => self.watch_board(cx),
-            _ => {}
-        }
     }
 
     // ---- navigation (nav.rs in architecture §8.2) ----
@@ -558,7 +572,7 @@ impl Plumb {
 
     /// ⌘/: Rendered ↔ Source at the same what (SOURCE-1).
     pub fn toggle_source(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if matches!(self.view, View::Board | View::Project) {
+        if self.beside() {
             // The file of the open page (PAGE-1).
             self.page_source(window, cx);
             return;
@@ -616,9 +630,17 @@ impl Plumb {
     }
 
     /// What the person is looking at, as `(label, path:line)` (TERM-4): the what under the
-    /// cursor in Read or Source, the selected node in Tree, or the selected issue.
+    /// cursor in an open file, or the issue that is being fixed.
     pub fn context(&mut self, cx: &App) -> Option<(String, String)> {
-        let p = self.project(cx)?;
+        if self.dock_tab == DockTab::Issues
+            && let Some(ix) = self.selected_issue
+        {
+            let i = self.project(cx)?.ws.graph().issues.get(ix)?;
+            return Some((
+                format!("{} {}", i.code.as_str(), i.ids.first().map_or("", |s| s)),
+                format!("{}:{}", i.file, i.pos.line),
+            ));
+        }
         match self.view {
             View::Read => {
                 let ix = self.active;
@@ -641,21 +663,7 @@ impl Plumb {
                     ),
                 })
             }
-            View::Tree => {
-                let n = p.ws.graph().node(self.selected_node.as_deref()?)?;
-                Some((
-                    n.id.to_string(),
-                    format!("{}:{}", n.file, n.span.map_or(1, |s| s.line)),
-                ))
-            }
-            View::Issues => {
-                let i = p.ws.graph().issues.get(self.selected_issue?)?;
-                Some((
-                    format!("{} {}", i.code.as_str(), i.ids.first().map_or("", |s| s)),
-                    format!("{}:{}", i.file, i.pos.line),
-                ))
-            }
-            View::Designs | View::Project | View::Board | View::Agents => None,
+            View::Project | View::Board | View::Agents => None,
         }
     }
 
@@ -686,15 +694,22 @@ impl Plumb {
     pub fn set_view(&mut self, view: View, cx: &mut Context<Self>) {
         self.view = view;
         self.hover = Hover::default();
-        if self.dock_tab == DockTab::Panel {
-            self.dock_open = true;
+        if view == View::Agents {
+            self.watch_agents(cx);
         }
-        self.watch_view(cx);
+        self.watch_board(cx);
         if view == View::Project {
             self.overview.open();
             self.show_open_page(cx);
         }
         cx.notify();
+    }
+
+    /// What the buttons and the keys do: the keyboard goes along. What had it may not be on screen
+    /// any more, and then no key would do anything.
+    pub fn switch_view(&mut self, view: View, window: &mut Window, cx: &mut Context<Self>) {
+        self.set_view(view, cx);
+        self.focus_view(window, cx);
     }
 
     fn open_folder(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -739,7 +754,7 @@ impl Plumb {
 
     pub fn toggle_terminal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let focused_terminal = self.terminals.is_focused(window, cx);
-        if self.dock_open && self.dock_tab == DockTab::Terminal && focused_terminal {
+        if self.dock_tab == DockTab::Terminal && focused_terminal {
             // Pressed again: back to where focus was (TERM-3).
             if let Some(f) = self.focus_before_terminal.take() {
                 f.focus(window, cx);
@@ -748,19 +763,21 @@ impl Plumb {
             }
         } else {
             self.focus_before_terminal = window.focused(cx);
-            self.dock_open = true;
-            self.dock_tab = DockTab::Terminal;
-            self.ensure_terminal(window, cx);
+            self.show_terminal(window, cx);
             self.terminals.focus(window, cx);
         }
         cx.notify();
     }
 
+    fn show_terminal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.dock_tab = DockTab::Terminal;
+        self.terminal_shows = true;
+        self.ensure_terminal(window, cx);
+    }
+
     /// ⌘⇧I and "Send to terminal": types `path:line` at the prompt, never Enter (TERM-4, READ-4).
     pub fn type_in_terminal(&mut self, text: &str, window: &mut Window, cx: &mut Context<Self>) {
-        self.dock_open = true;
-        self.dock_tab = DockTab::Terminal;
-        self.ensure_terminal(window, cx);
+        self.show_terminal(window, cx);
         self.terminals.type_text(text, cx);
         self.terminals.focus(window, cx);
         cx.notify();
@@ -797,20 +814,30 @@ impl Render for Plumb {
             .font_family(t.ui_font.clone())
             .text_size(px(13.))
             .on_key_down(cx.listener(|this, e: &KeyDownEvent, w, cx| {
-                let beside = matches!(this.view, View::Board | View::Project);
-                if e.keystroke.key == "escape" && beside && this.page.open.is_some() {
-                    this.close_page(cx);
+                if e.keystroke.key == "escape" && this.beside() {
+                    if this.page.open.is_some() {
+                        this.close_page(cx);
+                    } else if this.desk.away.open {
+                        this.close_away(cx);
+                    } else {
+                        return;
+                    }
                     this.focus_view(w, cx);
                 }
             }))
             .on_action(cx.listener(|this, _: &OpenFolder, w, cx| this.open_folder(w, cx)))
             .on_action(cx.listener(|this, _: &QuickOpenFile, w, cx| this.quick_open(w, cx)))
             .on_action(cx.listener(|this, _: &ToggleSource, w, cx| this.toggle_source(w, cx)))
-            .on_action(cx.listener(|this, _: &ShowRead, _, cx| this.set_view(View::Read, cx)))
-            .on_action(cx.listener(|this, _: &ShowTree, _, cx| this.set_view(View::Tree, cx)))
-            .on_action(cx.listener(|this, _: &ShowIssues, _, cx| this.set_view(View::Issues, cx)))
-            .on_action(cx.listener(|this, _: &ShowDesigns, _, cx| this.set_view(View::Designs, cx)))
-            .on_action(cx.listener(|this, _: &ShowProject, _, cx| this.set_view(View::Project, cx)))
+            .on_action(cx.listener(|this, _: &NewIdea, w, cx| this.new_idea(w, cx)))
+            .on_action(
+                cx.listener(|this, _: &ShowProject, w, cx| this.switch_view(View::Project, w, cx)),
+            )
+            .on_action(
+                cx.listener(|this, _: &ShowBoard, w, cx| this.switch_view(View::Board, w, cx)),
+            )
+            .on_action(
+                cx.listener(|this, _: &ShowAgents, w, cx| this.switch_view(View::Agents, w, cx)),
+            )
             .on_action(cx.listener(|this, _: &ToggleTerminal, w, cx| this.toggle_terminal(w, cx)))
             .on_action(cx.listener(|this, _: &NewTerminal, w, cx| {
                 this.add_terminal(None, w, cx);
@@ -843,7 +870,7 @@ impl Render for Plumb {
                     }
                 }),
             )
-            .child(self.render_title_bar(window, cx))
+            .child(self.render_top_bar(window, cx))
             .child(body)
             .child(self.render_status_bar(cx))
             .children(self.quick.clone().map(|q| {

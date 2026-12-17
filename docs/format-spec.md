@@ -283,7 +283,7 @@ Lines and columns are 1-based, and columns count characters, not bytes. Every no
 
 ## 7. Lint rules
 
-Each issue has a stable `code`, a severity, a position, a one-sentence message that says what to do, and the IDs involved. The app's Issues view groups issues by code.
+Each issue has a stable `code`, a severity, a position, a one-sentence message that says what to do, and the IDs involved. The app's list of issues groups them by code.
 
 | Code | Severity | Fires when |
 |---|---|---|

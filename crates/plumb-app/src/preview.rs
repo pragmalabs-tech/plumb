@@ -224,19 +224,18 @@ impl Plumb {
         let states: Vec<(String, Vec<String>)> = self
             .project(cx)
             .and_then(|p| {
-                let g = p.ws.graph();
-                let n = g.nodes.iter().find(|n| {
-                    n.kind == NodeKind::Design
-                        && *n.file == *path
-                        && matches!(n.data, NodeData::Design(_))
-                })?;
-                present::design_detail(g, &n.id)
+                let mut nodes = p.ws.graph().nodes.iter();
+                nodes.find_map(|n| match &n.data {
+                    NodeData::Design(d) if *n.file == *path => Some(&d.states),
+                    _ => None,
+                })
             })
-            .map(|d| {
-                d.states
-                    .into_iter()
-                    .map(|(name, specs, rules)| (name, specs.into_iter().chain(rules).collect()))
-                    .collect()
+            .map(|states| {
+                let links = |s: &plumb_core::model::DesignState| {
+                    let all = s.specs.iter().chain(&s.rules);
+                    (s.name.clone(), all.map(|x| x.to_string()).collect())
+                };
+                states.iter().map(links).collect()
             })
             .unwrap_or_default();
 

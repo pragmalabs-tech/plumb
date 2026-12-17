@@ -66,6 +66,8 @@ The app starts a worker too, from a feature's page (`owner.rs` has what both cal
 - **A discussion** (`shape.rs`) is a run of its own kind, kept apart from the builds in `talks/ID.N/` beside them, with what was said, asked and changed in `talk.json`. Any number go on beside a build. For each turn the Shaper gets a new copy of `main` with the owner's `intent/` laid over it, so a draft that isn't committed is in it. What it hands back is used only when it names a goal, gives each new or changed spec a `Done when` and a check, says why for each change and brings no new lint error; otherwise it's told what is wrong, three times at most. Only the feature's own file then goes to the owner's checkout. `stage::with_talks` lays the discussions over the stages, so nothing that is discussed, or needs it, is started.
 - **The board** (`board.rs`) is for the app's Board view: the stages as columns, with what each card says. It lays the holds and runs over the graph as `plumb show` does, and reads the runs once, so a card's column and its words are from the same moment.
 - **Setting up an agent** (`crew.rs`) is for the app's Agents view: every agent as the next run has it, what it does now in the words of `plumb runs`, and one change at a time, read back before it's committed on `main`.
+- **What starts by itself and what is paused** (`desk.rs`, DESK-3, DESK-4) is in `desk.json` beside the runs, so the app, the command line and a worker all go by it. `due` says what may start now; only the app asks it, twice a second, so nothing starts while Plumb is closed. A worker looks between two steps whether it must rest, and then marks its run `by_pause`, which is what Resume goes on with. Plumb doesn't have to be open for that.
+- **What the owner last saw** (`left.rs`, DESK-5) is in `left.json` beside the runs: one sentence for each feature, without steps or times. What isn't the same as now is what changed. It's written when the window goes behind another and each time the board changes in front of them, so it's right after a crash too.
 - **The order of the missions** (`order.rs`) is for the app's Project view. It swaps two missions in the vision, reads the file back before writing it, and commits it on `main`, because that is where the next feature is chosen from. It never looks at a run, so a build goes on.
 - **Processes** are found with `ps` and ended with `kill`, because unsafe code is forbidden. Each is remembered with its start time, so a number used again after a restart is never mistaken for ours.
 - **Tests** use a script in place of `claude` that plays a recorded session (`crates/plumb-cli/tests/factory.rs`).
@@ -202,7 +204,7 @@ A small design system. It takes plain data and callbacks, so any GPUI app could 
 | `pill` | `Pill { tone }`, tones `idea/agreed/built/live/neutral/warn`, and `call/busy/rest/good` for whose turn it is; `strong` for the factory's screens; `legend` is a dot with words | status pills, inlays, tree, hover |
 | `id_label` | mono ID in the `id` colour | everywhere an ID shows |
 | `button` | 24 px button, 4 px radius, `Primary/Default/Ghost/Outline`; `tall` for the factory's screens, with larger words from 38 px | hover card, Fix tab, chips, a feature's page |
-| `segmented` | `Rendered | Source`, the view switcher (with disabled "later" items) | title bar, breadcrumb |
+| `segmented` | `Rendered | Source`, and a design's states and widths | breadcrumb |
 | `tab_strip` | 32 px tabs with close and an active underline | main tabs, dock tabs, terminal tabs |
 | `row` | list and tree rows: selected, hover, 2 px accent bar, trailing badge | project panel, issues, links tab |
 | `rich_text` | runs of text with style and an optional link payload; dotted and wavy underlines; hover and click per run; syntax colours under the runs | Read view, hover card, Links tab |
@@ -217,7 +219,7 @@ A small design system. It takes plain data and callbacks, so any GPUI app could 
 | `board` | a column with who has it, its cards, which can be chosen, the line over them, and one piece of work as wide as a page | Board, Agents |
 | `chip` | removable chip | Fix tab context, terminal context chip |
 | `split` | resizable panels with min/max (dock 300 px to half the window) | shell |
-| `bars` | 36 px title bar and 24 px status bar layouts | shell |
+| `bars` | 59 px top bar and 24 px status bar layouts | shell |
 
 Rules for this crate:
 
@@ -245,7 +247,7 @@ plumb-app/src/
   context.rs               the current context (spec under the cursor, selected node, selected issue)
   present.rs               intent → plumb-ui mapping (status → tone, issue → underline, node → row)
   shell/                   title_bar, project_panel, tabs, dock, status_bar
-  views/                   read.rs, source.rs, tree.rs, issues.rs: each implements MainView
+  views/                   read.rs, source.rs, issues.rs: each implements MainView
   panels/                  links.rs, intent.rs, selected.rs, fix.rs
   terminal.rs              tabs, context chip, Expand (InputFilter), Links (LinkDetector)
   fix.rs                   Fix with Claude: context chips, branch, command line. The prompt comes from plumb-core `fixes`

@@ -4,7 +4,7 @@
 mod agents;
 mod app;
 mod board;
-mod designs;
+mod desk;
 mod issues;
 mod menus;
 mod overview;
@@ -27,8 +27,6 @@ mod state;
 mod terminal;
 #[cfg(test)]
 mod testing;
-mod thumbs;
-mod tree;
 
 use std::path::PathBuf;
 use std::time::Instant;
@@ -160,23 +158,15 @@ fn main() {
             cx.bind_keys(app::keymap());
             cx.bind_keys(plumb_term::keymap());
             cx.on_action(|_: &app::Quit, cx| cx.quit());
-            cx.set_menus(vec![Menu {
-                name: "Plumb".into(),
-                items: vec![
-                    MenuItem::action("Open Folder…", app::OpenFolder),
-                    MenuItem::action("Quick Open", app::QuickOpenFile),
-                    MenuItem::separator(),
-                    MenuItem::action("Quit Plumb", app::Quit),
-                ],
-                disabled: false,
-            }]);
+            cx.set_menus(app::menus());
             let bounds = Bounds::centered(None, size(px(1440.), px(900.)), cx);
             let options = WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
                 titlebar: Some(TitlebarOptions {
                     title: Some("Plumb".into()),
                     appears_transparent: true,
-                    traffic_light_position: Some(point(px(12.), px(11.))),
+                    // In the middle of the top bar.
+                    traffic_light_position: Some(point(px(20.), px(22.))),
                 }),
                 window_min_size: Some(size(px(900.), px(560.))),
                 ..Default::default()

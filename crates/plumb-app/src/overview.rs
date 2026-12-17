@@ -220,6 +220,19 @@ impl Plumb {
         }
     }
 
+    /// Chooses a node from elsewhere, and brings it into view. A feature opens its page too, as a
+    /// click on it does.
+    pub fn show_in_project(&mut self, id: &Id, window: &mut Window, cx: &mut Context<Self>) {
+        self.set_view(View::Project, cx);
+        if self.is_feature(id, cx) {
+            self.open_page(id, window, cx);
+        } else {
+            self.close_page(cx);
+            self.overview.choose(Some(Key::Node(id.clone())), true);
+        }
+        cx.notify();
+    }
+
     /// What a click on a node does, for a screenshot.
     #[cfg(feature = "shot")]
     pub fn choose_node(&mut self, id: &str, cx: &mut Context<Self>) {
@@ -747,6 +760,10 @@ impl Plumb {
                     this.node_click(&key, e.click_count(), w, cx)
                 }));
             }
+            let id = match &s.key {
+                Some(Key::Node(id)) => Some(id.clone()),
+                _ => None,
+            };
             out.push(
                 div()
                     .absolute()
@@ -754,6 +771,15 @@ impl Plumb {
                     .top(px(y))
                     .w(px(w))
                     .h(px(h))
+                    .when_some(id, |d, id| {
+                        d.on_mouse_down(
+                            MouseButton::Right,
+                            cx.listener(move |this, e: &MouseDownEvent, w, cx| {
+                                let items = this.node_items(&id, cx);
+                                this.show_menu(e.position, items, w, cx);
+                            }),
+                        )
+                    })
                     .child(node)
                     .children(s.key.as_ref().and_then(|k| match k {
                         Key::Node(id) => spot(|| format!("node-{id}")),

@@ -13,7 +13,7 @@ use plumb_ui::{
     Button, HoverCard, Look, Pill, RichText, Span, TextBase, caption, id_label, mono, theme, tip,
 };
 
-use crate::app::{Goto, HoverKey, Plumb, View};
+use crate::app::{Goto, HoverKey, Plumb};
 use crate::present;
 
 /// Link indices above this are problems (`index - PROBLEM`).
@@ -532,9 +532,7 @@ impl Plumb {
         let ix = self.tabs.iter().position(|t| t.path == path)?;
         let doc = self.doc(ix, cx)?;
         match &doc.links.get(l)?.to {
-            LinkTo::Node { id, file, line } => {
-                Some(crate::menus::for_node(id, &format!("{file}:{line}")))
-            }
+            LinkTo::Node { id, .. } => Some(self.node_items(id, cx)),
             _ => None,
         }
     }
@@ -728,7 +726,6 @@ impl Plumb {
                     this.hover = Default::default();
                     this.issue_filter = None;
                     this.select_issue(i, w, cx);
-                    this.set_view(View::Issues, cx);
                 }
             }))
     }
@@ -764,7 +761,7 @@ impl Plumb {
                     what.map(|w| Pill::new(w.status.to_string(), present::tone(&w.status)));
                 let place = format!("{file}:{line}");
                 let short = format!("{}:{line}", file.rsplit('/').next().unwrap_or(file));
-                let id2 = id.clone();
+                let shown = self.in_project(id, cx);
                 card.child(
                     div()
                         .flex()
@@ -792,16 +789,14 @@ impl Plumb {
                         .flex()
                         .gap(px(6.))
                         .child(open)
-                        .child(
-                            Button::new("card-tree", "Show in tree").on_click(cx.listener(
-                                move |this, _, _, cx| {
+                        .children(shown.map(|node| {
+                            Button::new("card-project", "Show in Project").on_click(cx.listener(
+                                move |this, _, w, cx| {
                                     this.hover = Default::default();
-                                    this.selected_node = Some(id2.clone());
-                                    this.tree_reveal = true;
-                                    this.set_view(View::Tree, cx);
+                                    this.show_in_project(&node, w, cx);
                                 },
-                            )),
-                        )
+                            ))
+                        }))
                         .child(
                             Button::new("card-term", "Send to terminal").on_click(cx.listener(
                                 move |this, _, w, cx| {

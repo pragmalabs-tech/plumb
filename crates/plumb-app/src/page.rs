@@ -23,13 +23,13 @@ use plumb_run::board::{Card, minutes};
 use plumb_run::check::{Checked, Outcome, Proof};
 use plumb_run::crew::Doing;
 use plumb_run::shape::{self, Agreeing, Talk};
-use plumb_run::{Hold, Phase, Proven, Question, Run, Started, State, Store, git};
+use plumb_run::{Hold, Phase, Proven, Question, Run, State, Store, git};
 use plumb_ui::page::{ask_box, fact, outcome, part_head};
 use plumb_ui::{
     Button, ButtonKind, Check, Choice, Look, PanelHead, RichText, TextBase, Went, mono, theme,
 };
 
-use crate::app::{Mode, Plumb, View};
+use crate::app::{Goto, Mode, Plumb, View};
 use crate::overview::Whole;
 use crate::present::{FEATURE, turn, turn_tone, who};
 use crate::spot::spot;
@@ -236,8 +236,15 @@ impl Page {
     }
 }
 
+/// What goes on with a session in a shell, in the copy it belongs to.
+fn session_line(copy: &std::path::Path, session: &str) -> String {
+    let quoted = crate::issues::sh_quote;
+    let copy = quoted(&copy.display().to_string());
+    format!("cd {copy} && claude --resume {}\r", quoted(session))
+}
+
 /// The program a worker runs with: this one, which knows `run-worker` (see `main`).
-fn plumb(store: &Store) -> Result<PathBuf, String> {
+pub fn plumb(store: &Store) -> Result<PathBuf, String> {
     // A test's own program isn't Plumb. It puts another beside its repo.
     if cfg!(test) {
         return Ok(store.repo.with_extension("worker"));
@@ -246,11 +253,7 @@ fn plumb(store: &Store) -> Result<PathBuf, String> {
 }
 
 fn act(store: &Store, id: &str, act: Act) -> Result<(), String> {
-    let started = |s: Started| {
-        let mut worker = s.worker;
-        // It goes on by itself. Waiting for it lets it be seen as gone when it ends.
-        std::thread::spawn(move || worker.wait());
-    };
+    let started = crate::desk::let_go;
     match act {
         Act::Stop => plumb_run::stop(store, Some(id)).map(drop),
         Act::Lift => plumb_run::lift(store, id).map(drop),
@@ -284,7 +287,7 @@ impl Plumb {
         if !self.has_page(id, cx) {
             return;
         }
-        if !matches!(self.view, View::Board | View::Project) {
+        if !self.beside() {
             self.set_view(View::Project, cx);
         }
         if self.page.open.as_ref() != Some(id) {
@@ -441,6 +444,36 @@ impl Plumb {
             _sub: sub,
         });
         field
+    }
+
+    /// The file itself, to read (DESK-6).
+    fn page_file(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(id) = self.page.open.clone() else {
+            return;
+        };
+        self.open_node(&id, window, cx);
+        if self.tabs.get(self.active).map(|t| t.mode) == Some(Mode::Source) {
+            self.toggle_source(window, cx);
+        }
+    }
+
+    /// The agent's own session, when there is one and nobody works in it now. Two can't.
+    fn session(&self) -> Option<(PathBuf, String)> {
+        let seen = self.page.seen.as_ref().filter(|s| !s.live)?;
+        let run = seen.run.as_ref()?;
+        let copy = self.board.store()?.copy_of(run);
+        Some((copy, run.session.clone()?))
+    }
+
+    /// "Open session in terminal" (DESK-6): goes on with the agent's session by hand, in its copy.
+    fn open_session(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some((copy, session)) = self.session() else {
+            return;
+        };
+        if let Some(term) = self.add_terminal(None, window, cx) {
+            let line = session_line(&copy, &session);
+            term.update(cx, |t, _| t.write(&line));
+        }
     }
 
     /// Source is one click away (PAGE-1).
@@ -605,7 +638,9 @@ impl Plumb {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
-        let id = self.page.open.clone()?;
+        let Some(id) = self.page.open.clone() else {
+            return self.render_away(cx);
+        };
         let Some(whole) = self.whole(cx) else {
             return Some(div().child("Reading the feature…").into_any_element());
         };
@@ -621,6 +656,7 @@ impl Plumb {
         let (label, tone) = (f.label(), turn_tone(turn(f.stage, f.asks)));
         let head = PanelHead::new(id.to_string(), FEATURE, f.title.clone(), file.clone())
             .pill(label, tone)
+            .on_file(cx.listener(|this, _, w, cx| this.page_file(w, cx)))
             .on_source(cx.listener(|this, _, w, cx| this.page_source(w, cx)))
             .on_close(cx.listener(|this, _, w, cx| {
                 this.close_page(cx);
@@ -660,6 +696,7 @@ impl Plumb {
             );
         }
         parts.push(self.facts(&id, stage, &whole, hold.as_ref(), cx));
+        parts.extend(self.issues_part(&id, cx));
         parts.push(self.article(&id, &file, cx));
         let message = self.may_talk().then(|| self.message(agreed, window, cx));
         Some(self.page_frame(&id, head, parts, message))
@@ -1158,6 +1195,10 @@ impl Plumb {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let t = theme(cx).clone();
+        let designs = self
+            .project(cx)
+            .map(|p| crate::present::designs_of(p.ws.graph(), id))
+            .unwrap_or_default();
         let list = |of: &'static str, ids: Vec<Id>, cx: &mut Context<Self>| {
             if ids.is_empty() {
                 let says = format!("{of}: nothing");
@@ -1227,7 +1268,82 @@ impl Plumb {
                 div().debug_selector(move || says).child(master),
                 cx,
             ))
+            .when(!designs.is_empty(), |d| {
+                let links = designs.into_iter().map(|(name, file)| {
+                    let id = format!("design-{name}");
+                    let mark = id.clone();
+                    mono(name, cx)
+                        .id(ElementId::Name(id.clone().into()))
+                        .debug_selector(move || id)
+                        .relative()
+                        .children(spot(|| mark))
+                        .text_size(px(13.))
+                        .text_color(t.link)
+                        .cursor_pointer()
+                        .hover(|s| s.underline())
+                        .on_click(
+                            cx.listener(move |this, _, w, cx| this.open(&file, Goto::Top, w, cx)),
+                        )
+                });
+                let links = div().flex().flex_col().items_start().children(links);
+                d.child(fact("Designs", links, cx))
+            })
+            .when(self.session().is_some(), |d| {
+                let open = self.button(
+                    "open-session",
+                    "Open session in terminal",
+                    ButtonKind::Outline,
+                    true,
+                    cx,
+                    |this, w, cx| this.open_session(w, cx),
+                );
+                d.child(fact("Session", div().flex().child(open), cx))
+            })
             .into_any_element()
+    }
+
+    /// The issues of the feature's file, and those that name it or one of its specs. Each opens
+    /// its place (DESK-6). None when there are none.
+    fn issues_part(&self, id: &Id, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let t = theme(cx).clone();
+        let g = self.project(cx)?.ws.graph();
+        let ours = |i: &plumb_core::Issue| !i.ignored && crate::present::is_about(g, i, id);
+        let all = g.issues.iter().enumerate().filter(|(_, i)| ours(i));
+        let rows = all.map(|(ix, i)| {
+            let place = format!("{}:{}", i.file, i.pos.line);
+            let name = format!("page-issue {place}");
+            let mark = name.clone();
+            div()
+                .id(("page-issue", ix))
+                .debug_selector(move || name)
+                .relative()
+                .children(spot(|| mark))
+                .flex()
+                .gap(px(8.))
+                .cursor_pointer()
+                .hover(|s| s.text_color(t.text_strong))
+                .child(div().flex_none().text_color(t.warn).child("⚠"))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .child(i.message.clone())
+                        .child(mono(place, cx).text_color(t.text_quiet)),
+                )
+                .on_click(cx.listener(move |this, _, w, cx| this.open_issue(ix, w, cx)))
+        });
+        let rows: Vec<_> = rows.collect();
+        (!rows.is_empty()).then(|| {
+            div()
+                .debug_selector(|| "page-issues".into())
+                .flex()
+                .flex_none()
+                .flex_col()
+                .gap(px(8.))
+                .child(part_head("Issues"))
+                .children(rows)
+                .into_any_element()
+        })
     }
 
     /// The feature's file to read: its purpose, its goal and its specs as written (PAGE-1).
@@ -1516,4 +1632,4 @@ fn master_says(stage: Stage, card: Option<&Card>, hold: Option<&Hold>, first: &[
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

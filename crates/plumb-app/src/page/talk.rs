@@ -467,6 +467,7 @@ impl Plumb {
         let title = first.unwrap_or("").trim_start_matches('#').trim();
         let head = PanelHead::new(id.to_string(), FEATURE, title.to_owned(), file)
             .pill(label, turn_tone(turn(Stage::Idea, asks)))
+            .on_file(cx.listener(|this, _, w, cx| this.page_file(w, cx)))
             .on_source(cx.listener(|this, _, w, cx| this.page_source(w, cx)))
             .on_close(cx.listener(|this, _, w, cx| {
                 this.close_page(cx);

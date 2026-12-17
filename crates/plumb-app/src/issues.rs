@@ -1,4 +1,4 @@
-//! The Issues view and Fix with Claude (M6). Prompts come from plumb-core `fixes`, which reads
+//! The list of issues, beside any screen (DESK-7), and Fix with Claude (M6). Prompts come from plumb-core `fixes`, which reads
 //! docs/fix-guide.md, so the app, `plumb fix` and Claude all get the same words.
 //! Plumb writes only an ignore comment under intent/, and never commits or pushes (FIX-8).
 
@@ -9,8 +9,9 @@ use plumb_core::model::Id;
 use plumb_core::{Code, Graph, Issue};
 use plumb_ui::{Button, Chip, caption, mono, theme};
 
-use crate::app::{DockTab, Goto, Plumb, View};
+use crate::app::{DockTab, Goto, Mode, Plumb};
 use crate::project::Project;
+use crate::spot::spot;
 
 /// What identifies an issue across re-parses: indexes shift, these don't.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -157,7 +158,7 @@ impl FixDraft {
 }
 
 /// `'text'` for a POSIX shell.
-fn sh_quote(s: &str) -> String {
+pub fn sh_quote(s: &str) -> String {
     format!("'{}'", s.replace('\'', r"'\''"))
 }
 
@@ -276,9 +277,91 @@ impl Plumb {
         let draft = FixDraft::new(&issue, files, text, window, cx);
         self.selected_issue = Some(ix);
         self.fix = Some(draft);
-        self.dock_open = true;
-        self.dock_tab = DockTab::Panel;
+        (self.dock_tab, self.issues_show) = (DockTab::Issues, true);
         cx.notify();
+    }
+
+    /// The whole list, or a file's part of it, beside the screen that shows.
+    pub fn show_issues(&mut self, file: Option<String>, cx: &mut Context<Self>) {
+        self.issue_filter = file;
+        (self.fix, self.selected_issue) = (None, None);
+        (self.dock_tab, self.issues_show) = (DockTab::Issues, true);
+        cx.notify();
+    }
+
+    /// The count at the bottom of every screen: opens the whole list, and closes it again.
+    pub fn toggle_issues(&mut self, cx: &mut Context<Self>) {
+        let whole = self.fix.is_none() && self.issue_filter.is_none();
+        if self.dock_tab == DockTab::Issues && whole {
+            self.close_dock_tab(DockTab::Issues, cx);
+        } else {
+            self.show_issues(None, cx);
+        }
+    }
+
+    /// Opens an issue's place: its line in the file. A design opens in Source, where lines are.
+    pub fn open_issue(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let issue = self
+            .project(cx)
+            .and_then(|p| p.ws.graph().issues.get(ix).cloned());
+        let Some(issue) = issue else { return };
+        let line = Goto::Line(issue.pos.line);
+        self.open_tab(&issue.file, line.clone(), window, cx);
+        let rendered = |t: &crate::app::Tab| t.mode == Mode::Rendered;
+        if !issue.file.ends_with(".md") && self.tabs.get(self.active).is_some_and(rendered) {
+            self.toggle_source(window, cx);
+            self.go(self.active, line, window, cx);
+        }
+        if self.fix.is_none() {
+            self.selected_issue = Some(ix);
+        }
+    }
+
+    /// DESIGNS-7: writes `<intent>/designs/<spec>.html`, a design that shows the spec, and
+    /// opens it in Source. It never overwrites a file that is already there.
+    pub fn new_design(
+        &mut self,
+        spec: &str,
+        text: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(project) = self.project.clone() else {
+            return;
+        };
+        let (name, html) = plumb_core::patch::new_design(spec, text);
+        let result = project.update(cx, |p, cx| {
+            let path = format!("{}/designs/{name}", p.ws.config().root);
+            if p.abs(&path).exists() {
+                return Err(format!("{path} already exists; Plumb didn't change it."));
+            }
+            if let Some(dir) = p.abs(&path).parent() {
+                std::fs::create_dir_all(dir).map_err(|e| format!("{path}: {e}"))?;
+            }
+            p.save(&path, html, cx).map(|()| path)
+        });
+        match result {
+            Ok(path) => {
+                self.notice = Some(format!("Wrote {path}"));
+                self.open_tab(&path, Goto::Top, window, cx);
+            }
+            Err(e) => self.notice = Some(e),
+        }
+        cx.notify();
+    }
+
+    /// IDEAS-3: a terminal tab on `intent/ideas-<goal>` running claude with the goal's prompt.
+    pub fn ask_for_ideas(&mut self, goal: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(prompt) = self
+            .project(cx)
+            .and_then(|p| plumb_core::brief::prompt(&p.ws, goal))
+        else {
+            return;
+        };
+        let cmd = ideas_command(&ideas_branch(goal), &prompt);
+        if let Some(term) = self.add_terminal(None, window, cx) {
+            term.update(cx, |t, _| t.write(&cmd));
+        }
     }
 
     fn send_to_claude(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -329,7 +412,7 @@ impl Plumb {
         cx.notify();
     }
 
-    pub fn render_issues(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    pub fn render_issues(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let t = theme(cx).clone();
         let Some(p) = self.project(cx) else {
             return div().into_any_element();
@@ -419,19 +502,32 @@ impl Plumb {
                         .collect::<Vec<_>>()
                         .join(" ↔ ")
                 };
-                let (w1, w2) = (this.clone(), this.clone());
-                let (file, line) = (issue.file.to_string(), issue.pos.line);
                 let color = if issue.severity == plumb_core::Severity::Error {
                     t.warn
                 } else {
                     t.warn.opacity(0.8)
                 };
+                let name = format!(
+                    "issue: {} {}:{}",
+                    issue.code.as_str(),
+                    issue.file,
+                    issue.pos.line
+                );
+                let mark = format!("issue {}:{}", issue.file, issue.pos.line);
+                // DESIGNS-7: the spec that needs one, with what it says.
+                let design = (issue.code == Code::NeedsDesign)
+                    .then(|| g.node(issue.ids.first()?))
+                    .flatten()
+                    .and_then(|n| Some((n.id.to_string(), crate::present::what(n)?.text.clone())));
                 list = list.child(
                     div()
                         .id(("issue", ix))
+                        .debug_selector(move || name)
+                        .relative()
+                        .children(spot(|| mark))
                         .flex()
-                        .items_center()
-                        .gap(px(12.))
+                        .flex_col()
+                        .gap(px(4.))
                         .px(px(10.))
                         .py(px(6.))
                         .rounded(px(4.))
@@ -444,92 +540,108 @@ impl Plumb {
                         .when(is_sel, |d| d.bg(t.bg_selected))
                         .when(!is_sel, |d| d.hover(|d| d.bg(t.bg_hover_row)))
                         .cursor_pointer()
-                        .on_click(move |ev, win, cx| {
-                            let (file, double) = (file.clone(), ev.click_count() >= 2);
-                            let _ = w1.update(cx, |this, cx| {
-                                if double {
-                                    this.set_view(View::Read, cx);
-                                    this.open(&file, Goto::Line(line), win, cx);
-                                } else {
-                                    this.select_issue(ix, win, cx);
-                                }
-                            });
-                        })
-                        .child(div().flex_none().text_color(color).child("⚠"))
+                        .on_click(cx.listener(move |this, _, win, cx| this.open_issue(ix, win, cx)))
                         .child(
                             div()
-                                .flex_none()
-                                .w(px(220.))
-                                .overflow_hidden()
-                                .whitespace_nowrap()
-                                .text_ellipsis()
-                                .font_family(t.mono_font.clone())
-                                .text_size(px(12.))
-                                .text_color(t.link)
-                                .child(label),
+                                .flex()
+                                .items_center()
+                                .gap(px(8.))
+                                .child(div().flex_none().text_color(color).child("⚠"))
+                                .child(
+                                    div()
+                                        .flex_1()
+                                        .min_w_0()
+                                        .truncate()
+                                        .font_family(t.mono_font.clone())
+                                        .text_size(px(12.))
+                                        .text_color(t.link)
+                                        .child(label),
+                                )
+                                .children(design.map(|(spec, text)| {
+                                    Button::new(("new-design", ix), "New design").on_click(
+                                        cx.listener(move |this, _, win, cx| {
+                                            cx.stop_propagation();
+                                            this.new_design(&spec, &text, win, cx);
+                                        }),
+                                    )
+                                }))
+                                .child(Button::new(("fix-row", ix), "Fix with Claude").on_click(
+                                    cx.listener(move |this, _, win, cx| {
+                                        cx.stop_propagation();
+                                        this.select_issue(ix, win, cx);
+                                    }),
+                                )),
                         )
                         .child(
                             div()
-                                .flex_1()
-                                .min_w_0()
                                 .text_size(px(13.))
                                 .text_color(t.text)
                                 .child(issue.message.clone()),
-                        )
-                        .child(Button::new(("fix-row", ix), "Fix with Claude").on_click(
-                            move |_, win, cx| {
-                                cx.stop_propagation();
-                                let _ = w2.update(cx, |this, cx| this.select_issue(ix, win, cx));
-                            },
-                        )),
+                        ),
                 );
             }
         }
 
         let total = g.issues.iter().filter(|i| !i.ignored).count();
         let clear = this.clone();
+        let shown = format!("issues: {total}");
+        let mut head = div()
+            .flex()
+            .flex_none()
+            .flex_col()
+            .gap(px(6.))
+            .px(px(16.))
+            .py(px(10.))
+            .border_b_1()
+            .border_color(t.border)
+            .child(
+                div()
+                    .debug_selector(move || shown)
+                    .text_size(px(13.))
+                    .text_color(t.text_muted)
+                    .child(format!("{total} found · updated on every save")),
+            );
+        if let Some(f) = filter {
+            let chip = Chip::new("issue-filter", f).on_remove(move |_, _, cx| {
+                let _ = clear.update(cx, |this, cx| {
+                    this.issue_filter = None;
+                    cx.notify();
+                });
+            });
+            head = head.child(div().flex().child(chip));
+        }
         div()
+            .debug_selector(|| "issue-list".into())
             .flex()
             .flex_col()
             .size_full()
-            .bg(t.bg_editor)
+            .child(head)
             .child(
                 div()
-                    .flex()
-                    .flex_none()
-                    .items_center()
-                    .gap(px(12.))
-                    .h(px(44.))
-                    .px(px(20.))
-                    .border_b_1()
-                    .border_color(t.border)
-                    .child(div().text_size(px(16.)).font_weight(FontWeight::SEMIBOLD).text_color(t.text).child("Issues"))
-                    .child(div().text_size(px(13.)).text_color(t.text_muted).child(format!(
-                        "{total} found across goals, specs, designs, rules and the ledger · updated on every save"
-                    )))
-                    .child(div().flex_1())
-                    .when_some(filter, |d, f| {
-                        d.child(Chip::new("issue-filter", f).on_remove(move |_, _, cx| {
-                            let _ = clear.update(cx, |this, cx| {
-                                this.issue_filter = None;
-                                cx.notify();
-                            });
-                        }))
-                    }),
+                    .id("issues-scroll")
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_y_scroll()
+                    .child(list),
             )
-            .child(div().id("issues-scroll").flex_1().min_h_0().overflow_y_scroll().child(list))
             .into_any_element()
     }
 
     pub fn render_fix_panel(&mut self, _: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let t = theme(cx).clone();
         let Some(fix) = &self.fix else {
-            return div()
-                .p(px(16.))
-                .text_color(t.text_muted)
-                .child("Select an issue to get a prompt for Claude, with the files it needs.")
-                .into_any_element();
+            return div().into_any_element();
         };
+        let back = div()
+            .flex()
+            .child(
+                Button::new("all-issues", "‹ All issues")
+                    .ghost()
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        let file = this.issue_filter.take();
+                        this.show_issues(file, cx);
+                    })),
+            );
         let this = cx.entity().downgrade();
         if fix.gone {
             return div()
@@ -537,6 +649,7 @@ impl Plumb {
                 .flex()
                 .flex_col()
                 .gap(px(8.))
+                .child(back)
                 .child(div().text_color(t.text).child("✓ This issue is gone."))
                 .child(
                     div()
@@ -596,6 +709,7 @@ impl Plumb {
                     .flex()
                     .flex_col()
                     .gap(px(10.))
+                    .child(back)
                     .child(caption("CONTEXT SENT", cx))
                     .child(chips)
                     .child(div().pt(px(6.)).child(caption("PROMPT · EDITABLE", cx)))

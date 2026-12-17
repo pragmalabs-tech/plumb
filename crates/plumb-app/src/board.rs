@@ -15,12 +15,13 @@ use gpui_kit::*;
 use plumb_core::Graph;
 use plumb_core::model::{Id, Stage};
 use plumb_run::board::{self, Card, Column};
+use plumb_run::desk::Desk;
 use plumb_run::{Run, Store};
-use plumb_ui::{board as ui, theme};
+use plumb_ui::{Check, board as ui, theme};
 
 use crate::app::Plumb;
 use crate::page;
-use crate::present::{FEATURE, Turn, turn, turn_tone, who};
+use crate::present::{FEATURE, turn, turn_tone, who};
 use crate::spot::spot;
 
 /// How often it looks at the runs while it's on screen. A card has to move within a second.
@@ -41,6 +42,8 @@ pub struct Board {
     /// The long columns that show every card.
     whole: BTreeSet<Stage>,
     task: Option<Task<()>>,
+    /// The folder isn't a git repo of its own, with the files as they were when that was seen.
+    no_store: Option<u64>,
 }
 
 impl Board {
@@ -81,8 +84,9 @@ pub fn few(all: &[String]) -> String {
     }
 }
 
-/// What may be built now and what is on hold, from the cards themselves.
-fn master_says(columns: &[Column]) -> String {
+/// What may be built now, whether it starts by itself, and what is on hold, from the cards
+/// themselves.
+fn master_says(columns: &[Column], desk: &Desk) -> String {
     let ready: Vec<String> = cards(columns, Stage::Ready)
         .iter()
         .map(|c| c.id.to_string())
@@ -91,16 +95,14 @@ fn master_says(columns: &[Column]) -> String {
         .iter()
         .map(|c| format!("{} ({})", c.id, hold(c)))
         .collect();
+    let can = format!("{} can run now", few(&ready));
     let now = match ready.len() {
+        0 if desk.paused => "The agents are paused.".to_owned(),
         0 => "Nothing can run now.".to_owned(),
-        1 => format!(
-            "{} can run now; the Builder picks it when it is free.",
-            few(&ready)
-        ),
-        _ => format!(
-            "{} can run now; the Builder picks the first when it is free.",
-            few(&ready)
-        ),
+        _ if desk.paused => format!("{can}, but the agents are paused."),
+        _ if !desk.next => format!("{can}. Nothing starts by itself."),
+        1 => format!("{can}; the Builder picks it when it is free."),
+        _ => format!("{can}; the Builder picks the first when it is free."),
     };
     if held.is_empty() {
         return now;
@@ -123,14 +125,9 @@ pub fn hold(c: &Card) -> String {
 
 /// Whether a run's worker is there.
 fn is_live(s: &Store, r: &Run) -> bool {
-    // Only a run that says it's going can have a worker, and asking costs a process. A test's
-    // runs have none, so there the clock says it.
-    r.is_going()
-        && if cfg!(test) {
-            r.since.is_some()
-        } else {
-            s.is_live(r)
-        }
+    // Only a run that says it's going can have a worker, and asking costs a process. Most of a
+    // test's runs have none, so there the clock says it too.
+    r.is_going() && (cfg!(test) && r.since.is_some() || s.is_live(r))
 }
 
 /// The runs, the columns, and what the open page shows of its run.
@@ -138,6 +135,7 @@ type Seen = (
     Option<Arc<Store>>,
     Result<Vec<Column>, String>,
     Option<page::Seen>,
+    crate::desk::Seen,
 );
 
 fn look(
@@ -146,9 +144,13 @@ fn look(
     (g, files): (&Graph, u64),
     open: Option<&Id>,
     had: Option<&page::Seen>,
+    is_repo: bool,
 ) -> Seen {
     // A folder that isn't the top of a git repo has no runs, as in `plumb show`.
-    let store = store.or_else(|| crate::agents::open(root).ok().map(Arc::new));
+    let store = store.or_else(|| {
+        let store = is_repo.then(|| crate::agents::open(root).ok());
+        store.flatten().map(Arc::new)
+    });
     let s = store.as_deref();
     let live = |r: &Run| s.is_some_and(|s| is_live(s, r));
     let columns = board::board(g.clone(), s, live);
@@ -160,11 +162,22 @@ fn look(
         Ok(page) => (columns, page),
         Err(e) => (Err(e), None),
     };
-    (store, columns, page)
+    let desk = columns.and_then(|c| {
+        let desk = crate::desk::look(store.as_ref(), g, &c, |r| {
+            store.as_deref().is_some_and(|s| is_live(s, r))
+        })?;
+        Ok((c, desk))
+    });
+    let (columns, desk) = match desk {
+        Ok((c, desk)) => (Ok(c), desk),
+        Err(e) => (Err(e), Default::default()),
+    };
+    (store, columns, page, desk)
 }
 
 impl Plumb {
-    /// Looks now, and again twice a second while the view is open.
+    /// Looks now, and again twice a second for as long as the repo is open: what needs the owner is
+    /// over every screen, and the next feature starts from any of them (DESK-2, DESK-3).
     pub fn watch_board(&mut self, cx: &mut Context<Self>) {
         self.board.task = Some(cx.spawn(async move |this, cx| {
             loop {
@@ -180,22 +193,25 @@ impl Plumb {
                         }
                     };
                     let page = (this.page.open.clone(), this.page.seen());
-                    Some((p.root.clone(), b.store.clone(), (graph, p.generation), page))
+                    let is_repo = b.no_store != Some(p.generation);
+                    let at = (p.root.clone(), b.store.clone(), is_repo);
+                    Some((at, (graph, p.generation), page))
                 });
-                let Ok(Some((root, store, (graph, files), (id, had)))) = asked else {
+                let Ok(Some(((root, store, is_repo), (graph, files), (id, had)))) = asked else {
                     return;
                 };
                 let seen = cx
                     .background_executor()
                     .spawn(async move {
-                        look(&root, store, (&graph, files), id.as_ref(), had.as_deref())
+                        let (id, had) = (id.as_ref(), had.as_deref());
+                        look(&root, store, (&graph, files), id, had, is_repo)
                     })
                     .await;
-                let open = this.update(cx, |this, cx| {
-                    this.board_seen(seen, cx);
-                    this.view.is_whole()
+                let seen = this.update(cx, |this, cx| {
+                    this.board.no_store = seen.0.is_none().then_some(files);
+                    this.board_seen(seen, cx)
                 });
-                if !open.unwrap_or(false) {
+                if seen.is_err() {
                     return;
                 }
                 cx.background_executor().timer(LOOK).await;
@@ -203,7 +219,7 @@ impl Plumb {
         }));
     }
 
-    fn board_seen(&mut self, (store, columns, page): Seen, cx: &mut Context<Self>) {
+    fn board_seen(&mut self, (store, columns, page, desk): Seen, cx: &mut Context<Self>) {
         self.page_seen(page, cx);
         let b = &mut self.board;
         b.store = store;
@@ -217,6 +233,9 @@ impl Plumb {
             b.columns = columns;
             b.unread = unread;
             cx.notify();
+        }
+        if self.board.unread.is_none() {
+            self.desk_seen(desk, cx);
         }
     }
 
@@ -253,7 +272,21 @@ impl Plumb {
                 .child(why.unwrap_or_else(|| "Reading the board…".into()))
                 .into_any_element();
         };
-        let master = master_says(columns);
+        let desk = self.desk.is.clone();
+        let master = master_says(columns, &desk);
+        let next = desk.next;
+        // DESK-3: the switch is where the Master says what is next.
+        let by_itself = b.store.is_some().then(|| {
+            let switch = Check::new("next-by-itself", "Start the next one by itself", next)
+                .on_click(cx.listener(move |this, _, _, cx| this.start_by_itself(!next, cx)));
+            div()
+                .relative()
+                .flex_none()
+                // No higher than the line it is on.
+                .my(px(-8.))
+                .children(spot(|| "next-by-itself".into()))
+                .child(switch)
+        });
         let columns = columns.iter().map(|c| {
             let stage = c.stage;
             let long = c.cards.len() > LONG;
@@ -268,7 +301,7 @@ impl Plumb {
             .children(c.cards.iter().take(shown).map(|c| {
                 let card =
                     ui::Card::new(c.id.to_string(), FEATURE, c.title.clone(), c.says.clone())
-                        .call(turn(stage, c.asks) == Turn::Yours)
+                        .call(c.waits)
                         .chosen(self.page.open.as_ref() == Some(&c.id))
                         .when(self.has_page(&c.id, cx), |card| {
                             let id = c.id.clone();
@@ -313,7 +346,7 @@ impl Plumb {
                 div()
                     .flex_none()
                     .px(px(20.))
-                    .child(ui::says("Master agent", master, cx)),
+                    .child(ui::says("Master agent", master, cx).children(by_itself)),
             )
             .child(
                 div()

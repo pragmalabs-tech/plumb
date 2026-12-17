@@ -1,0 +1,82 @@
+# DESK-6. The large frame: a feature's page beside the board, with its issues, its designs, and the
+# names of its file and Source, each one click away. The top bar has the three views and no other.
+#
+# The nine small frames under it are from the same app, in this order:
+#   1 the repo as it opens, on Project, without a terminal
+#   2 Board, after a click in the top bar      3 Agents, the same
+#   4 a click on the page's issue opened its line in the file
+#   5 a click on the file's name opened it to read
+#   6 a click on Source opened it as written   7 a click on the design opened it
+#   8 the menu's Terminal opened the terminal beside Board
+#   9 "Open session in terminal", on the page of a feature whose Builder asks, went on with its
+#     session there (a stand-in for `claude` says so)
+# Each click is the mouse on what was drawn. After each, `expect` ends the app without a picture
+# unless what it names is on the screen.
+wait 1500
+expect view project
+expect no terminal
+keep
+press view-board
+wait 1500
+expect view board
+keep
+press view-agents
+wait 1500
+expect view agents
+keep
+press view-board
+wait 1500
+press card-CHECKOUT
+wait 1200
+expect page CHECKOUT
+press page-issue intent/features/checkout.md:27
+wait 800
+expect file intent/features/checkout.md
+keep
+press view-board
+wait 800
+expect page CHECKOUT
+# The file's name, and then the Source button at the end of the same line.
+click 960 168
+wait 800
+expect file intent/features/checkout.md
+keep
+press view-board
+wait 800
+click 1382 168
+wait 800
+expect source intent/features/checkout.md
+keep
+press view-board
+wait 800
+press design-coupon-field
+wait 3000
+expect file intent/designs/coupon-field.html
+keep
+press view-board
+wait 800
+key escape
+expect page none
+terminal
+wait 1500
+expect terminal
+expect view board
+keep
+closedock
+wait 500
+press card-SIGNUP
+wait 1200
+expect page SIGNUP
+press open-session
+wait 2500
+expect terminal
+keep
+key ctrl-`
+press view-board
+wait 500
+press card-CHECKOUT
+wait 1200
+expect page CHECKOUT
+closedock
+wait 500
+expect no terminal

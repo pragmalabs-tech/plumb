@@ -1,3 +1,7 @@
-view designs
-dselect coupon-field
+# A design, opened from the page of its feature, for the README.
+wait 1500
+feature CHECKOUT
+wait 1200
+press design-coupon-field
 wait 3000
+expect file intent/designs/coupon-field.html
