@@ -1,6 +1,6 @@
 //! Dev only (feature `shot`): play `PLUMB_STEPS` and save frames to `PLUMB_SHOT` (a folder).
 //! Steps are separated by `|`: `open PATH`, `goto ID`, `view read|project|board|agents`, `source`,
-//! `hover LABEL`, `choose ID`, `feature ID`, `press card-ID|node-ID` or a button or field of the page by its name (the mouse, where it was drawn), `expect page ID|none`, `expect source PATH`, `expect file PATH` (open, not in Source), `expect view NAME`, `expect terminal`, `expect no terminal`, `expect issues N` (the list shows, with that many) and `expect button NAME` (no picture unless it's so), `until` with the same words (waits for it, at most 20 s), `keep` (this frame shows small under the picture) or `keep page` (the open page shows there as large as it is), `more GOAL`, `fit`, `fold KEY`, `dock WIDTH`, `save`, `link LABEL N`, `menu WHAT ARG`, `focus panel`, `terminal` (the menu's Terminal), `closedock`, `scroll X Y BY`, `key NAME`, `issue N`, `type TEXT`, `wait MS`, `ready`, `move X Y`, `drag X1 Y1 X2 Y2`, `click X Y [N|s]`, `rclick X Y`, `page JS` (prints what the
+//! `hover LABEL`, `choose ID`, `feature ID`, `press card-ID|node-ID` or a button or field of the page by its name (the mouse, where it was drawn), `expect page ID|none`, `expect source PATH`, `expect file PATH` (open, not in Source), `expect view NAME`, `expect terminal`, `expect no terminal`, `expect issues N` (the list shows, with that many) and `expect button NAME` (no picture unless it's so), `until` with the same words (waits for it, at most 20 s), `keep` (this frame shows small under the picture) or `keep page` (the open page shows there as large as it is), `more GOAL`, `fit`, `fold KEY`, `dock WIDTH`, `save`, `link LABEL N`, `menu WHAT ARG`, `focus panel`, `mainmenu ITEM` (what that item of the app's own menus does, such as Terminal), `closedock`, `scroll X Y BY`, `key NAME`, `issue N`, `type TEXT`, `wait MS`, `ready`, `move X Y`, `drag X1 Y1 X2 Y2`, `click X Y [N|s]`, `rclick X Y`, `page JS` (prints what the
 //! design's page gives), `pstate N`, `width N`, `shot NAME`, `quit`.
 
 use std::path::PathBuf;
@@ -288,6 +288,23 @@ pub fn run(view: Entity<Plumb>, window: &mut Window, cx: &mut App) {
                     });
                     continue;
                 }
+                if cmd == "mainmenu" {
+                    // macOS draws that menu, so no mouse of ours reaches it. This sends the
+                    // action the item carries, as macOS does when it's chosen.
+                    let mut items = crate::app::menus().into_iter().flat_map(|m| m.items);
+                    let action = items.find_map(|i| match i {
+                        MenuItem::Action { name, action, .. } if *name == *arg => Some(action),
+                        _ => None,
+                    });
+                    let Some(action) = action else {
+                        give_up(format!("there is no {arg:?} in the app's menus"));
+                    };
+                    let _ = cx.update(|window, cx| window.dispatch_action(action, cx));
+                    cx.background_executor()
+                        .timer(Duration::from_millis(250))
+                        .await;
+                    continue;
+                }
                 if cmd == "scroll" {
                     // `scroll X Y BY`: the wheel over a point, up when BY is above 0.
                     let n: Vec<f32> = arg.split(' ').filter_map(|s| s.parse().ok()).collect();
@@ -568,7 +585,6 @@ pub fn run(view: Entity<Plumb>, window: &mut Window, cx: &mut App) {
                             }
                         }
                         "type" => this.type_in_terminal(&arg, window, cx),
-                        "terminal" => this.toggle_terminal(window, cx),
                         // The ✕ on the dock's tab.
                         "closedock" => this.close_dock_tab(this.dock_tab, cx),
                         "ignore" => this.ignore_selected(cx),

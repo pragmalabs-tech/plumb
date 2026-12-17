@@ -849,6 +849,24 @@ fn project_comes_first_and_files_are_a_click_away(cx: &mut TestAppContext) {
         click(cx, what);
         shows(&app, cx, mode);
     }
+
+    // What the menu's Terminal does, as macOS sends it: the terminal shows beside Board.
+    click(cx, "view-board");
+    cx.simulate_keystrokes("escape");
+    settle(cx);
+    no(cx, "page-CHECKOUT");
+    assert!(!app.read_with(cx, |app, _| app.terminal_shows));
+    let mut items = crate::app::menus().into_iter().flat_map(|m| m.items);
+    let action = items.find_map(|i| match i {
+        gpui_kit::MenuItem::Action { name, action, .. } if name == "Terminal" => Some(action),
+        _ => None,
+    });
+    cx.update(|w, cx| w.dispatch_action(action.unwrap(), cx));
+    settle(cx);
+    app.read_with(cx, |app, _| {
+        assert!(app.terminal_shows && app.dock_tab == crate::app::DockTab::Terminal);
+        assert_eq!(app.view, View::Board);
+    });
 }
 
 /// DESK-7. How it looks is checked by a picture.

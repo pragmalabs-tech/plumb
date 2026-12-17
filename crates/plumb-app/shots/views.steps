@@ -7,22 +7,27 @@
 #   4 a click on the page's issue opened its line in the file
 #   5 a click on the file's name opened it to read
 #   6 a click on Source opened it as written   7 a click on the design opened it
-#   8 the menu's Terminal opened the terminal beside Board
+#   8 Terminal in the app's View menu opened the terminal beside Board (macOS draws that menu, so
+#     the step sends the action that its item carries)
 #   9 "Open session in terminal", on the page of a feature whose Builder asks, went on with its
 #     session there (a stand-in for `claude` says so)
 # Each click is the mouse on what was drawn. After each, `expect` ends the app without a picture
-# unless what it names is on the screen.
+# unless what it names is on the screen. Before each frame the mouse goes to the edge of the top bar,
+# where it points at nothing.
 wait 1500
 expect view project
 expect no terminal
+move 1100 3
 keep
 press view-board
 wait 1500
 expect view board
+move 1100 3
 keep
 press view-agents
 wait 1500
 expect view agents
+move 1100 3
 keep
 press view-board
 wait 1500
@@ -32,6 +37,7 @@ expect page CHECKOUT
 press page-issue intent/features/checkout.md:27
 wait 800
 expect file intent/features/checkout.md
+move 1100 3
 keep
 press view-board
 wait 800
@@ -40,27 +46,31 @@ expect page CHECKOUT
 click 960 168
 wait 800
 expect file intent/features/checkout.md
+move 1100 3
 keep
 press view-board
 wait 800
 click 1382 168
 wait 800
 expect source intent/features/checkout.md
+move 1100 3
 keep
 press view-board
 wait 800
 press design-coupon-field
 wait 3000
 expect file intent/designs/coupon-field.html
+move 1100 3
 keep
 press view-board
 wait 800
 key escape
 expect page none
-terminal
+mainmenu Terminal
 wait 1500
 expect terminal
 expect view board
+move 1100 3
 keep
 closedock
 wait 500
@@ -70,6 +80,7 @@ expect page SIGNUP
 press open-session
 wait 2500
 expect terminal
+move 1100 3
 keep
 key ctrl-`
 press view-board
