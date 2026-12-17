@@ -1,0 +1,5 @@
+# Every issue beside the graph. The test `a_shot_is_taken` takes it, and `read`, to see that the steps count (SHOTS-1).
+wait 1500
+press status-issues
+wait 800
+expect issues 9
