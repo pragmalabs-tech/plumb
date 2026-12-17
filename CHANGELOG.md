@@ -27,7 +27,7 @@ Every release of Plumb, newest first. Versions follow [semantic versioning](http
 - **Put an idea in from any screen.** ⌘N, one line and Enter: it's a file in `intent/ideas/` and a card on Board, before any agent runs (DESK-1).
 - **See what needs you.** The bar over every screen counts the discussions, questions, failed checks and results that wait for you. Press it to open the one that blocks the most (DESK-2).
 - **The next feature can start by itself.** Turn on "Start the next one by itself" on Board, for each repo, and while Plumb is open the next ready feature starts as soon as nothing is being built (DESK-3).
-- **Pause the agents.** Let them finish their step, or stop them at once. Nothing new starts until you resume, and then each goes on from where it was, also when Plumb was quit in between (DESK-4).
+- **Pause the agents.** Let them finish their step, or stop them at once. Nothing new starts until you resume, also not by an answer, a result you send back or a discussion, and then each goes on from where it was, also when Plumb was quit in between (DESK-4).
 - **Since you left.** When you come back, one page says what finished, what moves and what waits for you, and each line opens its feature (DESK-5).
 - **Every issue beside any screen.** The count at the bottom opens the whole list, with each issue's place one click away (DESK-7).
 - **A screenshot can prove a spec.** `Checked by: shot NAME` takes a picture of the running app with the command you set under `[checks]`, and the Validator looks at it (SHOTS-1, SHOTS-2).

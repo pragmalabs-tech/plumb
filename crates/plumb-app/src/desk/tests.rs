@@ -1,4 +1,4 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -9,7 +9,7 @@ use plumb_run::{Phase, Question, Run, State, Store};
 
 use crate::agents::open;
 use crate::app::{Goto, Mode, Plumb, View};
-use crate::page::tests::{Acts, cart, click, less_than_a_second, proven, worker};
+use crate::page::tests::{Acts, cart, click, less_than_a_second, proven, worker, workers};
 use crate::testing::{LEDGER, app, at, git, repo, settle, stages};
 
 type App = Entity<Plumb>;
@@ -419,9 +419,132 @@ fn next_starts_by_itself(cx: &mut TestAppContext) {
     acts.until(|| waits(&store, "CAT.1"), "CAT's end");
 }
 
+/// What the owner has: every file of the repo, its runs and its copies, and the commits. Not the two
+/// files of the desk itself.
+fn kept(root: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
+    let mut all = BTreeMap::new();
+    let mut todo = vec![root.to_owned(), root.with_extension("state")];
+    while let Some(dir) = todo.pop() {
+        for e in std::fs::read_dir(dir).unwrap().flatten() {
+            let p = e.path();
+            let name = e.file_name();
+            if [".git", "desk.json", "left.json"]
+                .iter()
+                .any(|n| name == *n)
+            {
+                continue;
+            }
+            if p.is_dir() {
+                todo.push(p);
+            } else {
+                all.insert(p.clone(), std::fs::read(&p).unwrap());
+            }
+        }
+    }
+    let commits = git(root, &["log", "--all", "--format=%H %D"]);
+    all.insert("commits".into(), commits.into_bytes());
+    all
+}
+
+/// Presses a button that starts an agent while everything is paused: it's refused, and nothing
+/// starts or is lost. Once resumed the very same press, with nothing typed again, starts it. So it
+/// was only the pause that refused it.
+fn only_the_pause_refuses(cx: &mut VisualTestContext, root: &Path, button: &str) {
+    let log = root.with_extension("worker.log");
+    let started = || {
+        let log = std::fs::read_to_string(&log).unwrap_or_default();
+        log.lines().count()
+    };
+    let n = started();
+    click(cx, "pause");
+    click(cx, "item-Let them finish their step");
+    sees(cx, "resume");
+    let before = kept(root);
+    click(cx, button);
+    sees(cx, "page-refused");
+    a_while(cx);
+    // Time for a worker that shouldn't be there to say so.
+    std::thread::sleep(Duration::from_millis(300));
+    assert_eq!(started(), n, "{button} started an agent");
+    let after = kept(root);
+    let changed: Vec<_> = before
+        .keys()
+        .chain(after.keys())
+        .filter(|p| before.get(*p) != after.get(*p))
+        .collect();
+    assert!(changed.is_empty(), "{button} changed {changed:?}");
+    click(cx, "resume");
+    sees(cx, "pause");
+    assert_eq!(started(), n, "Resume started what never ran");
+    click(cx, button);
+    no(cx, "page-refused");
+    assert_eq!(workers(root, n + 1).len(), n + 1, "{button}");
+    // The stand-in ends as soon as it has said so.
+    std::thread::sleep(Duration::from_millis(100));
+}
+
+/// Every way to start an agent from a page: an answer, a result sent back, a discussion begun, and
+/// one that goes on.
+fn no_page_starts_while_paused(cx: &mut TestAppContext) {
+    let (root, store, mut r) = cart("paused");
+    r.state = question("How long is it kept?");
+    store.save(&r).unwrap();
+    let (_, cx) = app(&root, View::Board, cx);
+    cx.simulate_resize(size(px(1440.), px(2000.)));
+    settle(cx);
+    let types = |cx: &mut VisualTestContext, words: &str| {
+        click(cx, "words");
+        cx.simulate_input(words);
+        settle(cx);
+    };
+
+    click(cx, "card-CART");
+    types(cx, "A month.");
+    only_the_pause_refuses(cx, &root, "answer");
+    let r = store.load("CART.1").unwrap();
+    assert!(r.tell.concat().contains("The owner answered: A month."));
+
+    for (phase, state) in [
+        (Phase::Accept, State::Waiting),
+        (Phase::Check, State::Failed),
+    ] {
+        let mut r = store.load("CART.1").unwrap();
+        (r.phase, r.state) = (phase, state);
+        store.save(&r).unwrap();
+        less_than_a_second(cx);
+        types(cx, "Keep it longer.");
+        only_the_pause_refuses(cx, &root, "send-back");
+    }
+    assert_eq!(
+        store.load("CART.1").unwrap().words,
+        ["Keep it longer.", "Keep it longer."]
+    );
+
+    click(cx, "card-LATER");
+    types(cx, "Make it quicker.");
+    only_the_pause_refuses(cx, &root, "send");
+    // The stand-in for the worker has ended already, as one that broke off.
+    less_than_a_second(cx);
+    only_the_pause_refuses(cx, &root, "go-on");
+    let (talk, _) = plumb_run::shape::talk(&store, "LATER").unwrap();
+    assert!(
+        talk.tell
+            .concat()
+            .contains("The owner says: Make it quicker.")
+    );
+    // The same when the Shaper has answered and the owner says more.
+    let mut talk = talk;
+    talk.rest(State::Waiting, 0);
+    store.save(&talk).unwrap();
+    less_than_a_second(cx);
+    types(cx, "And calmer.");
+    only_the_pause_refuses(cx, &root, "send");
+}
+
 /// DESK-4.
 #[gpui_kit::test]
 fn pause_loses_nothing(cx: &mut TestAppContext) {
+    no_page_starts_while_paused(&mut cx.clone());
     let (root, store, acts) = three("pause");
     let copy = |id: &str| store.copy(id);
     let cx2 = &mut cx.clone();

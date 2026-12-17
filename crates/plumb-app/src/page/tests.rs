@@ -75,7 +75,7 @@ pub(crate) fn worker(root: &Path) -> PathBuf {
 }
 
 /// How each worker was started, once there are this many.
-fn workers(root: &Path, n: usize) -> Vec<String> {
+pub(crate) fn workers(root: &Path, n: usize) -> Vec<String> {
     let log = root.with_extension("worker.log");
     for _ in 0..500 {
         let all = std::fs::read_to_string(&log).unwrap_or_default();
