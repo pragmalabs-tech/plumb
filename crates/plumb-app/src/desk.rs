@@ -225,6 +225,10 @@ impl Plumb {
 
     /// The window came to the front, or went behind another.
     pub fn front_changed(&mut self, front: bool, cx: &mut Context<Self>) {
+        // A picture shows the same whatever else is in front on that Mac.
+        if cfg!(feature = "shot") && std::env::var_os("PLUMB_STILL").is_some() {
+            return;
+        }
         let away = &mut self.desk.away;
         if std::mem::replace(&mut away.front, front) == front {
             return;
@@ -377,6 +381,8 @@ impl Plumb {
         Some(
             div()
                 .debug_selector(|| "since-you-left".into())
+                .relative()
+                .children(spot(|| "since-you-left".into()))
                 .flex_1()
                 .min_h_0()
                 .flex()

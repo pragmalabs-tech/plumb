@@ -14,6 +14,9 @@ keep
 press view-board
 wait 1000
 expect issues 9
+# Back to the top, where that issue is.
+scroll 1300 700 4000
+wait 300
 press issue intent/features/checkout.md:27
 wait 800
 expect file intent/features/checkout.md
