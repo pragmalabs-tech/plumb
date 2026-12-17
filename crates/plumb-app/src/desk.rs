@@ -480,8 +480,8 @@ impl Plumb {
                 }
             }))
             .child(
-                Input::new(&input)
-                    .h(px(38.))
+                // Its own `h` is only for a field of several lines.
+                Styled::h(Input::new(&input), px(38.))
                     .px(px(14.))
                     .text_size(px(14.))
                     .bg(t.bg_editor)
@@ -554,6 +554,7 @@ impl Plumb {
                     .flex()
                     .flex_1()
                     .min_w_0()
+                    .items_center()
                     .gap(px(8.))
                     .child(idea)
                     .when(roomy, |d| d.child(add)),

@@ -85,7 +85,13 @@ fn add_an_idea(cx: &mut TestAppContext) {
                 settle(cx);
             }
         }
-        sees(cx, "idea");
+        // As high as the buttons beside it, and level with them.
+        let field = at(cx, "idea").unwrap();
+        for beside in ["view-board", "add-idea", "pause"] {
+            let b = at(cx, beside).unwrap();
+            assert_eq!((field.top(), field.size.height), (b.top(), b.size.height));
+        }
+        assert_eq!(field.size.height, px(38.));
         let shows = app.read_with(cx, |app, _| app.view);
         cx.simulate_keystrokes("cmd-n");
         settle(cx);
