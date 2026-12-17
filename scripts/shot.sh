@@ -52,8 +52,9 @@ if [ "$(uname)" = Darwin ]; then
     while ioreg -n Root -d1 | grep -q '"CGSSessionScreenIsLocked"=Yes'; do sleep 5; done
     play=(caffeinate -dimu "${play[@]}")
 fi
+# The mouse ends at the top edge of the bar, above its buttons, so nothing is drawn as pointed at.
 PLUMB_STILL=1 PLUMB_SHOT="$work/run" \
-    PLUMB_STEPS="ready | $steps | move 1100 12 | wait 500 | shot $name | quit" \
+    PLUMB_STEPS="ready | $steps | move 1100 3 | wait 500 | shot $name | quit" \
     "${play[@]}" >"$work/log" 2>&1 || { cat "$work/log"; exit 1; }
 if ! cp "$work/run/$name.png" "$out"; then
     cat "$work/log"

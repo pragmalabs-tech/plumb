@@ -10,6 +10,7 @@ wait 500
 expect issues 9
 scroll 1300 700 -2000
 wait 300
+move 1100 3
 keep
 press view-board
 wait 1000
@@ -20,6 +21,7 @@ wait 300
 press issue intent/features/checkout.md:27
 wait 800
 expect file intent/features/checkout.md
+move 1100 3
 keep
 press view-board
 wait 800
