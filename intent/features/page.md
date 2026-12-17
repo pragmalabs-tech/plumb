@@ -45,3 +45,8 @@ The owner decides what and why. This is where, from the first question to the la
   - Checked by: shot page-accept
   - Follows: RULE-QUIET-LOOK
   - Needs: PAGE-1, PAGE-3, PAGE-4
+- **PAGE-7** You can start a ready feature from its page.
+  - Done when: Build starts that feature as `plumb run FEATURE` does, also when another one is first in line; while one is being built or the agents are paused it can't be pressed, and it says why; and it isn't there for a feature that isn't ready.
+  - Checked by: test build_from_the_page
+  - Checked by: shot page-ready
+  - Needs: PAGE-1, RUN-1
