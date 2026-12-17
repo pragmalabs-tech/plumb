@@ -1,5 +1,5 @@
 //! A feature's page: why it exists, its specs as written, what it needs and unlocks, and what its
-//! run needs from the owner (PAGE-1..6). It opens beside Board and Project, from a card, a node or
+//! run needs from the owner (PAGE-1..7). It opens beside Board and Project, from a card, a node or
 //! ⌘P, and looks like `design/factory/page-*.png`.
 //!
 //! What a run says is read in the background with the board, twice a second. Every button does what
@@ -88,6 +88,8 @@ pub struct Seen {
     talk: Option<Talk>,
     /// What Agree would do, when that is the owner's to press.
     agreeing: Option<Result<Agreeing, String>>,
+    /// Why nothing can be started now (PAGE-7).
+    blocked: Option<String>,
 }
 
 /// Reads it. `had` is the last one, so that the proof isn't worked out again for nothing. `g` is
@@ -103,7 +105,7 @@ pub fn look(
         Some((r, t)) => (Some(r), Some(t)),
         None => (store.last(id), None),
     };
-    let is_live = run.as_ref().is_some_and(live);
+    let is_live = run.as_ref().is_some_and(&live);
     let run = run.filter(|r| r.is_open() || is_live);
     let waits = run.as_ref().filter(|r| r.state == State::Waiting);
     let (mut at, mut proven, mut agreeing) = (String::new(), None, None);
@@ -129,6 +131,11 @@ pub fn look(
             _ => Some(plumb_run::proven(store, id)),
         };
     }
+    // Only a feature that is ready has the button that this is for.
+    let blocked = match stage {
+        Some(Stage::Ready) => blocked(store, live)?,
+        _ => None,
+    };
     Ok(Seen {
         feature: id.clone(),
         live: is_live,
@@ -142,12 +149,24 @@ pub fn look(
         at,
         talk,
         agreeing,
+        blocked,
     })
+}
+
+/// What `plumb run` refuses to start anything for, in the order it looks (PAGE-7).
+fn blocked(store: &Store, live: impl Fn(&Run) -> bool) -> Result<Option<String>, String> {
+    if store.desk()?.paused {
+        return Ok(Some("The agents are paused. Resume them first.".into()));
+    }
+    let going = store.all().into_iter().find(|r| live(r));
+    Ok(going.map(|r| format!("{} is being built. One at a time.", r.feature)))
 }
 
 /// What a button of the page does.
 #[derive(Debug, Clone)]
 enum Act {
+    /// Starts a feature that is ready.
+    Build,
     Stop,
     GoOn,
     Answer(String),
@@ -265,7 +284,7 @@ fn act(store: &Store, id: &str, act: Act) -> Result<(), String> {
         Act::Agree => shape::agree(store, id).map(drop),
         Act::Drop(why) => shape::drop_it(store, id, &why),
         Act::Leave => shape::leave(store, id),
-        Act::GoOn => plumb_run::start(store, Some(id), &plumb(store)?).map(started),
+        Act::Build | Act::GoOn => plumb_run::start(store, Some(id), &plumb(store)?).map(started),
         Act::Answer(w) => plumb_run::answer(store, id, &w, &plumb(store)?).map(started),
         Act::SendBack(w) => plumb_run::send_back(store, id, &w, &plumb(store)?).map(started),
     }
@@ -613,7 +632,9 @@ impl Plumb {
         let can = can && !self.page.busy;
         // Whether it can be pressed, so a test can tell that it's shown.
         let state = format!("{id} is {}", if can { "on" } else { "off" });
-        div().debug_selector(move || state).flex_none().child(
+        let mark = spot(|| state.clone());
+        let el = div().debug_selector(move || state).relative().flex_none();
+        el.children(mark).child(
             div()
                 .debug_selector(move || id.into())
                 .relative()
@@ -696,6 +717,12 @@ impl Plumb {
             );
         }
         parts.push(self.facts(&id, stage, &whole, hold.as_ref(), cx));
+        // While the Master looks at it, its steps are above.
+        if let Some(seen) = seen.as_ref().filter(|_| stage == Stage::Ready)
+            && run.is_none()
+        {
+            parts.push(self.build_part(seen.blocked.clone(), cx));
+        }
         parts.extend(self.issues_part(&id, cx));
         parts.push(self.article(&id, &file, cx));
         let message = self.may_talk().then(|| self.message(agreed, window, cx));
@@ -814,6 +841,35 @@ impl Plumb {
             State::Waiting => self.accept_parts(seen, run, window, cx),
             State::Held { .. } | State::Merged { .. } => vec![],
         }
+    }
+
+    /// The button that starts this feature, with why it can't be pressed beside it (PAGE-7).
+    fn build_part(&self, blocked: Option<String>, cx: &mut Context<Self>) -> AnyElement {
+        let build = self.button(
+            "build",
+            "Build",
+            ButtonKind::Primary,
+            blocked.is_none(),
+            cx,
+            |this, _, cx| this.act(Act::Build, cx),
+        );
+        let why = blocked.map(|why| {
+            let says = format!("no build: {why}");
+            div()
+                .debug_selector(move || says)
+                .flex_1()
+                .min_w_0()
+                .text_color(theme(cx).text_aside)
+                .child(why)
+        });
+        div()
+            .flex()
+            .flex_none()
+            .items_center()
+            .gap(px(12.))
+            .child(build)
+            .children(why)
+            .into_any_element()
     }
 
     /// Why it stopped, with the button that lets it go on (PAGE-5).

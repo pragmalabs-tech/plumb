@@ -15,7 +15,7 @@ What every Plumb spec must respect. Each rule comes from a section of the docs, 
   - Source hash: 339fa8b
 - **RULE-ONE-RESULT** Every control has exactly one result, written in the scope doc before it is built.
   - Source: docs/v1-scope.md#every-control-and-what-it-does
-  - Source hash: 7b1033b
+  - Source hash: 43e30ea
 - **RULE-REAL-SHELL** The terminal is the person's own shell; the only thing Plumb rewrites is `@ID`.
   - Source: docs/v1-scope.md#terminal-right-dock
   - Source hash: 6d172a7

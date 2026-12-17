@@ -829,3 +829,146 @@ fn every_stop_has_a_way_out(cx: &mut TestAppContext) {
     assert!(at(cx, "lift").is_none());
     sees(cx, "master: Allowed to run. You lifted its hold.");
 }
+
+/// PAGE-7.
+#[gpui_kit::test]
+fn build_from_the_page(cx: &mut TestAppContext) {
+    // CART and FIRST are ready, and FIRST is first in line. NEXT and THEN wait for it.
+    let ready = |name: &str| {
+        let (root, store, r) = cart(name);
+        std::fs::remove_dir_all(store.dir(&r)).unwrap();
+        std::fs::remove_dir_all(store.copy("CART")).unwrap();
+        git(&root, &["branch", "-q", "-D", &r.branch()]);
+        let mut ledger = std::fs::read_to_string(root.join(LEDGER)).unwrap();
+        for (id, needs) in [("FIRST", ""), ("NEXT", "FIRST"), ("THEN", "FIRST")] {
+            let text = format!(
+                "---\nid: {id}\ngoals: [G]\nneeds: [{needs}]\n---\n\n# The {id} one\n\nA line.\n\n## Specs\n\n- **{id}-1** It works.\n  - Done when: it does.\n  - Checked by: test a\n"
+            );
+            let file = format!("intent/features/{}.md", id.to_lowercase());
+            std::fs::write(root.join(file), text).unwrap();
+            ledger += &format!("| {id}-1 | agreed | 2026-01-01 | PR #1 |\n");
+        }
+        std::fs::write(root.join(LEDGER), ledger).unwrap();
+        git(&root, &["add", "-A"]);
+        git(&root, &["commit", "-q", "-m", "Agree more"]);
+        let ws = plumb_core::Workspace::open(&root).unwrap();
+        let next = plumb_core::stage::next(ws.graph()).ready;
+        let next: Vec<String> = next.iter().map(|r| r.id.to_string()).collect();
+        assert_eq!(next, ["FIRST", "CART"]);
+        (root, store)
+    };
+    let (root, store) = ready("build");
+    let (twin_root, twin) = ready("build-twin");
+    let (app, cx) = opened(&root, cx);
+    // A card can be out of sight, at the right.
+    let show = |cx: &mut VisualTestContext, id: &str| {
+        app.update_in(cx, |app, w, cx| app.open_page(&id.into(), w, cx));
+        settle(cx);
+    };
+    let names = |s: &Store| s.all().iter().map(Run::name).collect::<Vec<_>>();
+    let log = root.with_extension("worker.log");
+
+    // It's there for what is ready, the first in line or not, and for nothing else.
+    sees(cx, "build is on");
+    click(cx, "card-FIRST");
+    assert!(at(cx, "page-FIRST").is_some() && at(cx, "build is on").is_some());
+    for (id, stage) in [
+        ("LATER", "Discussion"),
+        ("NEXT", "Decided"),
+        ("BASE", "Done"),
+    ] {
+        show(cx, id);
+        let card = at(cx, &format!("card-{id}")).unwrap();
+        let column = at(cx, &format!("column-{stage}")).unwrap();
+        assert!(column.contains(&card.origin), "{id} isn't in {stage}");
+        assert!(at(cx, &format!("page-{id}")).is_some());
+        assert!(at(cx, "build").is_none(), "{id} is in {stage}");
+    }
+    click(cx, "card-CART");
+
+    // It's off, says why, and does nothing.
+    let cannot = |cx: &mut VisualTestContext, why: &str| {
+        less_than_a_second(cx);
+        sees(cx, "build is off");
+        sees(cx, &format!("no build: {why}"));
+        let before = names(&store);
+        click(cx, "build");
+        assert_eq!(names(&store), before);
+        assert!(!log.exists(), "a worker was started");
+        assert!(at(cx, "page-refused").is_none());
+    };
+    let can = |cx: &mut VisualTestContext| {
+        less_than_a_second(cx);
+        sees(cx, "build is on");
+        for why in [BUILT, PAUSED] {
+            assert!(at(cx, &format!("no build: {why}")).is_none());
+        }
+    };
+    const BUILT: &str = "FIRST is being built. One at a time.";
+    const PAUSED: &str = "The agents are paused. Resume them first.";
+
+    // While another one is built, from the Master's look to the last check.
+    let mut first = run("FIRST", Phase::Master, State::Working);
+    for phase in [Phase::Master, Phase::Build, Phase::Check] {
+        (first.phase, first.since) = (phase, Some(now()));
+        store.save(&first).unwrap();
+        less_than_a_second(cx);
+        show(cx, "FIRST");
+        assert!(at(cx, "page-FIRST").is_some() && at(cx, "build").is_none());
+        show(cx, "CART");
+        cannot(cx, BUILT);
+    }
+    // One that has come to rest is in nobody's way, whatever it waits for.
+    for (phase, state) in [
+        (Phase::Build, State::Stopped),
+        (Phase::Build, asks("Yes.")),
+        (Phase::Check, State::Failed),
+        (Phase::Accept, State::Waiting),
+    ] {
+        (first.phase, first.state, first.since) = (phase, state, None);
+        store.save(&first).unwrap();
+        less_than_a_second(cx);
+        show(cx, "FIRST");
+        assert!(at(cx, "page-FIRST").is_some() && at(cx, "build").is_none());
+        show(cx, "CART");
+        can(cx);
+    }
+    std::fs::remove_dir_all(store.dir(&first)).unwrap();
+
+    // While the agents are paused, until they're resumed.
+    click(cx, "pause");
+    click(cx, "item-Let them finish their step");
+    cannot(cx, PAUSED);
+    click(cx, "resume");
+    can(cx);
+
+    // Build starts this one, not the first in line, and leaves what `plumb run CART` leaves.
+    assert_eq!(names(&store), Vec::<String>::new());
+    click(cx, "build");
+    assert!(at(cx, "page-refused").is_none());
+    plumb_run::start(&twin, Some("CART"), &worker(&twin_root)).unwrap();
+    let (mine, by_command) = (left(&root, &store), left(&twin_root, &twin));
+    assert_eq!(mine, by_command);
+    assert!(mine.0.named && mine.0.state == State::Working);
+    assert_eq!(
+        (names(&store), names(&twin)),
+        (vec!["CART.1".into()], vec!["CART.1".into()])
+    );
+    for root in [&root, &twin_root] {
+        let how = format!("run-worker CART.1 {}", root.display());
+        assert_eq!(workers(root, 1), [how]);
+    }
+    let copy = store.copy("CART");
+    assert_eq!(
+        git(&copy, &["branch", "--show-current"]).trim(),
+        "plumb/CART"
+    );
+
+    // While its worker is at it, the page follows that and has no Build.
+    let mut r = store.load("CART.1").unwrap();
+    r.since = Some(now());
+    store.save(&r).unwrap();
+    less_than_a_second(cx);
+    sees(cx, "stop is on");
+    assert!(at(cx, "build").is_none());
+}
