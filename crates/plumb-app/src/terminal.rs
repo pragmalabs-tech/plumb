@@ -218,6 +218,10 @@ impl Plumb {
             },
             |(p, _)| p.rsplit('/').next().unwrap_or(p).to_owned(),
         );
+        // A test ends while a shell still prints, and gpui's test scheduler then ends the whole
+        // program. This prints nothing.
+        #[cfg(test)]
+        let program = program.or_else(|| Some(("/bin/cat".to_owned(), vec![])));
         let opts = TerminalOptions {
             cwd: root,
             program,
