@@ -101,11 +101,12 @@ The shop in them is made up. Show what the files and runs say, and leave out wha
 
 ### Where a feature's page differs
 
-In each picture the large frame is a screen to compare. Under it, `page` has six small ones: the other ways in, and Source. `page-asks` has the pages of a feature that failed twice and of one that the Master holds, and `page-accept` has those of one being checked and of one that waits for others, as large as they are. The `.steps` files in `crates/plumb-app/shots/` say what each is.
+In each picture the large frame is a screen to compare. Under it, `page` has six small ones: the other ways in, and Source. `page-asks` has the pages of a feature that failed twice and of one that the Master holds, and `page-accept` has those of one being checked and of one that waits for others, as large as they are. `page-ready` has the page of a feature that can be started, and under it the same page while another is built and while the agents are paused, and one that isn't ready. The `.steps` files in `crates/plumb-app/shots/` say what each is.
 
 | In the design | In Plumb | Why |
 |---|---|---|
 | "Discuss or change this" is always there | Not while the Shaper works or asks, or while the feature is built | A question has its own field, and what is built can't change under the Builder |
+| No page of a feature that is ready, and no way to start one | Build, where "Change what this does" is. When it can't be pressed, the reason is beside it | PAGE-7 |
 | "Change what this does" | Not there | The field at the bottom does it: Send shows what depends on it first |
 | Only the file's name under the title | A Source button beside it | The source is one click away (PAGE-1) |
 | "Executing" in orange when the Builder asks | "Executing · asks you" | Colour is never the only sign, as in Project |

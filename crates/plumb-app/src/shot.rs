@@ -1,6 +1,6 @@
 //! Dev only (feature `shot`): play `PLUMB_STEPS` and save frames to `PLUMB_SHOT` (a folder).
 //! Steps are separated by `|`: `open PATH`, `goto ID`, `view read|project|board|agents`, `source`,
-//! `hover LABEL`, `choose ID`, `feature ID`, `press card-ID|node-ID` or a button or field of the page by its name (the mouse, where it was drawn), `expect page ID|none`, `expect source PATH`, `expect file PATH` (open, not in Source), `expect view NAME`, `expect terminal`, `expect no terminal`, `expect issues N` (the list shows, with that many) and `expect button NAME` (no picture unless it's so), `until` with the same words (waits for it, at most 20 s), `keep` (this frame shows small under the picture) or `keep page` (the open page shows there as large as it is), `more GOAL`, `fit`, `fold KEY`, `dock WIDTH`, `save`, `link LABEL N`, `menu WHAT ARG`, `focus panel`, `mainmenu ITEM` (what that item of the app's own menus does, such as Terminal), `closedock`, `scroll X Y BY`, `key NAME`, `issue N`, `type TEXT`, `wait MS`, `ready`, `move X Y`, `drag X1 Y1 X2 Y2`, `click X Y [N|s]`, `rclick X Y`, `page JS` (prints what the
+//! `hover LABEL`, `choose ID`, `feature ID`, `press card-ID|node-ID` or a button or field of the page by its name (the mouse, where it was drawn), `expect page ID|none`, `expect source PATH`, `expect file PATH` (open, not in Source), `expect view NAME`, `expect terminal`, `expect no terminal`, `expect issues N` (the list shows, with that many) `expect button NAME` (of the page also `NAME is on|off`: whether it can be pressed) and `expect no button NAME` (no picture unless it's so), `until` with the same words (waits for it, at most 20 s), `keep` (this frame shows small under the picture) or `keep page` (the open page shows there as large as it is), `more GOAL`, `fit`, `fold KEY`, `dock WIDTH`, `save`, `link LABEL N`, `menu WHAT ARG`, `focus panel`, `mainmenu ITEM` (what that item of the app's own menus does, such as Terminal), `closedock`, `scroll X Y BY`, `key NAME`, `issue N`, `type TEXT`, `wait MS`, `ready`, `move X Y`, `drag X1 Y1 X2 Y2`, `click X Y [N|s]`, `rclick X Y`, `page JS` (prints what the
 //! design's page gives), `pstate N`, `width N`, `shot NAME`, `quit`.
 
 use std::path::PathBuf;
@@ -38,6 +38,7 @@ fn is_so(what: &str, view: &Entity<Plumb>, cx: &App) -> bool {
         Some(("button", name)) => spot::at(name).is_some(),
         Some(("view", name)) => format!("{:?}", this.view).to_lowercase() == name,
         Some(("no", "terminal")) => !terminal,
+        Some(("no", what)) if what.starts_with("button ") => !is_so(what, view, cx),
         Some(("issues", n)) => {
             let g = this.project(cx).map(|p| p.ws.graph());
             let all = g.map_or(0, |g| g.issues.iter().filter(|i| !i.ignored).count());

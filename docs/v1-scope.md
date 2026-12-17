@@ -177,7 +177,7 @@ It looks like `design/factory/board.png`, and `design/README.md` lists what diff
 
 Ready is in the order of `plumb next`, and Done has the newest first. A column scrolls when its cards don't fit, and the board scrolls sideways in a narrow window.
 
-### A feature's page (M17, PAGE-1 to PAGE-6, SHAPE-1 to SHAPE-5)
+### A feature's page (M17, PAGE-1 to PAGE-7, SHAPE-1 to SHAPE-5)
 
 It opens beside Board or Project, from a card, a node or ⌘P, and stays when you go from one to the other. It looks like the `page-` pictures in `design/factory/`, and `design/README.md` lists what differs. From the top: what needs you, what an agent does or what was found, who has it and what it needs and unlocks, and then its file to read: its purpose, its goal and its specs as written. A spec that names no `Done when` or no check says so. What a run says is read twice a second, from the same files as `plumb runs`. Each button does what the command beside it does, and when that is refused the page says why and nothing changes.
 
@@ -190,6 +190,7 @@ It opens beside Board or Project, from a card, a node or ⌘P, and stays when yo
 | Open session in terminal | Opens a new terminal tab in the build's copy of the repo and runs `claude --resume` with the agent's session, so you can talk to it yourself. It's there when the run has a session and nobody works in it |
 | Close, Esc | Closes the page |
 | An ID under Needs first or Unlocks, and a link to a feature in the text | Opens that feature's page. Any other link opens its file in Read |
+| Build | `plumb run FEATURE`: starts this feature, also when another one is first in line. It's only there for a feature that is ready. While one is being built or the agents are paused it's off, with the reason beside it. While the Master looks at the feature, its steps show instead |
 | Steps | Read-only: what the agent has done, what it does now and what comes next, with the time it has worked out of its limit. The 6 newest done ones show |
 | … 12 earlier | Shows every step |
 | Stop this work | `plumb stop`: ends the work and keeps its branch |

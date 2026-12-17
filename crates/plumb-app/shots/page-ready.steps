@@ -1,0 +1,37 @@
+# PAGE-7. The large frame: the page of SHELF, which is ready, with Build. NOTE is before it in the Ready
+# column, and Build can be pressed all the same.
+#
+# The three pages under it are from the same app, each as large as it is:
+#   1 SHELF while TRACK is being built: Build is off, and it says why
+#   2 SHELF while the agents are paused: the same, with the other reason
+#   3 REORDER, which isn't ready: no Build
+# Between 1 and 2 the owner stops TRACK on its page, and after 2 resumes the agents.
+view board
+wait 1500
+press card-SHELF
+until button build is off
+expect page SHELF
+keep page
+press card-TRACK
+until button stop is on
+press stop
+until button go-on is on
+press pause
+wait 300
+key down
+key enter
+until button resume
+press card-SHELF
+until button build is off
+expect page SHELF
+keep page
+press resume
+until button pause
+press card-REORDER
+wait 1200
+expect page REORDER
+expect no button build
+keep page
+press card-SHELF
+until button build is on
+expect page SHELF
