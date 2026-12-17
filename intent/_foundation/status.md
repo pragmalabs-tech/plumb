@@ -318,3 +318,4 @@ Plumb's own ledger. Until the GitHub Action exists, whoever lands the work adds 
 | BRAND-4 | agreed | 2026-12-17 | commit 2c5050d |
 | BRAND-6 | agreed | 2026-12-17 | commit 2c5050d |
 | BRAND-7 | agreed | 2026-12-17 | commit 2c5050d |
+| PAGE-7 | agreed | 2026-12-17 | commit e3dcef6 |
