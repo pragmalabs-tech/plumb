@@ -6,7 +6,7 @@ use plumb_core::model::Id;
 use plumb_run::crew::Change;
 use plumb_ui::MenuItem;
 
-use crate::app::{Goto, Mode, Plumb, View};
+use crate::app::{Goto, Mode, Plumb};
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Cmd {
@@ -20,7 +20,13 @@ pub enum Cmd {
     SendToTerminal(String),
     RevealInFinder(String),
     OpenId(Id),
-    ShowInTree(Id),
+    ShowInProject(Id),
+    /// A prompt for Claude about a goal, in a new terminal tab (IDEAS-3).
+    AskForIdeas(Id),
+    /// Pauses the agents (DESK-4).
+    Pause {
+        at_once: bool,
+    },
     /// Changes one thing about the agent with this job.
     SetUp(String, Change),
     /// For the choice that is already made.
@@ -73,12 +79,19 @@ pub fn for_file(path: &str) -> Vec<(MenuItem, Cmd)> {
     ]
 }
 
-/// MENU-3: a tree node or a link to one, the same items as its hover card plus Copy ID.
-/// `place` is `path:line`.
-pub fn for_node(id: &Id, place: &str) -> Vec<(MenuItem, Cmd)> {
-    vec![
-        (MenuItem::new("Open"), Cmd::OpenId(id.clone())),
-        (MenuItem::new("Show in tree"), Cmd::ShowInTree(id.clone())),
+/// MENU-3: a node of Project or a link to an ID, the same items as its hover card plus Copy ID.
+/// `place` is `path:line`, `shown` the node that Project has for it, and `is_goal` adds what only
+/// a goal has.
+pub fn for_node(id: &Id, place: &str, shown: Option<Id>, is_goal: bool) -> Vec<(MenuItem, Cmd)> {
+    let mut items = vec![(MenuItem::new("Open"), Cmd::OpenId(id.clone()))];
+    items.extend(shown.map(|n| (MenuItem::new("Show in Project"), Cmd::ShowInProject(n))));
+    if is_goal {
+        items.push((
+            MenuItem::new("Ask Claude for ideas"),
+            Cmd::AskForIdeas(id.clone()),
+        ));
+    }
+    items.extend([
         (
             MenuItem::new("Copy ID").separated(),
             Cmd::Copy(id.to_string()),
@@ -87,10 +100,31 @@ pub fn for_node(id: &Id, place: &str) -> Vec<(MenuItem, Cmd)> {
             MenuItem::new("Send to terminal"),
             Cmd::SendToTerminal(place.to_owned()),
         ),
-    ]
+    ]);
+    items
 }
 
 impl Plumb {
+    /// The items for an ID, from what it is.
+    pub fn node_items(&self, id: &Id, cx: &App) -> Vec<(MenuItem, Cmd)> {
+        let node = self.project(cx).and_then(|p| p.ws.graph().node(id));
+        let place = node.map(crate::present::place).unwrap_or_default();
+        let is_goal = node.is_some_and(|n| n.kind == plumb_core::NodeKind::Goal);
+        for_node(id, &place, self.in_project(id, cx), is_goal)
+    }
+
+    /// The node of Project that has an ID on it: its own, or its feature's for a spec.
+    pub fn in_project(&self, id: &str, cx: &App) -> Option<Id> {
+        use plumb_core::NodeKind;
+        let n = self.project(cx)?.ws.graph().node(id)?;
+        match n.kind {
+            NodeKind::Goal | NodeKind::Feature | NodeKind::Mission | NodeKind::Vision => {
+                Some(n.id.clone())
+            }
+            _ => Some(crate::present::what(n)?.feature.clone()),
+        }
+    }
+
     pub fn show_menu(
         &mut self,
         pos: Point<Pixels>,
@@ -176,17 +210,14 @@ impl Plumb {
                     .and_then(|p| p.ws.graph().node(&id))
                     .map(|n| n.file.to_string());
                 if let Some(file) = file {
-                    self.set_view(View::Read, cx);
                     self.open(&file, Goto::Id(id), window, cx);
                 }
             }
             Cmd::Nothing => {}
             Cmd::SetUp(job, change) => self.set_up_agent(&job, change, cx),
-            Cmd::ShowInTree(id) => {
-                self.selected_node = Some(id);
-                self.tree_reveal = true;
-                self.set_view(View::Tree, cx);
-            }
+            Cmd::ShowInProject(id) => self.show_in_project(&id, window, cx),
+            Cmd::AskForIdeas(goal) => self.ask_for_ideas(&goal, window, cx),
+            Cmd::Pause { at_once } => self.pause(at_once, cx),
         }
         cx.notify();
     }
@@ -282,11 +313,27 @@ mod tests {
             ]
         );
         let id: Id = "CHECKOUT-5".into();
-        let node = for_node(&id, "intent/features/checkout.md:25");
+        let shown = Some(Id::from("CHECKOUT"));
+        let node = for_node(&id, "intent/features/checkout.md:25", shown, false);
+        assert_eq!(node[1].1, Cmd::ShowInProject("CHECKOUT".into()));
         assert_eq!(node[2].1, Cmd::Copy("CHECKOUT-5".into()));
         assert_eq!(
             labels(node),
-            ["Open", "Show in tree", "Copy ID", "Send to terminal"]
+            ["Open", "Show in Project", "Copy ID", "Send to terminal"]
+        );
+        // A rule isn't in Project, and only a goal can be asked about.
+        assert_eq!(
+            labels(for_node(&id, "x.md:1", None, false)),
+            ["Open", "Copy ID", "Send to terminal"]
+        );
+        assert_eq!(
+            labels(for_node(&id, "x.md:1", None, true)),
+            [
+                "Open",
+                "Ask Claude for ideas",
+                "Copy ID",
+                "Send to terminal"
+            ]
         );
     }
 }

@@ -120,7 +120,7 @@ impl Hue {
 
 /// Sizes in logical pixels.
 pub mod size {
-    pub const TITLE_BAR: f32 = 36.;
+    pub const TITLE_BAR: f32 = 59.;
     pub const TAB_STRIP: f32 = 32.;
     pub const STATUS_BAR: f32 = 24.;
     pub const PROJECT_PANEL: f32 = 240.;

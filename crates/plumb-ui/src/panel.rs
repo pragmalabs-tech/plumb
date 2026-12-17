@@ -21,6 +21,7 @@ pub struct PanelHead {
     title: SharedString,
     file: SharedString,
     pill: Option<(SharedString, Tone)>,
+    on_file: Option<OnClick>,
     on_source: Option<OnClick>,
     on_close: Option<OnClick>,
 }
@@ -38,6 +39,7 @@ impl PanelHead {
             title: title.into(),
             file: file.into(),
             pill: None,
+            on_file: None,
             on_source: None,
             on_close: None,
         }
@@ -45,6 +47,12 @@ impl PanelHead {
 
     pub fn pill(mut self, label: impl Into<SharedString>, tone: Tone) -> Self {
         self.pill = Some((label.into(), tone));
+        self
+    }
+
+    /// Opens the file to read: its name becomes a link.
+    pub fn on_file(mut self, f: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
+        self.on_file = Some(Rc::new(f));
         self
     }
 
@@ -116,7 +124,18 @@ impl RenderOnce for PanelHead {
                             .flex_1()
                             .text_size(px(font::MONO_SIZE))
                             .text_color(t.text_quiet)
-                            .child(self.file),
+                            .map(|d| match self.on_file {
+                                Some(f) => d.child(
+                                    div()
+                                        .id("panel-file")
+                                        .debug_selector(|| "panel-file".into())
+                                        .cursor_pointer()
+                                        .hover(|s| s.underline())
+                                        .on_click(move |e, w, cx| f(e, w, cx))
+                                        .child(self.file),
+                                ),
+                                None => d.child(self.file),
+                            }),
                     )
                     .when_some(self.on_source, |d, f| {
                         d.child(

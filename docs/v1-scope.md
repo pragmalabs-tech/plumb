@@ -1,6 +1,6 @@
 # Plumb v1 prototype: scope and flows
 
-Plumb wraps a git repo (GitHub stays the host) and Claude Code (it runs in the built-in terminal). It does one job: it makes the **goals**, **features** and **specs** of a product easy to read, link, check and fix. It doesn't host code, run agents on its own, or replace PRs.
+Plumb wraps a git repo (GitHub stays the host) and Claude Code (it runs in the built-in terminal). It does one job: it makes the **goals**, **features** and **specs** of a product easy to read, link, check and fix. It doesn't host code or replace PRs, and it starts agents by itself only when you turn that on (DESK-3).
 
 The first prototype proves this loop: **open a repo → read intent with live links → see problems → fix them with Claude in the terminal → see the problems go away.**
 
@@ -24,40 +24,59 @@ Each milestone ends with something that runs and has tests. Don't start one unti
 
 Board view, the rendered design and component pages, the Agent kit screen, the GitHub Action that writes the ledger, "Fix all", multi-repo, settings UI, themes other than dark. The screens for these are in `design/` so the layout leaves room for them, but nothing for them gets built.
 
-Design links in v1 open the HTML file in the system browser. That's enough to prove the links work. Later, PREVIEW renders a design in a Preview tab with the system web view (DEC-WEBVIEW); the browser stays one double-click away in Designs, and on Linux.
+Design links in v1 open the HTML file in the system browser. That's enough to prove the links work. Later, PREVIEW renders a design in a Preview tab with the system web view (DEC-WEBVIEW); the browser stays for Linux.
 
 ## Layout (all views)
 
 ```
-┌ title bar: traffic lights · repo name · branch ·· view switcher ·· Terminal toggle ┐
+┌ top bar: repo name · Project Board Agents · an idea · Pause agents · 3 need you   ┐
 │ project │ tabs                                          │ right dock              │
-│ panel   │ breadcrumb · Rendered | Source                │ [Panel tab][Terminal]   │
+│ panel   │ breadcrumb · Rendered | Source                │ Links, Issues, Terminal │
 │ 240px   │ main view                                     │ min 300px, max ½ window │
 ├─────────┴───────────────────────────────────────────────┴─────────────────────────┤
-│ status bar: ⚠ N issues · intent: goals · features · specs · rules · parsed N ms   │
+│ status bar: branch · ⚠ N issues · goals · features · specs · rules · parsed N ms  │
 └───────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 - **Look**: Zed, not a web page. Dark, quiet chrome, 12–13 px Inter for UI, JetBrains Mono for code and IDs, and a serif (Source Serif 4) only for rendered prose. Colours are in `design/README.md`.
-- **Right dock**: a tab strip with two tabs. The first is the current view's panel (Links on Read, Intent on Source, Selected on Tree, Fix with Claude on Issues). The second is always **Terminal**. Project, Board and Agents have no panel, so there the dock shows only when the terminal is open. They have no list of files on the left either. The terminal is one session that persists across views; switching tabs or views never kills it.
-- **View switcher**: Read · Tree · Issues N · Designs · Project (⌘1 to ⌘5) · Board · Agents.
+- **Views**: Project · Board · Agents (⌘1 to ⌘3). A repo opens on Project. Read is not a view to choose: it's where a file, its Source or a design opens, from a feature's page, a link, an issue or ⌘P. The list of files is only beside an open file (DESK-6).
+- **Right dock**: a tab strip. An open file has its own tab there: Links, or Intent in Source. **Issues** and **Terminal** are there once you ask for them, beside any screen, until you close their tab. The terminal is one session that persists across views; switching or closing tabs or views never kills it.
 
 ## Every control and what it does
 
 Each control has a defined result. If you can't say what a button does in one line, don't add it.
 
-### Title bar
+### Top bar (DESK-1 to DESK-6)
+
+It's over every screen and looks like the one in `design/factory/`; `design/README.md` lists what differs.
 
 | Control | Result |
 |---|---|
+| Project, Board, Agents | Opens that view |
+| "Put an idea in. One line is enough.", ⌘N | Takes the keys. Enter, or Add idea, writes the line as typed to a new file in `intent/ideas/`, and the idea is on Board. No agent is told, and nothing is committed. An empty line does nothing. Esc goes back to the screen |
+| Pause agents | Opens a menu with two ways. From then on nothing new starts, not from a button or `plumb run` either, until you resume |
+| Let them finish their step | Pauses. Each agent at work rests when the step it is at ends; a check and the Master finish first |
+| Stop them now | Pauses. Each agent at work is stopped at once, and its branch and session are kept |
+| Resume agents | Ends the pause, and lets everything that the pause stopped go on from where it was, in the same session |
+| 3 need you | How many discussions, questions, failed checks and results wait for you. Click opens the page of the one that the most unfinished features wait for; when that is open already, the next one. It reads "Nothing needs you" at 0 and does nothing then |
+| Since you left | Opens the page with what changed while you were away. It's only there when something did |
 | Double-click an empty part | Does what macOS is set to do for a title bar double-click: zoom (the default), minimize, or nothing. On a control, only that control's result happens |
+
+### Since you left (DESK-5)
+
+When Plumb comes to the front again, or is opened again, and a feature isn't where you last saw it, a page beside Board or Project says what finished, what moves, what waits for you and what is on hold. A step or a time that went on is no change. It looks like `design/factory/since-you-left.png`.
+
+| Control | Result |
+|---|---|
+| A line | Opens the page of that feature |
+| ✕, Esc | Closes it. "Since you left" in the top bar opens it again, until you were away another time |
 
 ### Project panel
 
 | Control | Result |
 |---|---|
 | Click a file | Opens it in a tab: Markdown in Read, a design under `intent/designs/` in Preview (PREVIEW-1; the system browser on Linux), other HTML in the system browser, anything else in Source |
-| ⚠ badge on a file | The issue count for that file. Clicking it opens Issues filtered to the file |
+| ⚠ badge on a file | The issue count for that file. Clicking it opens the list of issues with only that file's |
 | `ledger` hint on `status.md` | None; it's a label |
 | Click a folder | Folds it (▸, its files hidden) or unfolds it (▾). Opening a file in a folded folder unfolds it |
 | ↑ ↓ (panel focused) | Moves the selection one row |
@@ -70,11 +89,11 @@ Each control has a defined result. If you can't say what a button does in one li
 | Control | Result |
 |---|---|
 | Link (dotted underline) | Every ID, hashtag, field value and file link the parser found. Click opens the target in a tab with the target at the top, and the target flashes once. A rule's `Source:` link opens the doc at the section it names |
-| Hover a link for 300 ms | A card with the ID, status pill, `file:line`, the text, and its clashes. Buttons: **Open ↵**, **Show in tree** (Tree view, node selected), **Send to terminal** (types `path:line` at the prompt, never presses Enter) |
+| Hover a link for 300 ms | A card with the ID, status pill, `file:line`, the text, and its clashes. Buttons: **Open ↵**, **Show in Project** (its node there, or its feature's; not on what Project doesn't have), **Send to terminal** (types `path:line` at the prompt, never presses Enter) |
 | Status pill next to a spec | Read-only, from the ledger. Hover shows the evidence |
 | Broken link | Wavy orange underline. Hover shows the issue message, and the card's button is **Fix with Claude** |
 | Rendered \| Source, ⌘/ | Switches to Source with the cursor on the same spec. ⌘/ again comes back at the same place |
-| Pill on a decision's title | `open` (orange) while it has no `## Choice`, else `decided`; hover shows who decided and when. An open decision is also listed in Issues |
+| Pill on a decision's title | `open` (orange) while it has no `## Choice`, else `decided`; hover shows who decided and when. An open decision is also in the list of issues |
 | Links tab in the dock | Outgoing and incoming links for the current file, grouped by kind. Click opens |
 | Code block (M13) | A bar above the code with its language on the left and **Copy** on the right, and the code coloured by its language. No label and plain text when the language is missing or unknown. Long lines scroll sideways |
 | **Copy** on a code block (M13) | Puts the block's text on the clipboard and shows "Copied" for a second |
@@ -95,24 +114,19 @@ Each control has a defined result. If you can't say what a button does in one li
 | Problems panel (bottom) | Issues for this file. Click puts the cursor on the issue |
 | Intent tab in the dock | What the parser read for the spec under the cursor, including the JSON |
 
-### Tree view
+### Issues (right dock, DESK-7)
 
 | Control | Result |
 |---|---|
-| Node | Click selects it, and the dock's Selected tab shows its details. Double-click opens it in Read |
-| **Ask Claude for ideas** on a goal (M14) | Opens a terminal tab on the branch `intent/ideas-<goal>` and runs `claude` with the goal's brief, asking for at most three new specs as ideas. Claude may edit only `intent/` and never commits or pushes |
-| Orange border | The what is in a clash |
-| Edges | Drawn from the parsed graph, never stored |
-
-### Issues view
-
-| Control | Result |
-|---|---|
+| ⚠ N issues, in the status bar of every screen | Opens the list of every issue beside the screen you are on, also those that belong to no feature. Pressed again, it closes the list |
 | Group header | An issue code and its count. Clicking folds the group |
-| Issue row | Click selects it and fills the Fix with Claude tab. Double-click opens the file at the issue |
-| **Fix with Claude** on a row | Selects the row and focuses the Fix tab |
-| Fix tab: context chips | The files that go with the prompt: the issue's file, the files of linked IDs, and `_foundation/rules.md` when a rule is involved. Each chip can be removed |
-| Fix tab: prompt | An editable textarea pre-filled from a template per issue code (below) |
+| Issue row | Click opens the file at the issue: Markdown in Read, a design in Source. The list stays beside it |
+| A file's name over the list | The list has only that file's issues. ✕ shows all of them |
+| **New design** on a spec that needs one (DESIGNS-7) | Writes `intent/designs/<spec-id>.html` with the design header and one state linked to the spec, then opens it in Source |
+| **Fix with Claude** on a row | Shows the fix for that issue in the place of the list |
+| ‹ All issues | Goes back to the list |
+| Fix: context chips | The files that go with the prompt: the issue's file, the files of linked IDs, and `_foundation/rules.md` when a rule is involved. Each chip can be removed |
+| Fix: prompt | An editable textarea pre-filled from a template per issue code (below) |
 | **Send to Claude** | Opens a new terminal tab and runs `git switch -c intent/fix-<code>-<id>`, then `claude "<prompt>"`, limited to edits under `intent/` (see CLAUDE.md). The person watches and answers Claude there. When Claude stops, the app re-parses and the issue goes away if it's fixed. Committing is the person's job, in the terminal |
 | **Copy prompt** | Copies the prompt with its file list |
 | **Ignore…** | Adds `<!-- intent: ignore <code> -->` on the line above the issue, after asking for confirmation. Ignored issues are hidden but still counted in the status bar as "N ignored" |
@@ -126,20 +140,7 @@ Don't edit anything until I pick one. Then edit only files in intent/, and never
 Files: @intent/features/checkout.md @intent/features/referral-credit.md @intent/_foundation/rules.md
 ```
 
-The prompts come from `docs/fix-guide.md`, one section per issue code. The engine reads it, so `plumb fix` prints the same prompt the Fix tab shows (see `intent/features/fix-guide.md`).
-
-### Designs view (M13, design/screens/07)
-
-| Control | Result |
-|---|---|
-| Card | Click selects it and fills the dock's Design tab: states with their specs and rules, components, issues. Double-click opens the design in the system browser |
-| Group header | A feature, or Not linked for designs that show no spec. Clicking folds the group |
-| Status on a card | Read-only: the least advanced status among the specs the design shows (statuses.md order). None when it shows no spec |
-| Warning on a card | Its lint issue. Clicking opens Issues at that issue |
-| Screens \| Components | Screens shows designs; Components shows the component pages in `designs/system/`, each with its variants and the designs that use it. Double-clicking a component opens its page in the browser |
-| Filter box | Keeps the cards whose name, short ID, feature, spec or rule matches. Esc clears it |
-| **New design** on a spec that needs one | Writes `intent/designs/<spec-id>.html` with the design header and one state linked to the spec, then opens it in Source |
-| Picture on a card | Made by Quick Look from the HTML and cached in `~/Library/Caches/Plumb/`. The state names stand in while it is made, and on Linux |
+The prompts come from `docs/fix-guide.md`, one section per issue code. The engine reads it, so `plumb fix` prints the same prompt the app shows (see `intent/features/fix-guide.md`).
 
 ### Project view (M17, PROJECT-1 to PROJECT-6)
 
@@ -171,6 +172,7 @@ It looks like `design/factory/board.png`, and `design/README.md` lists what diff
 |---|---|
 | A card | Click opens the page of its feature or idea beside the board, and the card has a white border while it's open |
 | What a card says | Read-only: the ID, the title, and what happens now or what it waits for. A build shows its step and time; a held feature the Master's reason; a feature with something in the way what that is. A question, or checks that failed twice, shows as "Asks you". A card that waits for you has an orange border and orange words. It can't be dragged |
+| Start the next one by itself, on the Master's line | Turns it on or off for this repo; it's off at first. While it's on and Plumb is open, the first feature in `plumb next` starts when nothing is being built, with nothing pressed. One is built at a time. After work that you stopped, or that broke, it waits for you (DESK-3) |
 | … 3 more | Ends a column with more than 5 cards. Click shows them all, and then reads "Show fewer" |
 
 Ready is in the order of `plumb next`, and Done has the newest first. A column scrolls when its cards don't fit, and the board scrolls sideways in a narrow window.
@@ -181,7 +183,11 @@ It opens beside Board or Project, from a card, a node or ⌘P, and stays when yo
 
 | Control | Result |
 |---|---|
+| The file's name | Opens the feature's file to read |
 | Source, ⌘/ | Opens the feature's file in Source, at the feature |
+| An issue | Each issue of its file, or that names it or one of its specs. Click opens its place, as in the list of issues |
+| A design | The designs that its specs name, or that show one of them. Click opens it in Preview (the browser on Linux) |
+| Open session in terminal | Opens a new terminal tab in the build's copy of the repo and runs `claude --resume` with the agent's session, so you can talk to it yourself. It's there when the run has a session and nobody works in it |
 | Close, Esc | Closes the page |
 | An ID under Needs first or Unlocks, and a link to a feature in the text | Opens that feature's page. Any other link opens its file in Read |
 | Steps | Read-only: what the agent has done, what it does now and what comes next, with the time it has worked out of its limit. The 6 newest done ones show |
@@ -228,9 +234,10 @@ Each click changes one line. An agent without a file gets one. When it can't be 
 
 | Control | Result |
 |---|---|
-| ⌃` | Shows the dock with the Terminal tab focused, from anywhere. Pressed again, it returns focus to where it was |
+| ⌃`, or Terminal in the View menu | Shows the dock with the Terminal tab focused, from anywhere. Pressed again, it returns focus to where it was. Until then there is no terminal on the screen |
+| ✕ on the dock's tab | Takes the terminal off the screen. Its shells run on |
 | Shell | The user's `$SHELL` in the repo root, with no wrapper and no changed prompt |
-| Context chip | Shows the current context: the spec under the cursor in Read or Source, the selected node in Tree, or the selected issue |
+| Context chip | Shows the current context: the spec under the cursor in Read or Source, or the issue that is being fixed |
 | **Insert ⌘⇧I** | Types the context as `path:line` at the cursor. Never presses Enter |
 | `@ID` while typing | When `@` + a known ID is followed by space or Enter, the app replaces it with `@path:line` before forwarding the key. The app owns the keystrokes it sends to the PTY, so this works in any program, `claude` included |
 | IDs and `path:line` in output | Detected in the visible grid. ⌘-hover underlines them, ⌘-click opens them. Same behaviour as Zed's terminal links |
@@ -254,10 +261,11 @@ One look everywhere (`plumb_ui::Menu`): placed at the click and kept inside the 
 | Project panel file | Copy path | Puts the repo-relative path on the clipboard |
 | Project panel file | Send to terminal | Types the path at the prompt. Never presses Enter |
 | Project panel file | Reveal in Finder | Shows the file selected in Finder |
-| Tree node or ID link in Read | Open | Opens the file at that ID in Read |
-| Tree node or ID link in Read | Show in tree | Selects the node in Tree and scrolls it into view |
-| Tree node or ID link in Read | Copy ID | Puts the ID on the clipboard |
-| Tree node or ID link in Read | Send to terminal | Types `path:line` at the prompt. Never presses Enter |
+| Node in Project, or ID link in Read | Open | Opens the file at that ID in Read |
+| Node in Project, or ID link in Read | Show in Project | Chooses its node in Project, or its feature's, and brings it into view. A feature's page opens too. Not there for what Project doesn't have |
+| Goal, in Project or as a link | Ask Claude for ideas | Opens a terminal tab on the branch `intent/ideas-<goal>` and runs `claude` with the goal's brief, asking for at most three new specs as ideas. Claude may edit only `intent/` and never commits or pushes (IDEAS-3) |
+| Node in Project, or ID link in Read | Copy ID | Puts the ID on the clipboard |
+| Node in Project, or ID link in Read | Send to terminal | Types `path:line` at the prompt. Never presses Enter |
 
 ## Keyboard
 
@@ -266,7 +274,8 @@ One look everywhere (`plumb_ui::Menu`): placed at the click and kept inside the 
 | ⌘O | Open repo folder |
 | ⌘P | Quick open by file name or ID (`CHECKOUT-5` jumps to the spec, `CHECKOUT` opens the feature's page) |
 | ⌘/ | Rendered ↔ Source, and from a feature's page to its file in Source |
-| ⌘1 / ⌘2 / ⌘3 / ⌘4 / ⌘5 | Read / Tree / Issues / Designs / Project |
+| ⌘1 / ⌘2 / ⌘3 | Project / Board / Agents |
+| ⌘N | Put an idea in, from anywhere |
 | ⌃` | Terminal |
 | ⌘⇧I | Insert context into the terminal |
 | ⌘S | Save |
@@ -280,6 +289,7 @@ These were open questions. They're decided now so the work isn't blocked; change
 - **Specs** live only inside feature files, under `## Specs`. There are no standalone spec files.
 - **Status** is read only from the ledger. In v1 the app reads it and lints it, but never writes it.
 - **Evidence** forms are `review PR #N`, `PR #N` and `deploy #N`. They're checked against the status for shape only; GitHub isn't called in v1.
-- **The app writes** only files under `intent/` that the person edits in Source. Fix with Claude edits on a branch. The app commits only when the owner sets up an agent, moves a mission, answers the Builder, agrees or drops what was discussed, or accepts a feature: the agent's file, the vision, the answer in its spec, the feature with its ledger rows, the reason in the idea's file, or the merge with its ledger rows. It never pushes. While the owner discusses something, the Shaper's draft of that one feature's file, and `became:` in the idea, are written in their checkout without a commit (SHAPE-1).
+- **The app writes** only files under `intent/` that the person edits in Source, and a file for each idea they put in (DESK-1). Fix with Claude edits on a branch. The app commits only when the owner sets up an agent, moves a mission, answers the Builder, agrees or drops what was discussed, or accepts a feature: the agent's file, the vision, the answer in its spec, the feature with its ledger rows, the reason in the idea's file, or the merge with its ledger rows. It never pushes. While the owner discusses something, the Shaper's draft of that one feature's file, and `became:` in the idea, are written in their checkout without a commit (SHAPE-1).
 - **The factory writes** (DEC-ACCEPT-MERGES, RUN-2): each build has its own copy of the repo and its own branch, `plumb/FEATURE`, and commits there. In the owner's checkout only the owner's own words change anything: `plumb answer`, or Answer on a feature's page, commits them to the spec on `main`. The finished branch is put in the owner's repo without checking it out. `plumb accept`, or Accept on the page, merges it into `main` on the owner's yes, adds the ledger rows in a commit of their own, and removes the copy and the branch (ACCEPT-1). Nothing is ever pushed.
+- **What starts and what rests** is kept beside the runs, for each repo, and not in it: whether the next feature starts by itself, whether the agents are paused, and what the owner last saw (DESK-3 to DESK-5).
 - **Layout state** (open tabs, dock width, folded folders) is the app's own, not the repo's. It is kept per repo in `~/Library/Application Support/Plumb/state.json` (`$XDG_STATE_HOME/plumb` on Linux), never inside the repo.

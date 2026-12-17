@@ -145,15 +145,35 @@ fn cards_say_why(cx: &mut TestAppContext) {
         assert!(card.contains(&line.center()), "{id}");
     }
     // The Master's line says the same of what may run and what is on hold.
-    let says = app.read_with(cx, |app, _| {
-        super::master_says(app.board.columns.as_deref().unwrap())
-    });
-    assert_eq!(
-        says,
-        "FIRST, SECOND can run now; the Builder picks the first when it is free. On hold: \
-         BLOCKED (waits for FIRST, TALK), HELD (it changes the same screen as FIRST) \
-         and 1 more."
-    );
+    let held = "On hold: BLOCKED (waits for FIRST, TALK), HELD (it changes the same screen as \
+                FIRST) and 1 more.";
+    for (next, paused, now) in [
+        (
+            true,
+            false,
+            "FIRST, SECOND can run now; the Builder picks the first when it is free.",
+        ),
+        (
+            false,
+            false,
+            "FIRST, SECOND can run now. Nothing starts by itself.",
+        ),
+        (
+            true,
+            true,
+            "FIRST, SECOND can run now, but the agents are paused.",
+        ),
+    ] {
+        let desk = super::Desk {
+            next,
+            paused,
+            from: 0,
+        };
+        let says = app.read_with(cx, |app, _| {
+            super::master_says(app.board.columns.as_deref().unwrap(), &desk)
+        });
+        assert_eq!(says, format!("{now} {held}"));
+    }
     // Only two have an agent that asks.
     let asks: Vec<String> = app.read_with(cx, |app, _| {
         let all = app.board.columns.iter().flatten().flat_map(|c| &c.cards);

@@ -1,13 +1,13 @@
 //! What is known about each run, kept outside the repo next to the app's layout state
 //! (docs/factory.md). One folder per run: `run.json`, the owner's words and the logs.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs::File;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use plumb_core::model::Stage;
+use plumb_core::model::{NodeData, Stage};
 use plumb_core::{Graph, stage};
 use serde::{Deserialize, Serialize};
 
@@ -119,6 +119,9 @@ pub struct Run {
     /// The results of each time it was checked since the owner last had a say, newest last.
     #[serde(default)]
     pub tries: Vec<Vec<Checked>>,
+    /// It was stopped by a pause, so Resume goes on with it (DESK-4).
+    #[serde(default)]
+    pub by_pause: bool,
 }
 
 impl Run {
@@ -175,6 +178,19 @@ pub struct Hold {
     /// The owner's word is the last: the Master isn't asked about this feature again until it's
     /// accepted.
     pub lifted: bool,
+    /// Every feature that was done when it was held. Another one that is done since may be what it
+    /// waited for (DESK-8).
+    #[serde(default)]
+    pub done: BTreeSet<String>,
+}
+
+/// Every feature that is done, by its ID.
+pub(crate) fn done(g: &Graph) -> BTreeSet<String> {
+    let done = g.nodes.iter().filter(|n| match &n.data {
+        NodeData::Feature(f) => f.stage == Stage::Done,
+        _ => false,
+    });
+    done.map(|n| n.id.to_string()).collect()
 }
 
 /// The runs of one repo.
@@ -222,6 +238,11 @@ impl Store {
         let f = File::create(&p).map_err(|e| format!("{}: {e}", p.display()))?;
         f.lock().map_err(|e| format!("{}: {e}", p.display()))?;
         Ok(f)
+    }
+
+    /// Where everything about the repo's runs is kept.
+    pub(crate) fn folder(&self) -> &Path {
+        &self.runs
     }
 
     /// Where a run keeps its record and logs.
@@ -340,9 +361,26 @@ impl Store {
 
     /// The same, for runs that are already read.
     pub fn overlay_with(&self, g: &mut Graph, runs: &[Run]) -> Result<(), String> {
+        self.over(g, runs, |_| true)
+    }
+
+    /// The same without the holds that the Master has to look at again, because something was done
+    /// since (DESK-8). What is ready then may be started, and the Master looks first.
+    pub fn overlay_due(&self, g: &mut Graph, runs: &[Run]) -> Result<(), String> {
+        let done = done(g);
+        self.over(g, runs, |h| done.is_subset(&h.done))
+    }
+
+    fn over(
+        &self,
+        g: &mut Graph,
+        runs: &[Run],
+        stays: impl Fn(&Hold) -> bool,
+    ) -> Result<(), String> {
         let talks = shape::open(self).into_iter().filter_map(|(_, t)| t.feature);
         stage::with_talks(g, &talks.collect());
-        let holds = self.holds()?.into_iter().filter(|(_, h)| !h.lifted);
+        let holds = self.holds()?.into_iter();
+        let holds = holds.filter(|(_, h)| !h.lifted && stays(h));
         stage::with_holds(g, &holds.map(|(id, h)| (id, h.why)).collect());
         stage::with_runs(g, &stages(runs));
         Ok(())

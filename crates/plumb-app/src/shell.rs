@@ -1,13 +1,10 @@
-//! The frame every view shares: title bar, project panel, tabs, dock and status bar
+//! The frame every view shares: project panel, tabs, dock and status bar
 //! (v1-scope "Layout").
 
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use plumb_ui::tokens::size as sz;
-use plumb_ui::{
-    Button, Segment, Segmented, TabItem, TabStrip, caption, mono, status_bar, theme, title_bar,
-    title_bar_control,
-};
+use plumb_ui::{Button, Segment, Segmented, TabItem, TabStrip, caption, mono, status_bar, theme};
 
 use crate::app::{DockTab, Goto, Mode, Plumb, View};
 
@@ -20,90 +17,7 @@ fn ago(d: std::time::Duration) -> String {
     }
 }
 
-/// The project panel's width, for views that lay themselves out.
-pub const PROJECT_PANEL_W: f32 = sz::PROJECT_PANEL;
-
 impl Plumb {
-    pub fn render_title_bar(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let t = theme(cx).clone();
-        let (name, branch, issues) = match self.project(cx) {
-            Some(p) => (
-                p.name(),
-                p.branch.clone(),
-                p.ws.graph().issues.iter().filter(|i| !i.ignored).count(),
-            ),
-            None => ("Plumb".into(), None, 0),
-        };
-        let this = cx.entity().downgrade();
-        let selected = match self.view {
-            View::Read => 0,
-            View::Tree => 1,
-            View::Issues => 2,
-            View::Designs => 3,
-            View::Project => 4,
-            View::Board => 5,
-            View::Agents => 6,
-        };
-        let has_project = self.project.is_some();
-        title_bar(cx)
-            .child(div().font_weight(FontWeight::SEMIBOLD).child(name))
-            .children(branch.map(|b| mono(format!("⎇ {b}"), cx).text_color(t.text_muted)))
-            .child(div().flex_1())
-            .when(has_project, |d| {
-                d.child(title_bar_control(
-                    Segmented::new(
-                        "views",
-                        vec![
-                            Segment::new("Read"),
-                            Segment::new("Tree"),
-                            Segment::new("Issues").badge(issues.to_string()),
-                            Segment::new("Designs"),
-                            Segment::new("Project"),
-                            Segment::new("Board"),
-                            Segment::new("Agents"),
-                        ],
-                        selected,
-                    )
-                    .on_select(move |i, _, cx| {
-                        let view = match i {
-                            0 => Some(View::Read),
-                            1 => Some(View::Tree),
-                            2 => Some(View::Issues),
-                            3 => Some(View::Designs),
-                            4 => Some(View::Project),
-                            5 => Some(View::Board),
-                            6 => Some(View::Agents),
-                            _ => None,
-                        };
-                        if let Some(v) = view {
-                            let _ = this.update(cx, |this, cx| this.set_view(v, cx));
-                        }
-                    }),
-                ))
-            })
-            .child(div().flex_1())
-            .when(has_project, |d| {
-                let on = self.dock_shows();
-                d.child(title_bar_control(
-                    Button::new("terminal-toggle", "Terminal")
-                        .keys("⌃`")
-                        .kind(if on {
-                            plumb_ui::ButtonKind::Default
-                        } else {
-                            plumb_ui::ButtonKind::Ghost
-                        })
-                        .on_click(cx.listener(|this, _, w, cx| {
-                            this.dock_open = !this.dock_shows();
-                            if this.dock_open && !this.view.has_panel() {
-                                this.dock_tab = DockTab::Terminal;
-                                this.ensure_terminal(w, cx);
-                            }
-                            cx.notify();
-                        })),
-                ))
-            })
-    }
-
     pub fn render_project_panel(
         &mut self,
         window: &mut Window,
@@ -190,8 +104,7 @@ impl Plumb {
                         .child(format!("⚠ {count}"))
                         .on_click(cx.listener(move |this, _, _, cx| {
                             cx.stop_propagation();
-                            this.issue_filter = Some(filter_path.clone());
-                            this.set_view(View::Issues, cx);
+                            this.show_issues(Some(filter_path.clone()), cx);
                         }))
                         .into_any_element(),
                 )
@@ -306,9 +219,6 @@ impl Plumb {
         let t = theme(cx).clone();
         let inner = match self.view {
             View::Read => self.render_read_area(window, cx).into_any_element(),
-            View::Tree => self.render_tree(window, cx).into_any_element(),
-            View::Issues => self.render_issues(window, cx).into_any_element(),
-            View::Designs => self.render_designs(window, cx),
             View::Project => self.render_project(window, cx),
             View::Board => self.render_board(window, cx),
             View::Agents => self.render_agents(cx),
@@ -431,33 +341,35 @@ impl Plumb {
     pub fn render_dock(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = theme(cx).clone();
         let mode = self.tabs.get(self.active).map(|t| t.mode);
-        let panel = match (self.view, mode) {
-            (View::Read, Some(Mode::Source)) => Some("Intent"),
-            (View::Read, _) => Some("Links"),
-            (View::Tree, _) => Some("Selected"),
-            (View::Issues, _) => Some("Fix with Claude"),
-            (View::Designs, _) => Some("Design"),
-            (View::Project | View::Board | View::Agents, _) => None,
+        let panel = match mode {
+            _ if !self.view.has_panel() => None,
+            Some(Mode::Source) => Some(("Intent", DockTab::Panel)),
+            _ => Some(("Links", DockTab::Panel)),
         };
-        // Where the terminal's tab is.
-        let terminal = usize::from(panel.is_some());
-        let active = match self.dock_tab {
-            DockTab::Panel => 0,
-            DockTab::Terminal => terminal,
-        };
-        let tabs = panel.into_iter().chain(["Terminal"]).map(TabItem::new);
-        let this = cx.entity().downgrade();
+        let issues = self.issues_show.then_some(("Issues", DockTab::Issues));
+        let terminal = self
+            .terminal_shows
+            .then_some(("Terminal", DockTab::Terminal));
+        let tabs: Vec<(&str, DockTab)> = panel.into_iter().chain(issues).chain(terminal).collect();
+        let active = tabs.iter().position(|(_, tab)| *tab == self.dock_tab);
+        let items = tabs.iter().map(|(name, tab)| {
+            let item = TabItem::new(*name);
+            if *tab == DockTab::Panel {
+                item
+            } else {
+                item.closable()
+            }
+        });
+        let items = items.collect();
+        let tabs: std::rc::Rc<[DockTab]> = tabs.iter().map(|(_, tab)| *tab).collect();
+        let (this, closes, on_close) = (cx.entity().downgrade(), tabs.clone(), cx.entity());
         let body = match self.dock_tab {
-            DockTab::Panel => match (self.view, mode) {
-                (View::Read, Some(Mode::Source)) => {
-                    self.render_intent_panel(window, cx).into_any_element()
-                }
-                (View::Read, _) => self.render_links_panel(window, cx).into_any_element(),
-                (View::Tree, _) => self.render_selected_panel(window, cx).into_any_element(),
-                (View::Issues, _) => self.render_fix_panel(window, cx).into_any_element(),
-                (View::Designs, _) => self.render_design_panel(window, cx),
-                (View::Project | View::Board | View::Agents, _) => div().into_any_element(),
-            },
+            DockTab::Panel if mode == Some(Mode::Source) => {
+                self.render_intent_panel(window, cx).into_any_element()
+            }
+            DockTab::Panel => self.render_links_panel(window, cx).into_any_element(),
+            DockTab::Issues if self.fix.is_some() => self.render_fix_panel(window, cx),
+            DockTab::Issues => self.render_issues(cx),
             DockTab::Terminal => self.render_terminals(window, cx).into_any_element(),
         };
         div()
@@ -488,29 +400,53 @@ impl Plumb {
                     ),
             )
             .child(
-                TabStrip::new("dock-tabs", tabs.collect(), Some(active)).on_select(
-                    move |i, w, cx| {
+                TabStrip::new("dock-tabs", items, active)
+                    .on_select(move |i, w, cx| {
+                        let Some(tab) = tabs.get(i).copied() else {
+                            return;
+                        };
                         let _ = this.update(cx, |this, cx| {
-                            this.dock_tab = if i < terminal {
-                                DockTab::Panel
-                            } else {
-                                DockTab::Terminal
-                            };
-                            if this.dock_tab == DockTab::Terminal {
+                            this.dock_tab = tab;
+                            if tab == DockTab::Terminal {
                                 this.ensure_terminal(w, cx);
                             }
                             cx.notify();
                         });
-                    },
-                ),
+                    })
+                    .on_close(move |i, _, cx| {
+                        if let Some(tab) = closes.get(i).copied() {
+                            on_close.update(cx, |this, cx| this.close_dock_tab(tab, cx));
+                        }
+                    }),
             )
             .child(div().flex().flex_col().flex_1().min_h_0().child(body))
     }
 
     /// Whether the dock is on screen. Project, Board and Agents have no panel of their own, and
-    /// need the room, so there only the terminal opens it.
+    /// need the room, so there only the list of issues or the terminal opens it.
     pub fn dock_shows(&self) -> bool {
-        self.dock_open && (self.view.has_panel() || self.dock_tab == DockTab::Terminal)
+        self.view.has_panel() || self.dock_tab != DockTab::Panel
+    }
+
+    /// Closes the list of issues or the terminal. The terminal's shells run on.
+    pub fn close_dock_tab(&mut self, tab: DockTab, cx: &mut Context<Self>) {
+        match tab {
+            DockTab::Panel => return,
+            DockTab::Issues => {
+                (self.issues_show, self.fix, self.selected_issue) = (false, None, None)
+            }
+            DockTab::Terminal => self.terminal_shows = false,
+        }
+        if self.dock_tab == tab {
+            self.dock_tab = if self.issues_show {
+                DockTab::Issues
+            } else if self.terminal_shows {
+                DockTab::Terminal
+            } else {
+                DockTab::Panel
+            };
+        }
+        cx.notify();
     }
 
     /// The dock's width now: what the person dragged to, kept within half the window as it
@@ -545,20 +481,22 @@ impl Plumb {
             )
         };
         let notice = self.notice.clone();
+        let branch = p.branch.clone();
         status_bar(cx)
+            .children(branch.map(|b| mono(format!("⎇ {b}"), cx).text_color(t.text_muted)))
             .child(
                 div()
                     .id("status-issues")
+                    .debug_selector(|| "status-issues".into())
+                    .relative()
+                    .children(crate::spot::spot(|| "status-issues".into()))
                     .cursor_pointer()
                     .text_color(if shown > 0 { t.warn } else { t.text_muted })
                     .child(format!(
                         "⚠ {shown} issue{}",
                         if shown == 1 { "" } else { "s" }
                     ))
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.issue_filter = None;
-                        this.set_view(View::Issues, cx);
-                    })),
+                    .on_click(cx.listener(|this, _, _, cx| this.toggle_issues(cx))),
             )
             .when(errors > 0, |d| {
                 d.child(format!(

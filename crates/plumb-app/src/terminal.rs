@@ -252,8 +252,8 @@ impl Plumb {
             .push(if n == 1 { name } else { format!("{name} {n}") });
         self.terminals.tabs.push(term.clone());
         self.terminals.active = self.terminals.tabs.len() - 1;
-        self.dock_open = true;
         self.dock_tab = DockTab::Terminal;
+        self.terminal_shows = true;
         self.terminals.focus(window, cx);
         cx.notify();
         Some(term)
@@ -269,14 +269,12 @@ impl Plumb {
                     .map(|n| (n.file.to_string(), n.id.clone()))
             });
             if let Some((file, id)) = found {
-                self.view = crate::app::View::Read;
                 self.open(&file, Goto::Id(id), window, cx);
             }
         } else if let Some(rest) = target.strip_prefix("file:")
             && let Some((line, path)) = rest.split_once(':')
         {
             let line = line.parse().unwrap_or(1);
-            self.view = crate::app::View::Read;
             self.open(path, Goto::Line(line), window, cx);
         }
     }
@@ -297,7 +295,7 @@ impl Plumb {
             self.terminals.active = self.terminals.tabs.len().saturating_sub(1);
         }
         if self.terminals.is_empty() {
-            self.dock_tab = DockTab::Panel;
+            self.close_dock_tab(DockTab::Terminal, cx);
         } else {
             self.terminals.focus(window, cx);
         }

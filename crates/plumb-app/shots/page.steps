@@ -20,7 +20,7 @@ wait 1200
 expect page TRACK
 keep
 # The Source button, beside the file's name.
-click 1382 145
+click 1382 168
 expect source intent/features/track.md
 expect page none
 keep

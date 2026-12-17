@@ -87,6 +87,7 @@ pub fn run(feature: &str, phase: Phase, state: State) -> Run {
         words: vec![],
         checked: String::new(),
         tries: vec![],
+        by_pause: false,
     }
 }
 
@@ -182,6 +183,7 @@ pub fn stages(name: &str, goal_of: fn(&str) -> &'static str) -> PathBuf {
     let hold = Hold {
         why: "It changes the same screen as FIRST.".into(),
         lifted: false,
+        done: Default::default(),
     };
     store
         .save_holds(&BTreeMap::from([("HELD".to_owned(), hold)]))

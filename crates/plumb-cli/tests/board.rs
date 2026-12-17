@@ -102,6 +102,7 @@ fn every_feature_has_one_column() {
     let hold = Hold {
         why: "It's pointless now.".into(),
         lifted: false,
+        done: Default::default(),
     };
     store
         .save_holds(&BTreeMap::from([("HELD".to_owned(), hold)]))

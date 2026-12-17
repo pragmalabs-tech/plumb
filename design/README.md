@@ -31,17 +31,38 @@ The shop in them is made up. Show what the files and runs say, and leave out wha
 - Money ("$1.80 of the $5 limit") is time: agents run on the owner's Claude plan.
 - Scout and Coach, and the words about them, come when those agents do. Until then an idea waits for the owner to discuss it.
 - "Teach this agent something", with Add skill, comes with the Coach.
-- The list of files on the left isn't on these screens, and Project, Board and Agents don't show it. It stays beside an open file until DESK.
-- A part that another feature's spec covers comes with that feature: the top bar with DESK.
+- The list of files on the left isn't on these screens, and Project, Board and Agents don't show it. It's beside an open file.
 
 ### Where all three differ
 
 | In the design | In Plumb | Why |
 |---|---|---|
-| The new top bar | The old one, 36 px high | It's DESK's |
-| Nothing under the screen | The status bar, 24 px high | It has the issues and how fresh the files are, as on every other view. DESK decides what becomes of it |
+| Nothing under the screen | The status bar, 24 px high | It has the count of issues, which stays at the bottom of every screen (DESK-7), the branch, and how fresh the files are |
 | A window of 1440 × 1000 to 1400 | 1440 × 900 in the pictures | It's the size Plumb opens with. What doesn't fit scrolls |
 | Inter, Source Serif 4 and JetBrains Mono | The same where they're installed, else the nearest font of the Mac | Plumb brings no fonts of its own |
+
+### Where the top bar differs
+
+| In the design | In Plumb | Why |
+|---|---|---|
+| It begins at the left edge | 78 px are free there | The Mac's three buttons are in it |
+| "Plumb" at the left | The repo's name | It's the repo that is open |
+| "Since you left" is always there | Only when something changed | DESK-5: it doesn't show when nothing changed |
+| "3 need you" | "Nothing needs you", without the colour, when nothing does | There is nothing to press |
+| "Pause agents" does it | It opens two choices. While they're paused it reads "Resume agents" | DESK-4: what runs finishes its step or stops, as you choose |
+| Add idea is always there | Not in a window narrower than 1160 px | The field keeps its room, and Enter does the same |
+| Nothing starts the next feature by itself | "Start the next one by itself" on the Master's line of Board | DESK-3. It's beside the words that say what is next |
+| No issues, branch or terminal | They're in the status bar and in the menu | DESK-6, DESK-7 |
+
+### Where "Since you left" differs
+
+| In the design | In Plumb | Why |
+|---|---|---|
+| Spent | Not there | Agents run on the owner's Claude plan |
+| A field to discuss | Not there | Each line opens its feature, and the field is on its page |
+| A sentence about what each agent did, with other IDs as links | What the feature is at now, with a question or the Master's reason in full. Only the feature at the start is a link | That is what the runs and the files say |
+| "1 of 2 specs passed" | "is being checked." | A check's result is known when all of them have run |
+| Finished, Moving, and what waits | Also On hold, when the Master held something or it waits for another thing than before | It changed too (DESK-5) |
 
 ### Where Project differs
 
@@ -100,6 +121,8 @@ In each picture the large frame is a screen to compare. Under it, `page` has six
 | A picture is only looked at | A click opens it at its full size | A picture of a whole screen can't be read that small |
 | "Nothing else changed" in the recommendation | What only you can check, and how many commits `main` has since then | It's what `plumb accept` says. The rest is in the change |
 | Accept and Send back, side by side | Accept beside "See the change"; Send back under them, beside a field for your words | PAGE-4: the change is one click away, and the Builder gets your words |
+| No issues, designs or session | Its issues and its designs under "Master says", each a link, and "Open session in terminal" when the run has a session that nobody works in | DESK-6 |
+| The file's name is only a name | A click opens the file to read | DESK-6 |
 | Nothing to tick | What only you can check, each with its `Done when` | PAGE-4 |
 | A result is a sentence | Also each check, how it went and the line that shows it. When a check fails, only that | PAGE-4. The Validator judges only checks that passed |
 | One result after two failed checks, under "What the Validator found" | Both, under "… the first time" and "… the last time" | PAGE-5 |
@@ -158,8 +181,8 @@ The large frame of `page-discuss` is the Shaper's question. Under it are two pag
 |---|---|---|
 | `01-read` | **M3, M4** | Rendered Markdown with parsed links, status pills, the hover card, and the Terminal tab in the right dock |
 | `02-source` | **M3** | Source editor with status inlays, lint underlines, the Problems panel, and the Intent tab in the dock |
-| `03-tree` | **M5** | goal → feature → spec graph, and the Selected tab in the dock |
-| `04-issues` | **M6** | Issues grouped by code, and the Fix with Claude tab (context chips, prompt, what happens, buttons) |
+| `03-tree` | **M5**, until DESK-6 | goal → feature → spec graph, and the Selected tab in the dock. Project took its place |
+| `04-issues` | **M6** | Issues grouped by code, and the Fix with Claude tab (context chips, prompt, what happens, buttons). Both are in the dock since DESK-7, one after the other, and a row has its message under its ID |
 | `05-board-later` | later | Specs in columns by status |
 | `06-ledger-later` | later | Rendered ledger and the GitHub Action log |
 | `07-designs-later` | later | Gallery of designs with their links |
@@ -226,7 +249,7 @@ Each kind of thing has its own colour, for its box, its ID and its heading:
 
 | Element | Size |
 |---|---|
-| Title bar | 36 px |
+| Top bar | 59 px |
 | Tab strip and dock header | 32 px |
 | Status bar | 24 px |
 | Project panel | 240 px |

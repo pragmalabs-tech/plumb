@@ -38,6 +38,12 @@ pub struct Card {
     pub says: String,
     /// An agent has stopped until the owner says something.
     pub asks: bool,
+    /// That is because its checks failed twice.
+    pub failed: bool,
+    /// It's the owner's turn: a discussion, a question, failed checks or a result (DESK-2).
+    pub waits: bool,
+    /// An agent works on it.
+    pub works: bool,
 }
 
 /// The board as the files and the runs are now. Without a store, as in a folder that isn't a git
@@ -77,37 +83,48 @@ pub fn board(
     let mut seen: BTreeSet<&str> = BTreeSet::new();
     for n in &g.nodes {
         let mut title = n.title.clone().unwrap_or_default();
-        let (stage, (says, asks)) = match &n.data {
+        let run;
+        let (stage, says) = match &n.data {
             NodeData::Idea(i) => {
                 let Some(stage) = i.stage else {
                     continue;
                 };
                 let first = i.said.lines().find(|l| !l.trim().is_empty());
                 title = first.unwrap_or("").trim_start_matches('#').trim().into();
-                let says = runs.get(&*n.id).and_then(|r| now(r, live(r)));
-                let waits = || ("Waits for a feature".into(), false);
-                (stage, says.unwrap_or_else(waits))
+                run = runs.get(&*n.id).copied();
+                (stage, "Waits for a feature".into())
             }
             NodeData::Feature(f) => {
-                let run = runs.get(&*n.id).filter(|_| f.stage != Stage::Done);
-                let says = run.and_then(|r| now(r, live(r)));
-                let waits = || {
-                    let on = done_on.get(&*n.id).copied();
-                    (waits(&n.id, f.stage, &f.waits_for, &ready, on), false)
-                };
-                (f.stage, says.unwrap_or_else(waits))
+                run = runs.get(&*n.id).copied().filter(|_| f.stage != Stage::Done);
+                let on = done_on.get(&*n.id).copied();
+                (f.stage, waits(&n.id, f.stage, &f.waits_for, &ready, on))
             }
             _ => continue,
         };
         if !seen.insert(&n.id) {
             continue;
         }
+        let works = run.is_some_and(|r| r.is_going() && live(r));
+        let says = run.and_then(|r| now(r, works)).unwrap_or(says);
+        let state = run.map(|r| &r.state);
+        let failed = stage != Stage::Discussion && state == Some(&State::Failed);
+        let asks = failed || matches!(state, Some(State::Asks(_)));
+        let waits = asks
+            || match stage {
+                // While the Shaper writes, there is nothing to say yet.
+                Stage::Discussion => !works,
+                Stage::Accept => state == Some(&State::Waiting),
+                _ => false,
+            };
         if let Some(c) = columns.iter_mut().find(|c| c.stage == stage) {
             c.cards.push(Card {
                 id: n.id.clone(),
                 title,
                 says,
                 asks,
+                failed,
+                waits,
+                works,
             });
         }
     }
@@ -127,9 +144,49 @@ pub fn board(
     Ok(columns.into())
 }
 
-/// What a run says about its feature, and whether it asks the owner. None when it says nothing
+/// Everything that needs the owner, what blocks the most first (DESK-2): the one that the most
+/// unfinished features wait for, also through others. Then what is nearest to done.
+pub fn needs_you(g: &Graph, columns: &[Column]) -> Vec<Id> {
+    let needs = stage::feature_needs(g);
+    let cards = || {
+        columns
+            .iter()
+            .flat_map(|c| c.cards.iter().map(|card| (c.stage, card)))
+    };
+    let open: BTreeSet<&Id> = cards()
+        .filter(|(s, _)| *s != Stage::Done)
+        .map(|(_, c)| &c.id)
+        .collect();
+    // Each feature with the unfinished ones that wait for it.
+    let mut waiting: BTreeMap<&Id, Vec<&Id>> = BTreeMap::new();
+    for (from, to) in needs.iter().filter(|(from, _)| open.contains(from)) {
+        for on in to.iter() {
+            waiting.entry(on).or_default().push(from);
+        }
+    }
+    let blocks = |id: &Id| {
+        let mut found: BTreeSet<&Id> = BTreeSet::new();
+        let mut todo = vec![id];
+        while let Some(on) = todo.pop() {
+            for from in waiting.get(on).into_iter().flatten() {
+                if *from != id && found.insert(*from) {
+                    todo.push(*from);
+                }
+            }
+        }
+        found.len()
+    };
+    let mut all: Vec<_> = cards()
+        .filter(|(_, c)| c.waits)
+        .map(|(s, c)| (std::cmp::Reverse((blocks(&c.id), s)), &c.id))
+        .collect();
+    all.sort();
+    all.into_iter().map(|(_, id)| id.clone()).collect()
+}
+
+/// What a run says about its feature. None when it says nothing
 /// about now: it's merged, or it ended before anything was begun.
-fn now(r: &Run, live: bool) -> Option<(String, bool)> {
+fn now(r: &Run, live: bool) -> Option<String> {
     if !r.is_open() && !(live && r.is_going()) {
         return None;
     }
@@ -141,14 +198,14 @@ fn now(r: &Run, live: bool) -> Option<(String, bool)> {
         State::Asks(q) => {
             let q = q.question.split_whitespace().collect::<Vec<_>>().join(" ");
             let sep = if q.is_empty() { "" } else { ": " };
-            (format!("Asks you{sep}{q}"), true)
+            format!("Asks you{sep}{q}")
         }
-        State::Failed => ("Asks you: it failed its checks twice".into(), true),
+        State::Failed => "Asks you: it failed its checks twice".into(),
         State::Working if live => {
             let Doing { is, seconds, .. } = Doing::new(r, live);
-            (format!("{is} · {}", minutes(seconds)), false)
+            format!("{is} · {}", minutes(seconds))
         }
-        _ => (Doing::new(r, live).is, false),
+        _ => Doing::new(r, live).is,
     })
 }
 

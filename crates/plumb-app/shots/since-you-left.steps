@@ -1,0 +1,5 @@
+# DESK-5. Plumb was opened again: beside Board is what finished, what moves and what waits since it
+# was last in front, to compare with `since-you-left`. "Since you left" in the bar opens it again.
+view board
+wait 1500
+expect button since-you-left

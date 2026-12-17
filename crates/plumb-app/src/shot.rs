@@ -1,6 +1,6 @@
 //! Dev only (feature `shot`): play `PLUMB_STEPS` and save frames to `PLUMB_SHOT` (a folder).
-//! Steps are separated by `|`: `open PATH`, `goto ID`, `view read|tree|issues|designs|project|board|agents`, `source`,
-//! `hover LABEL`, `select ID`, `choose ID`, `feature ID`, `press card-ID|node-ID` or a button or field of the page by its name (the mouse, where it was drawn), `expect page ID|none`, `expect source PATH` and `expect button NAME` (no picture unless it's so), `until` with the same words (waits for it, at most 20 s), `keep` (this frame shows small under the picture) or `keep page` (the open page shows there as large as it is), `more GOAL`, `fit`, `fold KEY`, `dock WIDTH`, `save`, `link LABEL N`, `menu WHAT ARG`, `focus panel`, `key NAME`, `issue N`, `type TEXT`, `wait MS`, `ready`, `move X Y`, `drag X1 Y1 X2 Y2`, `click X Y [N|s]`, `rclick X Y`, `page JS` (prints what the
+//! Steps are separated by `|`: `open PATH`, `goto ID`, `view read|project|board|agents`, `source`,
+//! `hover LABEL`, `choose ID`, `feature ID`, `press card-ID|node-ID` or a button or field of the page by its name (the mouse, where it was drawn), `expect page ID|none`, `expect source PATH`, `expect file PATH` (open, not in Source), `expect view NAME`, `expect terminal`, `expect no terminal`, `expect issues N` (the list shows, with that many) and `expect button NAME` (no picture unless it's so), `until` with the same words (waits for it, at most 20 s), `keep` (this frame shows small under the picture) or `keep page` (the open page shows there as large as it is), `more GOAL`, `fit`, `fold KEY`, `dock WIDTH`, `save`, `link LABEL N`, `menu WHAT ARG`, `focus panel`, `mainmenu ITEM` (what that item of the app's own menus does, such as Terminal), `closedock`, `scroll X Y BY`, `key NAME`, `issue N`, `type TEXT`, `wait MS`, `ready`, `move X Y`, `drag X1 Y1 X2 Y2`, `click X Y [N|s]`, `rclick X Y`, `page JS` (prints what the
 //! design's page gives), `pstate N`, `width N`, `shot NAME`, `quit`.
 
 use std::path::PathBuf;
@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use gpui_kit::*;
 
-use crate::app::{Goto, HoverKey, Mode, Plumb, View};
+use crate::app::{DockTab, Goto, HoverKey, Mode, Plumb, View};
 use crate::sheet::{self, Frame};
 use crate::spot;
 
@@ -31,16 +31,91 @@ fn is_so(what: &str, view: &Entity<Plumb>, cx: &App) -> bool {
     let this = view.read(cx);
     let open = this.page.open.as_deref();
     let shows = |id| spot::at(&format!("page-{id}")).is_some();
+    let terminal = this.terminal_shows && this.dock_tab == DockTab::Terminal;
     match what.split_once(' ') {
         Some(("page", "none")) => !open.is_some_and(shows),
         Some(("page", id)) => open == Some(id) && shows(id),
         Some(("button", name)) => spot::at(name).is_some(),
+        Some(("view", name)) => format!("{:?}", this.view).to_lowercase() == name,
+        Some(("no", "terminal")) => !terminal,
+        Some(("issues", n)) => {
+            let g = this.project(cx).map(|p| p.ws.graph());
+            let all = g.map_or(0, |g| g.issues.iter().filter(|i| !i.ignored).count());
+            this.dock_tab == DockTab::Issues && this.fix.is_none() && all.to_string() == n
+        }
+        Some(("file", path)) => {
+            let tab = this.tabs.get(this.active);
+            this.view == View::Read
+                && tab.is_some_and(|t| t.path == path && t.mode == Mode::Rendered)
+        }
+        None if what == "terminal" => terminal,
         Some(("source", path)) => {
             let tab = this.tabs.get(this.active);
             this.view == View::Read && tab.is_some_and(|t| t.path == path && t.mode == Mode::Source)
         }
         _ => give_up(format!("can't tell whether {what:?}")),
     }
+}
+
+/// Whether the page of an open design is still missing from what GPUI draws.
+fn lacks_still(this: &Plumb) -> bool {
+    this.view == View::Read
+        && this.tabs.get(this.active).is_some_and(|t| {
+            t.preview.web.is_some() && t.mode == Mode::Rendered && t.preview.still.is_none()
+        })
+}
+
+/// Gets the screen ready for a frame. A Preview's page is a native view, which `render_to_image`
+/// can't see, so it's drawn as its picture until `live` (PREVIEW-1). `always` draws the later
+/// frames also when no design is open.
+async fn settle(view: &Entity<Plumb>, always: bool, cx: &mut AsyncWindowContext) {
+    let wait =
+        |cx: &AsyncWindowContext, ms| cx.background_executor().timer(Duration::from_millis(ms));
+    let _ = cx.update(|_, cx| {
+        view.update(cx, |this, cx| {
+            this.still_all = true;
+            cx.notify();
+        })
+    });
+    for _ in 0..40 {
+        // A covered window draws nothing by itself, and the picture is asked for as it draws.
+        let _ = cx.update(draw);
+        wait(cx, 100).await;
+        if !cx
+            .update(|_, cx| lacks_still(view.read(cx)))
+            .unwrap_or(false)
+        {
+            break;
+        }
+    }
+    if cx
+        .update(|_, cx| lacks_still(view.read(cx)))
+        .unwrap_or(false)
+    {
+        give_up("the open design gave no picture of its page".into());
+    }
+    let page = cx.update(|_, cx| {
+        let this = view.read(cx);
+        let tab = this.tabs.get(this.active);
+        tab.is_some_and(|t| t.preview.still.is_some())
+    });
+    let page = page.unwrap_or(false);
+    // Some places are known only once a frame is drawn (the graph, a list that scrolls to its
+    // row, a design's picture), so the frame is a later one.
+    for _ in 0..if always || page { 5 } else { 0 } {
+        let _ = cx.update(draw);
+        wait(cx, 50).await;
+    }
+}
+
+/// The page itself again, after `settle`.
+fn live(view: &Entity<Plumb>, cx: &mut AsyncWindowContext) {
+    let _ = cx.update(|_, cx| {
+        view.update(cx, |this, cx| {
+            this.still_all = false;
+            cx.notify();
+        })
+    });
 }
 
 pub fn run(view: Entity<Plumb>, window: &mut Window, cx: &mut App) {
@@ -95,6 +170,8 @@ pub fn run(view: Entity<Plumb>, window: &mut Window, cx: &mut App) {
                     continue;
                 }
                 if cmd == "keep" {
+                    settle(&view, false, cx).await;
+                    let _ = cx.update(draw);
                     let frame = cx.update(|window, _| {
                         (window.viewport_size().width, window.render_to_image())
                     });
@@ -109,6 +186,7 @@ pub fn run(view: Entity<Plumb>, window: &mut Window, cx: &mut App) {
                         }
                         e => give_up(format!("no frame to keep: {e:?}")),
                     };
+                    live(&view, cx);
                     kept.push(if arg == "page" {
                         let Some(b) = spot::at("panel") else {
                             give_up("there is no page to keep".into());
@@ -204,6 +282,39 @@ pub fn run(view: Entity<Plumb>, window: &mut Window, cx: &mut App) {
                                 position: p,
                                 pressed_button: None,
                                 modifiers: Modifiers::default(),
+                            }),
+                            cx,
+                        );
+                    });
+                    continue;
+                }
+                if cmd == "mainmenu" {
+                    // macOS draws that menu, so no mouse of ours reaches it. This sends the
+                    // action the item carries, as macOS does when it's chosen.
+                    let mut items = crate::app::menus().into_iter().flat_map(|m| m.items);
+                    let action = items.find_map(|i| match i {
+                        MenuItem::Action { name, action, .. } if *name == *arg => Some(action),
+                        _ => None,
+                    });
+                    let Some(action) = action else {
+                        give_up(format!("there is no {arg:?} in the app's menus"));
+                    };
+                    let _ = cx.update(|window, cx| window.dispatch_action(action, cx));
+                    cx.background_executor()
+                        .timer(Duration::from_millis(250))
+                        .await;
+                    continue;
+                }
+                if cmd == "scroll" {
+                    // `scroll X Y BY`: the wheel over a point, up when BY is above 0.
+                    let n: Vec<f32> = arg.split(' ').filter_map(|s| s.parse().ok()).collect();
+                    let at = |i: usize| px(*n.get(i).unwrap_or(&0.));
+                    let _ = cx.update(|window, cx| {
+                        window.dispatch_event(
+                            PlatformInput::Scroll(ScrollEvent {
+                                position: point(at(0), at(1)),
+                                delta: ScrollDelta::Pixels(point(px(0.), at(2))),
+                                ..Default::default()
                             }),
                             cx,
                         );
@@ -362,9 +473,6 @@ pub fn run(view: Entity<Plumb>, window: &mut Window, cx: &mut App) {
                         }
                         "view" => this.set_view(
                             match arg.as_str() {
-                                "tree" => View::Tree,
-                                "issues" => View::Issues,
-                                "designs" => View::Designs,
                                 "project" => View::Project,
                                 "board" => View::Board,
                                 "agents" => View::Agents,
@@ -379,16 +487,6 @@ pub fn run(view: Entity<Plumb>, window: &mut Window, cx: &mut App) {
                         ),
                         "source" => this.toggle_source(window, cx),
                         "save" => this.save(window, cx),
-                        // `dselect NAME`: click a design's card (DESIGNS-5).
-                        "dselect" => {
-                            this.selected_design = Some(arg.clone());
-                            cx.notify();
-                        }
-                        // `dcomponents`: switch the Designs view to Components (DESIGNS-6).
-                        "dcomponents" => {
-                            this.design_components = true;
-                            cx.notify();
-                        }
                         // `newdesign ID`: press New design on a spec (DESIGNS-7).
                         "newdesign" => {
                             let text = this
@@ -402,11 +500,6 @@ pub fn run(view: Entity<Plumb>, window: &mut Window, cx: &mut App) {
                         }
                         // `ideas GOAL`: press Ask Claude for ideas (IDEAS-3).
                         "ideas" => this.ask_for_ideas(&arg, window, cx),
-                        // `dfilter TEXT`: type into the Designs filter (DESIGNS-4).
-                        "dfilter" => {
-                            let f = this.design_filter(window, cx);
-                            f.update(cx, |f, cx| f.set_value(arg.clone(), window, cx));
-                        }
                         // `copy N`: click Copy on block N of the open tab (READ-9).
                         "copy" => {
                             let tab = this.tabs.get(this.active).map(|t| t.path.clone());
@@ -457,7 +550,7 @@ pub fn run(view: Entity<Plumb>, window: &mut Window, cx: &mut App) {
                                     Some(crate::menus::for_tab(i, &path))
                                 }),
                                 "file" => Some(crate::menus::for_file(rest)),
-                                "node" => Some(crate::menus::for_node(&rest.into(), "x.md:1")),
+                                "node" => Some(this.node_items(&rest.into(), cx)),
                                 _ => None,
                             };
                             if let Some(items) = items {
@@ -469,11 +562,6 @@ pub fn run(view: Entity<Plumb>, window: &mut Window, cx: &mut App) {
                                 this.dock_width = w;
                                 cx.notify();
                             }
-                        }
-                        "select" => {
-                            this.selected_node = Some(arg.as_str().into());
-                            this.tree_reveal = true;
-                            cx.notify();
                         }
                         // `choose ID` and `more GOAL`: a click on a node, or on a goal's
                         // "… more", in Project (PROJECT-3, PROJECT-4).
@@ -497,7 +585,8 @@ pub fn run(view: Entity<Plumb>, window: &mut Window, cx: &mut App) {
                             }
                         }
                         "type" => this.type_in_terminal(&arg, window, cx),
-                        "terminal" => this.toggle_terminal(window, cx),
+                        // The ✕ on the dock's tab.
+                        "closedock" => this.close_dock_tab(this.dock_tab, cx),
                         "ignore" => this.ignore_selected(cx),
                         "shot" => {}
                         "pstate" => {
@@ -518,41 +607,7 @@ pub fn run(view: Entity<Plumb>, window: &mut Window, cx: &mut App) {
                     });
                 });
                 if step.starts_with("shot ") {
-                    // A Preview's page is a native view, which `render_to_image` can't see:
-                    // draw it as its picture for the shot (PREVIEW-1).
-                    let _ = cx.update(|_, cx| {
-                        view.update(cx, |this, cx| {
-                            this.still_all = true;
-                            cx.notify();
-                        })
-                    });
-                    for _ in 0..40 {
-                        cx.background_executor()
-                            .timer(Duration::from_millis(100))
-                            .await;
-                        let waiting = cx
-                            .update(|_, cx| {
-                                let this = view.read(cx);
-                                this.view == View::Read
-                                    && this.tabs.get(this.active).is_some_and(|t| {
-                                        t.preview.web.is_some()
-                                            && t.mode == crate::app::Mode::Rendered
-                                            && t.preview.still.is_none()
-                                    })
-                            })
-                            .unwrap_or(false);
-                        if !waiting {
-                            break;
-                        }
-                    }
-                    // Some places are known only once a frame is drawn (the graph, a list that
-                    // scrolls to its row), so the picture is of a later one.
-                    for _ in 0..5 {
-                        let _ = cx.update(draw);
-                        cx.background_executor()
-                            .timer(Duration::from_millis(50))
-                            .await;
-                    }
+                    settle(&view, true, cx).await;
                     let name = step.trim_start_matches("shot ").to_owned();
                     let _ = cx.update(|window, cx| {
                         draw(window, cx);
@@ -579,12 +634,7 @@ pub fn run(view: Entity<Plumb>, window: &mut Window, cx: &mut App) {
                             Err(e) => eprintln!("plumb: render_to_image: {e}"),
                         }
                     });
-                    let _ = cx.update(|_, cx| {
-                        view.update(cx, |this, cx| {
-                            this.still_all = false;
-                            cx.notify();
-                        })
-                    });
+                    live(&view, cx);
                 }
                 cx.background_executor()
                     .timer(Duration::from_millis(250))

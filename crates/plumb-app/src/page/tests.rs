@@ -16,7 +16,7 @@ const CART: &str = "intent/features/cart.md";
 
 /// CART needs BASE and unlocks LATER. Its branch has one change, in a copy of its own as a run
 /// makes it, and the program that a worker would run only writes down how it was started.
-fn cart(name: &str) -> (PathBuf, Store, Run) {
+pub(crate) fn cart(name: &str) -> (PathBuf, Store, Run) {
     let feature = |id: &str, needs: &str, specs: &str| {
         let text = format!(
             "---\nid: {id}\ngoals: [G]\nneeds: [{needs}]\n---\n\n# The {id} one\n\nNobody loses a {id}.\n\n## Specs\n\n{specs}"
@@ -70,12 +70,12 @@ fn cart(name: &str) -> (PathBuf, Store, Run) {
     (root, store, r)
 }
 
-pub(in crate::page) fn worker(root: &Path) -> PathBuf {
+pub(crate) fn worker(root: &Path) -> PathBuf {
     root.with_extension("worker")
 }
 
 /// How each worker was started, once there are this many.
-fn workers(root: &Path, n: usize) -> Vec<String> {
+pub(crate) fn workers(root: &Path, n: usize) -> Vec<String> {
     let log = root.with_extension("worker.log");
     for _ in 0..500 {
         let all = std::fs::read_to_string(&log).unwrap_or_default();
@@ -107,7 +107,7 @@ fn result(
 }
 
 /// CART as it is when everything was checked: one passed, and one is for a person.
-fn proven(r: &mut Run) {
+pub(crate) fn proven(r: &mut Run) {
     r.phase = Phase::Accept;
     r.state = State::Waiting;
     r.tries = vec![vec![
@@ -140,7 +140,7 @@ fn opened<'a>(root: &Path, cx: &'a mut TestAppContext) -> (App, &'a mut VisualTe
     (app, cx)
 }
 
-pub(in crate::page) fn click(cx: &mut VisualTestContext, what: &str) {
+pub(crate) fn click(cx: &mut VisualTestContext, what: &str) {
     let b = at(cx, what).unwrap_or_else(|| panic!("no {what} on the screen"));
     cx.simulate_click(b.center(), Modifiers::default());
     settle(cx);
@@ -155,7 +155,7 @@ fn sees(cx: &mut VisualTestContext, what: &str) {
     );
 }
 
-pub(in crate::page) fn less_than_a_second(cx: &mut VisualTestContext) {
+pub(crate) fn less_than_a_second(cx: &mut VisualTestContext) {
     cx.executor().advance_clock(Duration::from_millis(900));
     settle(cx);
 }
@@ -417,7 +417,7 @@ wait
 "#;
 
 /// The folder that a worker's `claude` is played from.
-pub(in crate::page) struct Acts(pub PathBuf);
+pub(crate) struct Acts(pub PathBuf);
 
 /// A test that fails halfway leaves no worker behind: the stand-in ends, each time it's asked. It
 /// stays there itself, or the worker would find the person's own `claude`.
@@ -435,7 +435,7 @@ impl Acts {
     }
 
     /// The same with another stand-in.
-    pub(in crate::page) fn played(root: &Path, claude: &str) -> Acts {
+    pub(crate) fn played(root: &Path, claude: &str) -> Acts {
         let acts = root.with_extension("acts");
         std::fs::create_dir_all(&acts).unwrap();
         let me = std::env::current_exe().unwrap();
@@ -454,7 +454,7 @@ impl Acts {
         Acts(acts)
     }
 
-    pub(in crate::page) fn until(&self, f: impl Fn() -> bool, what: &str) {
+    pub(crate) fn until(&self, f: impl Fn() -> bool, what: &str) {
         let began = Instant::now();
         while !f() {
             assert!(began.elapsed() < Duration::from_secs(20), "no {what}");
@@ -494,6 +494,31 @@ fn is_alive(pid: &str) -> bool {
     let out = ps.args(["-o", "stat=", "-p", pid]).output().unwrap();
     let stat = String::from_utf8_lossy(&out.stdout).trim().to_owned();
     !stat.is_empty() && !stat.starts_with('Z')
+}
+
+/// DESK-6: an agent's session goes on in the terminal, in its own copy, once nobody works in it.
+#[gpui_kit::test]
+fn session_opens_in_the_terminal(cx: &mut TestAppContext) {
+    let (root, store, mut r) = cart("session");
+    r.session = Some("one".into());
+    r.since = Some(now());
+    store.save(&r).unwrap();
+    let (app, cx) = opened(&root, cx);
+    assert!(at(cx, "open-session").is_none(), "the Builder is in it");
+    (r.state, r.since) = (asks("Yes."), None);
+    store.save(&r).unwrap();
+    less_than_a_second(cx);
+    // Not pressed here: it would start the person's own shell and `claude`.
+    sees(cx, "open-session is on");
+    let shows = app.read_with(cx, |app, _| app.dock_shows());
+    assert!(!shows, "no terminal before it's asked for");
+    assert_eq!(
+        super::session_line(&store.copy("CART"), "it's"),
+        format!(
+            "cd '{}' && claude --resume 'it'\\''s'\r",
+            store.copy("CART").display()
+        )
+    );
 }
 
 /// Not a test: `plumb-app run-worker RUN REPO`, for the workers that [`Acts`] starts.
@@ -788,6 +813,7 @@ fn every_stop_has_a_way_out(cx: &mut TestAppContext) {
         let hold = Hold {
             why: "It changes the same screen as LATER.".into(),
             lifted: false,
+            done: Default::default(),
         };
         let holds = BTreeMap::from([("CART".to_owned(), hold)]);
         store.save_holds(&holds).unwrap();

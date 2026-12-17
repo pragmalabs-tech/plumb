@@ -21,7 +21,7 @@ if [ ! -f "$shots/$name.steps" ]; then
     exit 0
 fi
 
-# A copy outside any git repo: no branch in the title bar, nothing written to the fixture.
+# A copy outside any git repo: no branch in the status bar, nothing written to the fixture.
 work=$(mktemp -d)
 finish() {
     if [ -f "$work/state/after.sh" ]; then
@@ -38,6 +38,8 @@ if [ -f "$shots/$name.sh" ]; then
 fi
 
 export PATH="$work/state/bin:$PATH"
+# A picture with a terminal in it has a shell of its own there, without the person's prompt.
+if [ -x "$work/state/bin/zsh" ]; then export SHELL="$work/state/bin/zsh"; fi
 
 cargo build -q -p plumb-app --features shot --manifest-path "$root/Cargo.toml"
 app="${CARGO_TARGET_DIR:-$root/target}/debug/plumb-app"
@@ -50,8 +52,9 @@ if [ "$(uname)" = Darwin ]; then
     while ioreg -n Root -d1 | grep -q '"CGSSessionScreenIsLocked"=Yes'; do sleep 5; done
     play=(caffeinate -dimu "${play[@]}")
 fi
+# The mouse ends at the top edge of the bar, above its buttons, so nothing is drawn as pointed at.
 PLUMB_STILL=1 PLUMB_SHOT="$work/run" \
-    PLUMB_STEPS="ready | $steps | move 1100 12 | wait 500 | shot $name | quit" \
+    PLUMB_STEPS="ready | $steps | move 1100 3 | wait 500 | shot $name | quit" \
     "${play[@]}" >"$work/log" 2>&1 || { cat "$work/log"; exit 1; }
 if ! cp "$work/run/$name.png" "$out"; then
     cat "$work/log"

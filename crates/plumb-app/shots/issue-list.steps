@@ -1,0 +1,31 @@
+# DESK-7. A click on the count at the bottom opened the list beside Board: all 9 issues of the
+# shop, also those that belong to no feature. The list scrolls.
+#
+# The two small frames under it are from the same app:
+#   1 the list's end beside Project     2 a click on an issue opened its place, with the list there
+view project
+wait 1500
+press status-issues
+wait 500
+expect issues 9
+scroll 1300 700 -2000
+wait 300
+move 1100 3
+keep
+press view-board
+wait 1000
+expect issues 9
+# Back to the top, where that issue is.
+scroll 1300 700 4000
+wait 300
+press issue intent/features/checkout.md:27
+wait 800
+expect file intent/features/checkout.md
+move 1100 3
+keep
+press view-board
+wait 800
+scroll 1300 700 4000
+wait 300
+expect view board
+expect issues 9

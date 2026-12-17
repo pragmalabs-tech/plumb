@@ -942,6 +942,119 @@ fn master_is_only_stricter() {
     assert_eq!((code, looks(&f), f.calls()), (1, 2, 0), "{out}");
 }
 
+/// DESK-8. READY plays the part of PROJECT: LATER is held because it isn't built.
+#[test]
+fn holds_are_looked_at_again() {
+    let looks = |f: &Factory| {
+        let n = std::fs::read_to_string(f.dir.join("fake/countm")).unwrap_or_default();
+        n.trim().parse::<u32>().unwrap_or(0)
+    };
+    let before = "It shows on the READY page, which is not built yet.";
+    // READY is built, and the Master holds LATER because of it.
+    let begin = |name: &str| {
+        let f = Factory::new(name);
+        f.plays(
+            "m1",
+            &format!("master \"$(clear READY)\" \"$(hold LATER '{before}')\"\n"),
+        );
+        f.plays(1, BUILDS);
+        let (code, out) = f.plumb(&["run"]);
+        assert_eq!((code, looks(&f), f.calls()), (0, 1, 1), "{out}");
+        f
+    };
+    let accept = |f: &Factory, id: &str| {
+        let (code, out) = f.plumb(&["accept", id, "--yes"]);
+        assert_eq!(code, 0, "{out}");
+    };
+    let held = |f: &Factory, why: &str| {
+        let next = f.plumb(&["next"]).1;
+        next.contains(&format!(
+            "  LATER  Decided  The LATER one\n     the Master: {why}\n"
+        ))
+    };
+
+    let f = begin("holds");
+    // Built isn't done: until the owner accepts it, nobody looks again.
+    for args in [&["run"][..], &["run", "LATER"]] {
+        assert_eq!(f.plumb(args).0, 2);
+    }
+    assert!(looks(&f) == 1 && held(&f, before));
+
+    // Once it's done the Master looks before the next one starts. It's told what it said and what
+    // is done since, and holds it with a new reason.
+    accept(&f, "READY");
+    let now = "HELD changes the same page.";
+    f.plays(
+        "m2",
+        &format!("master \"$(clear HELD)\" \"$(hold LATER '{now}')\"\n"),
+    );
+    f.plays(2, "cp \"$FAKE/countm\" \"$FAKE/looked\"; handover\n");
+    let (_, out) = f.plumb(&["run"]);
+    assert!(out.starts_with("HELD starts"), "{out}");
+    assert_eq!(
+        f.wait_for("looked"),
+        "2\n",
+        "it looked before HELD was built"
+    );
+    let asked = f.given("prompt", "m2");
+    assert!(
+        asked.contains(&format!(
+            "2. LATER, “The LATER one”: `intent/features/LATER.md`\n   You hold it now, because: {before}\n   Done since then: READY. Look again"
+        )),
+        "{asked}"
+    );
+    assert!(!held(&f, before) && held(&f, now));
+    // That reason counts until something else is done.
+    assert!(f.plumb(&["run"]).1.contains("Nothing is ready to build"));
+    assert!(f.plumb(&["run", "LATER"]).1.contains(now));
+    assert_eq!(looks(&f), 2);
+
+    // The next time it lets go, and LATER is built at once.
+    accept(&f, "HELD");
+    f.plays("m3", "master \"$(clear LATER)\"\n");
+    f.plays(3, "handover\n");
+    let (code, out) = f.plumb(&["run"]);
+    assert!(code == 0 && out.starts_with("LATER starts"), "{out}");
+    assert!(f.given("prompt", "m3").contains("Done since then: HELD. "));
+    assert_eq!((looks(&f), f.calls()), (3, 3));
+    assert!(f.store().holds().unwrap().is_empty());
+
+    // One that the owner lifted isn't asked about again, and the Master can't bring it back.
+    let f = begin("holds-lifted");
+    assert_eq!(f.plumb(&["lift", "LATER"]).0, 0);
+    accept(&f, "READY");
+    let hold = "master \"$(clear HELD)\" \"$(hold LATER 'Not yet.')\"\n";
+    f.plays("m2", hold);
+    f.plays(2, "handover\n");
+    let (_, out) = f.plumb(&["run"]);
+    assert!(out.starts_with("HELD starts"), "{out}");
+    assert!(!f.given("prompt", "m2").contains(". LATER, "));
+    assert!(f.plumb(&["next"]).1.contains("1. LATER"));
+    accept(&f, "HELD");
+    f.plays(3, "handover\n");
+    let (code, out) = f.plumb(&["run"]);
+    assert!(code == 0 && out.starts_with("LATER starts"), "{out}");
+    assert_eq!((looks(&f), f.calls()), (2, 3));
+
+    // Also not when it's lifted while the Master looks again.
+    let f = begin("holds-lifting");
+    accept(&f, "READY");
+    f.plays(
+        "m2",
+        &format!(
+            "echo here > \"$FAKE/looking\"; until [ -f \"$FAKE/go\" ]; do sleep 0.05; done\n{hold}"
+        ),
+    );
+    f.plays(2, "handover\n");
+    let mut run = f.start(&["run"]);
+    f.wait_for("looking");
+    assert_eq!(f.plumb(&["lift", "LATER"]).0, 0);
+    std::fs::write(f.dir.join("fake/go"), "").unwrap();
+    run.wait().unwrap();
+    assert!(f.given("prompt", "m2").contains("2. LATER, "));
+    assert!(f.plumb(&["next"]).1.contains("1. LATER"));
+}
+
 /// ACCEPT-1.
 #[test]
 fn accept_merges_and_records() {

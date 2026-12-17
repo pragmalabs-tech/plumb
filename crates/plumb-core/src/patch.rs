@@ -233,6 +233,17 @@ fn eol(text: &str) -> &'static str {
     }
 }
 
+/// An idea's file: what the parser needs, then the words as they were said (DESK-1). The file's
+/// name is the ID in lowercase.
+pub fn new_idea(id: &str, date: &str, words: &str) -> (String, String) {
+    let name = format!("{}.md", id.to_lowercase());
+    let words = words.trim();
+    (
+        name,
+        format!("---\nid: {id}\ndate: {date}\n---\n\n{words}\n"),
+    )
+}
+
 /// A new design that shows one spec (DESIGNS-7): the smallest file that passes lint, with the
 /// design header, a title, and one `default` state linked to the spec. `name` is the file
 /// name to use, the spec ID in lowercase (`REFERRAL-2` → `referral-2.html`).

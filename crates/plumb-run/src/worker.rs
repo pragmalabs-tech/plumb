@@ -9,7 +9,7 @@ use crate::check::Outcome;
 use crate::claude::{Ask, End, News};
 use crate::kit::{self, Kit};
 use crate::store::{Phase, Question, Run, State, Store, now};
-use crate::{agent, check, git, goalposts, master, prompt, shape};
+use crate::{agent, check, desk, git, goalposts, master, prompt, shape};
 
 /// Works on a run until the owner is needed. Every way out is written in the run's record.
 pub fn work(store: &Store, name: &str) -> Result<(), String> {
@@ -28,6 +28,10 @@ pub fn work(store: &Store, name: &str) -> Result<(), String> {
 
 fn steps(store: &Store, run: &mut Run) -> Result<(), String> {
     while run.state == State::Working {
+        // What is proven only has to say so. Everything else is new work for an agent.
+        if run.phase != Phase::Accept && desk::rests(store, run)? {
+            break;
+        }
         match run.phase {
             Phase::Master => master::look(store, run)?,
             Phase::Build => build(store, run)?,
@@ -217,6 +221,8 @@ pub(crate) fn ask(
             resume: session.as_deref(),
             dir: &dir,
             seconds: left,
+            // A check that is cut off would start over, and the Master is soon done.
+            rests: &|| goes_on && store.desk().is_ok_and(|d| d.paused),
         }
         .run(&mut |news| {
             match news {
@@ -246,12 +252,22 @@ pub(crate) fn ask(
                 run.rest(State::TimeUp, 0);
                 return Ok(None);
             }
+            End::Rests => {
+                if desk::rests(store, run)? {
+                    return Ok(None);
+                }
+                let why = "The owner paused everything for a moment, and now it goes on.";
+                run.tell.push(why.into());
+            }
             End::Limit(at) => {
                 // Without a time, look again in a quarter of an hour.
                 let until = at.unwrap_or_else(|| now() + 900);
                 run.state = State::Paused { until };
                 store.save(run)?;
                 while now() < until {
+                    if desk::rests(store, run)? {
+                        return Ok(None);
+                    }
                     std::thread::sleep(Duration::from_millis(500));
                 }
                 if goes_on {

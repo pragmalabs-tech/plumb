@@ -30,15 +30,17 @@
 - **The factory, F2: the runner** (RUN, VERIFY, ACCEPT, MASTER). `plumb run` builds the next ready feature with Claude Code in its own copy of the repo; its checks run and a Validator judges them; `plumb accept` merges it. MASTER was the first feature built this way: 23 minutes, first try, no questions.
 - **The factory, F3: Agents** (AGENTS-1..4). Every agent on one screen, with what it does now and what it may use; a click sets it up.
 - **The factory, F3: the Board** (BOARD-1..3). Every feature and waiting idea in the column of its stage, with what happens now or what it waits for. Cards move by themselves.
-- **The factory, F3: Project** (PROJECT-1..6). One graph from the vision to every feature, with whose turn it is, what a feature needs and unlocks, and the missions in an order that can be changed. It looks like `design/factory/`. Tree stays until its specs are retired (DESK-6).
+- **The factory, F3: Project** (PROJECT-1..6). One graph from the vision to every feature, with whose turn it is, what a feature needs and unlocks, and the missions in an order that can be changed. It looks like `design/factory/`.
 - **The factory, F3: the look** (LOOK-1). Project, Board and Agents look like `design/factory/`, without the list of files; `design/README.md` lists what still differs, and why.
 - **The factory, F3: a feature's page** (PAGE-1..6). Beside Board and Project: why a feature exists and its specs, the steps of its build, and buttons to answer, accept, send back, stop, go on and lift, each the same as its command.
 - **The factory, F3: discussing** (SHAPE-1..5). An idea has a page where the owner talks to the Shaper until it's decided; Agree and Drop end it, and a feature that was agreed can be opened again.
+- **The factory, F3: the desk** (DESK-1..8). ⌘N puts an idea in from anywhere. The top bar counts what needs the owner, and pauses the agents without losing work. When it's on, the next ready feature starts by itself. After time away a page says what changed. The views are Project, Board and Agents; the issues and the terminal open beside any of them.
 - Screenshot runs draw their own frames (`draw` in `src/shot.rs`): macOS asks a covered or locked window for none, and the picture would be of the first frame, Read with no tabs. `scripts/shot.sh` still waits while the screen is locked.
 
 ## Next
 
-- F3, the app: its specs are drafted first, for the owner to agree. Later: 147 built specs name no check yet, and Read draws numbered lists as bullets, which hides the missions' order (for F3).
+- DESK-6 took the Tree and Designs views away, so the owner can retire what TREE-1..6 and DESIGNS-1..6 and 8 say. New design is in the list of issues now (DESIGNS-7), and BRAND-3 still names tree.png and designs.png: those show Project and a design. Run `scripts/screenshots.sh` to remake them.
+- Later: 147 built specs name no check yet, and Read draws numbered lists as bullets, which hides the missions' order (for F3).
 
 - Release v0.2.0: the format change breaks v0.1 repos, so the notes must point at `plumb migrate`.
 

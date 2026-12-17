@@ -19,6 +19,8 @@ pub enum ButtonKind {
     Ghost,
     /// Only its border and its words.
     Outline,
+    /// Orange: something needs you.
+    Call,
 }
 
 #[derive(IntoElement)]
@@ -28,6 +30,7 @@ pub struct Button {
     kind: ButtonKind,
     keys: Option<SharedString>,
     height: Option<f32>,
+    bar: bool,
     on: bool,
     disabled: bool,
     on_click: Option<OnClick>,
@@ -41,6 +44,7 @@ impl Button {
             kind: ButtonKind::Default,
             keys: None,
             height: None,
+            bar: false,
             on: false,
             disabled: false,
             on_click: None,
@@ -73,6 +77,12 @@ impl Button {
         self
     }
 
+    /// One of the top bar's buttons, as `design/factory/board.html` has them: 38 px high.
+    pub fn bar(mut self) -> Self {
+        self.bar = true;
+        self.tall(38.)
+    }
+
     /// It's the one that is picked.
     pub fn on(mut self, on: bool) -> Self {
         self.on = on;
@@ -102,6 +112,13 @@ impl RenderOnce for Button {
                 t.border_strong,
                 t.bg_hover_row,
             ),
+            ButtonKind::Call => (t.warn, t.bg_app, t.warn, t.warn_text),
+            ButtonKind::Ghost if self.bar => (
+                gpui_kit::transparent_black(),
+                if self.on { t.text_strong } else { t.text_soft },
+                gpui_kit::transparent_black(),
+                t.bg_hover_row,
+            ),
             ButtonKind::Ghost => (
                 gpui_kit::transparent_black(),
                 t.text_muted,
@@ -111,9 +128,9 @@ impl RenderOnce for Button {
         };
         let bg = if self.on { t.bg_on } else { bg };
         let faint = t.text_faint;
-        // The buttons of a page have larger words and a clearer border.
+        // The buttons of a page have larger words, and a clearer border than those of the top bar.
         let large = self.height.is_some_and(|h| h >= 38.);
-        let border = if large && self.kind == ButtonKind::Outline {
+        let border = if large && !self.bar && self.kind == ButtonKind::Outline {
             t.border_field
         } else {
             border
@@ -124,7 +141,18 @@ impl RenderOnce for Button {
         } else {
             bg
         };
-        let primary = self.kind == ButtonKind::Primary;
+        let primary = matches!(self.kind, ButtonKind::Primary | ButtonKind::Call);
+        let (pad, weight) = match self.kind {
+            ButtonKind::Outline if self.bar => (12., FontWeight::NORMAL),
+            ButtonKind::Ghost | ButtonKind::Call if self.bar => (14., FontWeight::MEDIUM),
+            _ if primary => (20., FontWeight::SEMIBOLD),
+            _ => (16., FontWeight::MEDIUM),
+        };
+        let weight = if primary {
+            FontWeight::SEMIBOLD
+        } else {
+            weight
+        };
         let sign = self.label.chars().count() == 1;
         let mut b = div()
             .id(self.id)
@@ -146,13 +174,7 @@ impl RenderOnce for Button {
                     .when(sign, |d| d.w(px(h)).px_0().justify_center())
             })
             .when(large, |d| {
-                d.text_size(px(14.))
-                    .px(px(if primary { 20. } else { 16. }))
-                    .font_weight(if primary {
-                        FontWeight::SEMIBOLD
-                    } else {
-                        FontWeight::MEDIUM
-                    })
+                d.text_size(px(14.)).px(px(pad)).font_weight(weight)
             })
             .child(self.label)
             .when_some(self.keys, |d, k| {
