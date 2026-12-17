@@ -30,7 +30,7 @@ Every release of Plumb, newest first. Versions follow [semantic versioning](http
 - **Pause the agents.** Let them finish their step, or stop them at once. Nothing new starts until you resume, also not by an answer, a result you send back or a discussion, and then each goes on from where it was, also when Plumb was quit in between (DESK-4).
 - **Since you left.** When you come back, one page says what finished, what moves and what waits for you, and each line opens its feature (DESK-5).
 - **Every issue beside any screen.** The count at the bottom opens the whole list, with each issue's place one click away (DESK-7).
-- **A screenshot can prove a spec.** `Checked by: shot NAME` takes a picture of the running app with the command you set under `[checks]`, and the Validator looks at it (SHOTS-1, SHOTS-2).
+- **A screenshot can prove a spec.** `Checked by: shot NAME` takes a picture of the running app with the command you set under `[checks]`, and the Validator looks at it. An opened design is in the picture too, also in the small frames under it (SHOTS-1, SHOTS-2).
 - `plumb check [ID]` runs the checks that specs name and gives each spec its own result and proof. Say how to run a test under `[checks]` in `intent.toml`.
 - Ideas live in `intent/ideas/`, one file each, in the words they were said. `plumb plan` lists the ones still waiting; `became:` or `dropped:` says how one ended (INBOX-1, INBOX-2).
 - A feature can say which features must be done before it, with `needs:`. Its stage (Idea, Discussion, Decided, Ready or Done) is worked out from its files and shown by `plumb show` and `plumb graph --json`. `plumb next` lists what to build next and why, then what the others wait for (STAGES-1..3; new code `needs-circle`).
