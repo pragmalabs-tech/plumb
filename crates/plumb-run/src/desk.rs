@@ -50,6 +50,24 @@ impl Store {
     }
 }
 
+/// A time as this Mac's clock shows it, such as `%Y-%m-%d`. Through `date`, which is on every Mac
+/// and Linux: Plumb needs nothing else from a time zone.
+pub fn clock(at: u64, how: &str) -> Option<String> {
+    let mut date = std::process::Command::new("date");
+    if cfg!(target_os = "macos") {
+        date.args(["-r", &at.to_string()]);
+    } else {
+        date.args(["-d", &format!("@{at}")]);
+    }
+    let out = date
+        .env("LC_ALL", "C")
+        .arg(format!("+{how}"))
+        .output()
+        .ok()?;
+    let said = String::from_utf8_lossy(&out.stdout).trim().to_owned();
+    (out.status.success() && !said.is_empty()).then_some(said)
+}
+
 /// Whether the next ready feature starts by itself.
 pub fn start_by_itself(store: &Store, on: bool) -> Result<(), String> {
     let _lock = store.lock()?;

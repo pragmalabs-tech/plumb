@@ -15,6 +15,7 @@ pub mod desk;
 pub mod git;
 pub mod goalposts;
 pub mod kit;
+pub mod left;
 mod master;
 pub mod order;
 mod owner;

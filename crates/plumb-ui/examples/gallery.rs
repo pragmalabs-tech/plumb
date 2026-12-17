@@ -93,17 +93,23 @@ impl Render for Gallery {
             .child(
                 title_bar(cx)
                     .child("Gallery")
+                    .child(title_bar_control(
+                        Button::new("bar-on", "Board").ghost().bar().on(true),
+                    ))
+                    .child(title_bar_control(
+                        Button::new("bar-off", "Agents").ghost().bar(),
+                    ))
                     .child(div().flex_1())
-                    .child(title_bar_control(Segmented::new(
-                        "views",
-                        vec![
-                            Segment::new("Read"),
-                            Segment::new("Tree"),
-                            Segment::new("Issues").badge("9"),
-                            Segment::new("Board").disabled("Later: not in v1"),
-                        ],
-                        0,
-                    ))),
+                    .child(title_bar_control(
+                        Button::new("bar-outline", "Pause agents")
+                            .kind(plumb_ui::ButtonKind::Outline)
+                            .bar(),
+                    ))
+                    .child(title_bar_control(
+                        Button::new("bar-call", "3 need you")
+                            .kind(plumb_ui::ButtonKind::Call)
+                            .bar(),
+                    )),
             )
             .child(
                 div()
@@ -317,7 +323,7 @@ impl Render for Gallery {
                                         .flex()
                                         .gap(px(6.))
                                         .child(Button::new("o", "Open").keys("↵"))
-                                        .child(Button::new("s", "Show in tree"))
+                                        .child(Button::new("s", "Show in Project"))
                                         .child(Button::new("t", "Send to terminal")),
                                 ),
                         ),
@@ -503,6 +509,7 @@ impl Render for Gallery {
                                     "intent/goals/grow-orders.md",
                                 )
                                 .pill("2 of 5 done", Tone::Rest)
+                                .on_file(|_, _, _| {})
                                 .on_source(|_, _, _| {})
                                 .on_close(|_, _, _| {}),
                             ),
@@ -593,7 +600,7 @@ impl Render for Gallery {
                                     "menu",
                                     vec![
                                         plumb_ui::MenuItem::new("Open"),
-                                        plumb_ui::MenuItem::new("Show in tree"),
+                                        plumb_ui::MenuItem::new("Show in Project"),
                                         plumb_ui::MenuItem::new("Copy ID").separated(),
                                         plumb_ui::MenuItem::new("Send to terminal"),
                                     ],
