@@ -306,3 +306,11 @@ Plumb's own ledger. Until the GitHub Action exists, whoever lands the work adds 
 | SHAPE-3 | built | 2026-12-16 | commit 0ce9dda |
 | SHAPE-4 | built | 2026-12-16 | commit 0ce9dda |
 | SHAPE-5 | built | 2026-12-16 | commit 0ce9dda |
+| DESK-1 | built | 2026-12-17 | commit 5728235 |
+| DESK-2 | built | 2026-12-17 | commit 5728235 |
+| DESK-3 | built | 2026-12-17 | commit 5728235 |
+| DESK-4 | built | 2026-12-17 | commit 5728235 |
+| DESK-5 | built | 2026-12-17 | commit 5728235 |
+| DESK-6 | built | 2026-12-17 | commit 5728235 |
+| DESK-7 | built | 2026-12-17 | commit 5728235 |
+| DESK-8 | built | 2026-12-17 | commit 5728235 |
