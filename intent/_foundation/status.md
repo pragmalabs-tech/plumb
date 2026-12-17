@@ -314,3 +314,7 @@ Plumb's own ledger. Until the GitHub Action exists, whoever lands the work adds 
 | DESK-6 | built | 2026-12-17 | commit 5728235 |
 | DESK-7 | built | 2026-12-17 | commit 5728235 |
 | DESK-8 | built | 2026-12-17 | commit 5728235 |
+| BRAND-3 | agreed | 2026-12-17 | commit 2c5050d |
+| BRAND-4 | agreed | 2026-12-17 | commit 2c5050d |
+| BRAND-6 | agreed | 2026-12-17 | commit 2c5050d |
+| BRAND-7 | agreed | 2026-12-17 | commit 2c5050d |
