@@ -128,9 +128,9 @@ impl RenderOnce for Button {
         };
         let bg = if self.on { t.bg_on } else { bg };
         let faint = t.text_faint;
-        // The buttons of a page have larger words and a clearer border.
+        // The buttons of a page have larger words, and a clearer border than those of the top bar.
         let large = self.height.is_some_and(|h| h >= 38.);
-        let border = if large && self.kind == ButtonKind::Outline {
+        let border = if large && !self.bar && self.kind == ButtonKind::Outline {
             t.border_field
         } else {
             border

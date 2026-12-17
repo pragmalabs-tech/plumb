@@ -485,7 +485,7 @@ impl Plumb {
                     .px(px(14.))
                     .text_size(px(14.))
                     .bg(t.bg_editor)
-                    .border_color(t.border_field),
+                    .border_color(t.border_strong),
             );
         let add = named(
             "add-idea",
