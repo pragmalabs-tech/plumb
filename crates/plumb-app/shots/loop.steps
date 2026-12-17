@@ -1,0 +1,53 @@
+# The README's clip (BRAND-6): one idea, from the line the owner types to the feature in `main`, in
+# one run of the app. scripts/loop.sh joins the frames. A frame's name is its place, which of the
+# four moments it belongs to, and how long it shows, in hundredths of a second.
+view board
+wait 1500
+shot 01-idea-120
+press idea
+keys A wish
+shot 02-idea-25
+keys  list you
+shot 03-idea-25
+keys  can share
+shot 04-idea-90
+key enter
+wait 1000
+shot 05-idea-160
+press card-IDEA-1
+until button send
+shot 06-discuss-80
+press words
+keys For birthdays
+shot 07-discuss-100
+press send
+until button decide
+expect page WISH
+shot 08-discuss-330
+press decide
+until button agree
+shot 09-discuss-260
+press agree
+wait 1200
+shot 10-agents-120
+press next-by-itself
+until button stop
+wait 1500
+shot 11-agents-120
+wait 2000
+shot 12-agents-120
+wait 2000
+shot 13-agents-120
+wait 2000
+shot 14-agents-120
+wait 2200
+shot 15-agents-170
+until button accept
+wait 800
+shot 16-accept-350
+press accept
+wait 1500
+shot 17-accept-150
+key escape
+wait 800
+shot 18-accept-300

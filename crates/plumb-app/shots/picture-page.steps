@@ -1,0 +1,7 @@
+# The README's picture of a feature's page (BRAND-3): TRACK beside Board, with what the Builder does
+# on it now. One frame. `page` is the same page with the ways to it under it, for its check.
+view board
+wait 1500
+press card-TRACK
+wait 1200
+expect page TRACK

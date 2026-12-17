@@ -36,10 +36,12 @@
 - **The factory, F3: discussing** (SHAPE-1..5). An idea has a page where the owner talks to the Shaper until it's decided; Agree and Drop end it, and a feature that was agreed can be opened again.
 - **The factory, F3: the desk** (DESK-1..8). ⌘N puts an idea in from anywhere. The top bar counts what needs the owner, and pauses the agents without losing work. When it's on, the next ready feature starts by itself. After time away a page says what changed. The views are Project, Board and Agents; the issues and the terminal open beside any of them.
 - Screenshot runs draw their own frames (`draw` in `src/shot.rs`): macOS asks a covered or locked window for none, and the picture would be of the first frame, Read with no tabs. `scripts/shot.sh` still waits while the screen is locked.
+- **The front page** (BRAND). The README, its five pictures, its clip and the social card show the factory instead of the old views. `scripts/loop.sh` plays one idea from its first line to `main` (`crates/plumb-app/shots/loop.steps`).
 
 ## Next
 
-- DESK-6 took the Tree and Designs views away, so the owner can retire what TREE-1..6 and DESIGNS-1..6 and 8 say. New design is in the list of issues now (DESIGNS-7), and BRAND-3 still names tree.png and designs.png: those show Project and a design. Run `scripts/screenshots.sh` to remake them.
+- DESK-6 took the Tree and Designs views away, so the owner can retire what TREE-1..6 and DESIGNS-1..6 and 8 say. New design is in the list of issues now (DESIGNS-7).
+- The committed pictures and clip (BRAND-3, 4, 6, 7) were made where no Mac screen or graphics card could be used: the real app and runs, with gpui's shaders done on the processor. Run `scripts/screenshots.sh && scripts/loop.sh && scripts/brand.sh` on a Mac to replace them with frames drawn by Metal.
 - Later: 147 built specs name no check yet, and Read draws numbered lists as bullets, which hides the missions' order (for F3).
 
 - Release v0.2.0: the format change breaks v0.1 repos, so the notes must point at `plumb migrate`.

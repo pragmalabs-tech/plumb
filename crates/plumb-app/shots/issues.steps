@@ -1,5 +1,0 @@
-# Every issue beside the graph, for the README.
-wait 1500
-press status-issues
-wait 800
-expect issues 9

@@ -1,0 +1,11 @@
+# The README's picture of a discussion (BRAND-3): the Shaper's question about the wish list, with its
+# choices. One frame. `page-discuss` has the same with more pages under it, for its check.
+view board
+wait 1500
+press card-IDEA-WISH
+until button send
+press words
+keys For birthdays
+press send
+until button decide
+expect page WISH

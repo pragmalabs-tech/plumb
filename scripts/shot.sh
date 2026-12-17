@@ -9,6 +9,9 @@
 # running, it ends in an after.sh that it writes to that folder. The programs it puts in that
 # folder's bin/ are found before any other, so the app's own workers run a stand-in for `claude`.
 #
+# When OUT is a folder that exists, every frame that the steps save on the way is put in it too, for
+# the README's clip (scripts/loop.sh).
+#
 # Usage: scripts/shot.sh NAME OUT.png
 set -euo pipefail
 
@@ -60,3 +63,4 @@ if ! cp "$work/run/$name.png" "$out"; then
     cat "$work/log"
     exit 1
 fi
+if [ -d "$out" ]; then cp "$work/run/"*.png "$out/"; fi
