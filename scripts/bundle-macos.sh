@@ -34,6 +34,25 @@ cat > "$app/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 
+# BRAND-2: what macOS will look for is in the bundle: Info.plist names an icon that is there, and
+# it has every size from 16 to 1024, at 1x and 2x. Each size is unpacked and measured.
+icon=$(plutil -extract CFBundleIconFile raw "$app/Contents/Info.plist")
+icns="$app/Contents/Resources/${icon%.icns}.icns"
+[ -f "$icns" ] || { echo "bundle: Info.plist names the icon $icon, and $icns isn't there"; exit 1; }
+sizes=$(mktemp -d)
+iconutil -c iconset "$icns" -o "$sizes/icon.iconset"
+for s in 16 32 128 256 512; do
+    for scale in 1 2; do
+        name="icon_${s}x${s}.png" px=$((s * scale))
+        if [ $scale = 2 ]; then name="icon_${s}x${s}@2x.png"; fi
+        got=$(sips -g pixelWidth -g pixelHeight "$sizes/icon.iconset/$name" 2>/dev/null |
+            awk '/pixel/ { printf "%s ", $2 }')
+        [ "$got" = "$px $px " ] || { echo "bundle: $icns has no $name of $px px (${got:-missing})"; exit 1; }
+        echo "icon: $s pt at ${scale}x is $px px"
+    done
+done
+rm -rf "$sizes"
+
 # Ad-hoc signature: enough to run on Apple silicon. Developer ID signing and
 # notarization are a later step (docs/releasing.md).
 codesign --force --deep --sign - "$app"
@@ -61,3 +80,4 @@ rm -rf "$stage" "$rw" "$mnt"
 
 echo "$out/Plumb-macos.zip"
 echo "$out/Plumb-macos.dmg"
+echo "icon: Info.plist names $icon, and every size from 16 to 1024 at 1x and 2x is in $icns"

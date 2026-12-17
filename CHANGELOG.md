@@ -11,7 +11,7 @@ Every release of Plumb, newest first. Versions follow [semantic versioning](http
 
 - **The views are Project, Board and Agents** (⌘1 to ⌘3), and a repo opens on Project. Tree, Issues and Designs are no longer views: a feature's page has its issues, its designs and its file. The terminal is hidden until you ask for it, with ⌃`, in the View menu, or with "Open session in terminal" on a feature's page, which goes on with the agent's session by hand. "Show in tree" is now "Show in Project", and "Ask Claude for ideas" is in a goal's right-click menu (DESK-6).
 
-- The README opens with what Plumb is, how to install it and the Project view, and shows how an idea becomes a merged feature, with a clip of it: the idea, its discussion, the agents at work and the feature accepted (BRAND-4, BRAND-6). Its pictures show Project, Board, a feature's page, a discussion and Agents, and `scripts/screenshots.sh` and `scripts/loop.sh` remake them (BRAND-3). The social card shows Project (BRAND-7).
+- The README opens with what Plumb is, how to install it and the Project view, and shows how an idea becomes a merged feature, with a clip of it: the idea, its discussion, the agents at work and the feature accepted (BRAND-4, BRAND-6). Its pictures show Project, Board, a feature's page, a discussion and Agents, and `scripts/screenshots.sh` and `scripts/loop.sh` remake them (BRAND-3). The first fails when a picture isn't at 2x or an old one is left, and `scripts/bundle-macos.sh` when a size is missing from the app's icon (BRAND-2). The social card shows Project (BRAND-7).
 
 ### Added
 
