@@ -134,6 +134,7 @@ fn workspace(store: &Store) -> Result<Workspace, String> {
 /// (SHAPE-1). An answer to its question is said the same way (SHAPE-2).
 pub fn discuss(store: &Store, id: &str, words: &str, plumb: &Path) -> Result<Started, String> {
     let _lock = store.lock()?;
+    store.may_start()?;
     if words.trim().is_empty() {
         return Err("say something first".into());
     }
@@ -174,6 +175,7 @@ pub fn discuss(store: &Store, id: &str, words: &str, plumb: &Path) -> Result<Sta
 /// Lets a talk go on that broke off, was stopped or ran out of time.
 pub fn go_on(store: &Store, id: &str, plumb: &Path) -> Result<Started, String> {
     let _lock = store.lock()?;
+    store.may_start()?;
     let (mut run, talk) = talk(store, id).ok_or(format!("{id} isn't being discussed"))?;
     if store.is_live(&run) || matches!(run.state, State::Asks(_) | State::Waiting) {
         return Err(format!("{id} doesn't need to go on"));
@@ -253,6 +255,7 @@ fn begin(store: &Store, id: &str) -> Result<(Run, Talk), String> {
         words: Vec::new(),
         checked: String::new(),
         tries: Vec::new(),
+        by_pause: false,
     };
     Ok((run, talk))
 }

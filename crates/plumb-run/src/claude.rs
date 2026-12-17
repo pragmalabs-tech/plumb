@@ -27,6 +27,8 @@ pub struct Ask<'a> {
     /// Where the run keeps its logs and the list of its processes.
     pub dir: &'a Path,
     pub seconds: u64,
+    /// Whether it must rest now. Asked each time it has done a step (DESK-4).
+    pub rests: &'a dyn Fn() -> bool,
 }
 
 pub enum News {
@@ -37,6 +39,8 @@ pub enum News {
 pub enum End {
     Answer(Value),
     TimeUp,
+    /// Everything is paused. Its session and what it did are kept.
+    Rests,
     /// The plan's usage limit, with the time it resets if Claude Code says so.
     Limit(Option<u64>),
     Broke(String),
@@ -223,6 +227,7 @@ impl Ask<'_> {
         };
         // A server or a watcher it left behind ends with it.
         proc::end(&mut seen);
+        let _ = child.kill();
         let status = child.wait()?;
         Ok(end.unwrap_or_else(|| {
             let err = std::fs::read_to_string(&errors).unwrap_or_default();
@@ -242,6 +247,10 @@ struct Heard {
     answer: Option<Value>,
     limit: Option<Option<u64>>,
     error: Option<String>,
+    /// The tools it has called that haven't answered.
+    open: usize,
+    /// It is giving its answer, so there is nothing to rest from.
+    over: bool,
 }
 
 impl Heard {
@@ -285,10 +294,24 @@ impl Heard {
                 }
             }
             ("assistant", _) => {
-                for c in v["message"]["content"].as_array().into_iter().flatten() {
-                    if c["type"] == "tool_use" && c["name"] != "StructuredOutput" {
+                let calls = v["message"]["content"].as_array();
+                let calls = calls.into_iter().flatten();
+                let calls: Vec<&Value> = calls.filter(|c| c["type"] == "tool_use").collect();
+                self.open += calls.len();
+                for c in calls {
+                    if c["name"] == "StructuredOutput" {
+                        self.over = true;
+                    } else {
                         news(News::Step(step(c, ask.cwd)));
                     }
+                }
+            }
+            ("user", _) => {
+                let results = v["message"]["content"].as_array().into_iter().flatten();
+                let n = results.filter(|c| c["type"] == "tool_result").count();
+                self.open = self.open.saturating_sub(n);
+                if n > 0 && self.open == 0 && !self.over && (ask.rests)() {
+                    return Some(End::Rests);
                 }
             }
             ("rate_limit_event", _) => {

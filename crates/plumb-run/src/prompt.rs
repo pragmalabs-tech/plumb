@@ -1,5 +1,7 @@
 //! What each agent is told.
 
+use std::collections::BTreeMap;
+
 use plumb_core::model::{Node, NodeData, Stage};
 use plumb_core::stage::Ready;
 use plumb_core::{Graph, Workspace};
@@ -8,7 +10,7 @@ use serde_json::{Value, json};
 use crate::agent::Agent;
 use crate::check::Checked;
 use crate::shape::Talk;
-use crate::store::Run;
+use crate::store::{self, Hold, Run};
 
 /// Every spec of a feature that isn't built yet, as written.
 pub fn specs<'a>(ws: &'a Workspace, feature: &str) -> Vec<(&'a Node, &'a str)> {
@@ -83,7 +85,25 @@ End with outcome `done` when every spec is true and committed, or `question`.
 }
 
 /// The Master is told what Plumb would build and what else is going on. It reads the rest.
-pub fn master(ws: &Workspace, g: &Graph, look: &[Ready], agent: &Agent) -> String {
+pub fn master(
+    ws: &Workspace,
+    g: &Graph,
+    look: &[Ready],
+    holds: &BTreeMap<String, Hold>,
+    agent: &Agent,
+) -> String {
+    let done = store::done(g);
+    // Held until now, and something is done since that it may have waited for (DESK-8).
+    let held = |id: &str| {
+        holds.get(id).filter(|h| !h.lifted).map(|h| {
+            let new: Vec<&str> = done.difference(&h.done).map(String::as_str).collect();
+            format!(
+                "   You hold it now, because: {}\n   Done since then: {}. Look again: clear it, or hold it with the reason as it is now.\n",
+                h.why,
+                new.join(", ")
+            )
+        })
+    };
     let file = |id: &str| g.node(id).map_or("", |n| &*n.file);
     let mut p = format!(
         "You are the Master. Plumb is about to build the features below, one at a time, in this order. Its own rules have passed: the specs are agreed, and everything each feature needs is done. Say for each one whether to clear it or hold it.
@@ -94,7 +114,10 @@ pub fn master(ws: &Workspace, g: &Graph, look: &[Ready], agent: &Agent) -> Strin
 ",
         look.iter()
             .enumerate()
-            .map(|(i, r)| format!("{}. {}, “{}”: `{}`\n", i + 1, r.id, r.title, file(&r.id)))
+            .map(|(i, r)| {
+                let line = format!("{}. {}, “{}”: `{}`\n", i + 1, r.id, r.title, file(&r.id));
+                line + &held(&r.id).unwrap_or_default()
+            })
             .collect::<String>()
     );
     let others: String = g
@@ -122,7 +145,7 @@ pub fn master(ws: &Workspace, g: &Graph, look: &[Ready], agent: &Agent) -> Strin
 - Read the file of each ready feature, the specs it touches, and `{root}/vision.md`. You are in a copy of the repo.
 - Hold a feature only for what Plumb's rules can't see: it changes the same screen or the same thing as another unfinished feature, another one makes it pointless, or building it now works against the vision.
 - When two are in each other's way, hold only the one that should wait.
-- A hold stays until the owner lifts it, so don't hold for a doubt, for style, or for how it will be built.
+- A hold stays until the owner lifts it or another feature is done, so don't hold for a doubt, for style, or for how it will be built.
 - You can only hold. Clearing a feature that isn't in the first list changes nothing.
 - `why` is one or two plain sentences for the owner. For a hold, name the other feature or the part of the vision, and what would go wrong.
 ",

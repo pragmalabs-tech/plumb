@@ -22,6 +22,7 @@ pub struct Started {
 /// stopped goes on from where it was (RUN-6). `plumb` is the program to run the worker with.
 pub fn start(store: &Store, feature: Option<&str>, plumb: &Path) -> Result<Started, String> {
     let _lock = store.lock()?;
+    store.may_start()?;
     let runs = store.all();
     if let Some(r) = runs.iter().find(|r| store.is_live(r)) {
         return Err(format!(
@@ -51,14 +52,14 @@ pub fn start(store: &Store, feature: Option<&str>, plumb: &Path) -> Result<Start
     let _ = std::fs::remove_dir_all(&new);
     git::copy(&store.repo, main, &new)?;
     let chosen = choose(store, &new, feature, main);
-    let (id, title) = match chosen {
-        Ok(c) => c,
+    let mut run = match chosen {
+        Ok(r) => r,
         Err(e) => {
             let _ = std::fs::remove_dir_all(&new);
             return Err(e);
         }
     };
-    let mut run = first_run(store, id, title, git::sha(&new, "HEAD")?)?;
+    run.base = git::sha(&new, "HEAD")?;
     run.named = feature.is_some();
     git::text(&new, &["checkout", "-q", "-b", &run.branch()])?;
     let copy = store.copy(&run.feature);
@@ -72,20 +73,20 @@ pub fn start(store: &Store, feature: Option<&str>, plumb: &Path) -> Result<Start
     })
 }
 
-/// A run that is about to start. The Master looks first, unless the owner lifted its hold.
+/// A run that is about to start.
 pub(crate) fn first_run(
     store: &Store,
     feature: String,
     title: String,
     base: String,
-) -> Result<Run, String> {
-    let lifted = store.holds()?.get(&feature).is_some_and(|h| h.lifted);
-    Ok(Run {
+    phase: Phase,
+) -> Run {
+    Run {
         n: 1 + store.all().iter().filter(|r| r.feature == feature).count() as u32,
         feature,
         title,
         named: false,
-        phase: if lifted { Phase::Build } else { Phase::Master },
+        phase,
         state: State::Working,
         step: "Starting".into(),
         base,
@@ -99,33 +100,43 @@ pub(crate) fn first_run(
         tries: Vec::new(),
         words: Vec::new(),
         checked: String::new(),
-    })
+        by_pause: false,
+    }
 }
 
 /// The worker ended in the middle of its work: a crash, or a restart of the Mac.
-fn broke_off(r: &Run) -> bool {
+pub(crate) fn broke_off(r: &Run) -> bool {
     r.is_open() && r.is_going()
 }
 
-fn choose(
-    store: &Store,
-    copy: &Path,
-    feature: Option<&str>,
-    main: &str,
-) -> Result<(String, String), String> {
+fn choose(store: &Store, copy: &Path, feature: Option<&str>, main: &str) -> Result<Run, String> {
     let ws = Workspace::open(copy).map_err(|e| e.to_string())?;
     let mut g = ws.graph().clone();
-    store.overlay(&mut g)?;
+    store.overlay_due(&mut g, &store.all())?;
     let g = &g;
     if let Some(i) = g.issues.iter().find(|i| i.code == Code::BadAgent) {
         return Err(format!("{}:{}: {}", i.file, i.pos.line, i.message));
     }
     let next = plumb_core::stage::next(g);
+    // The Master looks first, unless the owner lifted the hold on this one and it has no other
+    // hold to look at again.
+    let holds = store.holds()?;
+    let again = |id: &str| holds.get(id).is_some_and(|h| !h.lifted);
+    let again = next.ready.iter().any(|r| again(&r.id));
+    let begins = |id: String, title: String| {
+        let lifted = holds.get(&id).is_some_and(|h| h.lifted);
+        let phase = if lifted && !again {
+            Phase::Build
+        } else {
+            Phase::Master
+        };
+        first_run(store, id, title, String::new(), phase)
+    };
     let Some(id) = feature else {
         return next
             .ready
             .first()
-            .map(|r| (r.id.to_string(), r.title.clone()))
+            .map(|r| begins(r.id.to_string(), r.title.clone()))
             .ok_or_else(|| {
                 format!("Nothing is ready to build, as {main} is committed. `plumb next` says why.")
             });
@@ -135,7 +146,10 @@ fn choose(
         return Err(format!("{id} isn't a feature"));
     };
     if f.stage == Stage::Ready {
-        return Ok((id.to_owned(), node.title.clone().unwrap_or_default()));
+        return Ok(begins(
+            id.to_owned(),
+            node.title.clone().unwrap_or_default(),
+        ));
     }
     let mut why = format!(
         "{id} isn't ready to build. As {main} is committed, it's in {}.",
@@ -171,6 +185,7 @@ fn go_on(store: &Store, mut run: Run, plumb: &Path) -> Result<Started, String> {
         }
         State::Merged { .. } => return Err(format!("{id} is accepted.")),
         State::Held { why, .. } => return Err(format!("The Master holds {id}: {why}")),
+        State::Stopped if run.by_pause => "The owner paused everything, and now it goes on.",
         State::Stopped => "The owner stopped you, and now wants you to go on.",
         State::TimeUp => "Your time ran out. The owner has given you the same time again.",
         State::Broke { .. } | State::Working | State::Paused { .. } => {
@@ -201,6 +216,7 @@ fn go_on(store: &Store, mut run: Run, plumb: &Path) -> Result<Started, String> {
 pub(crate) fn send(store: &Store, run: &mut Run, plumb: &Path) -> Result<Child, String> {
     use std::os::unix::process::CommandExt;
     run.state = State::Working;
+    run.by_pause = false;
     store.save(run)?;
     let dir = store.dir(run);
     let io = |e: std::io::Error| format!("the worker can't start: {e}");
@@ -280,6 +296,7 @@ pub fn lift(store: &Store, feature: &str) -> Result<String, String> {
 /// (RUN-5).
 pub fn answer(store: &Store, feature: &str, words: &str, plumb: &Path) -> Result<Started, String> {
     let _lock = store.lock()?;
+    store.may_start()?;
     let mut run = store.of(feature).ok_or(format!("{feature} has no run"))?;
     let State::Asks(q) = run.state.clone() else {
         return Err(format!("{feature} has no question for you"));
@@ -497,6 +514,7 @@ pub fn send_back(
     plumb: &Path,
 ) -> Result<Started, String> {
     let _lock = store.lock()?;
+    store.may_start()?;
     let mut run = store.of(feature).ok_or(format!("{feature} has no run"))?;
     if store.is_live(&run) {
         return Err(format!(

@@ -11,6 +11,7 @@ pub mod board;
 pub mod check;
 mod claude;
 pub mod crew;
+pub mod desk;
 pub mod git;
 pub mod goalposts;
 pub mod kit;

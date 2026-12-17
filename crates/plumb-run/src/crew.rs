@@ -72,7 +72,10 @@ impl Doing {
             ),
             State::Working | State::Paused { .. } => "Broke off".into(),
             State::Asks(_) => "Asks you".into(),
-            State::Stopped if !r.is_begun() => "Stopped while the Master looked".into(),
+            State::Stopped if !r.is_begun() && !r.by_pause => {
+                "Stopped while the Master looked".into()
+            }
+            State::Stopped if r.by_pause => "Paused, goes on when you resume".into(),
             State::Stopped => "Stopped".into(),
             State::TimeUp => "Stopped at its time limit".into(),
             State::Refused { .. } => "Refused: it changes what you agreed".into(),

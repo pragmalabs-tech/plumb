@@ -788,6 +788,7 @@ fn every_stop_has_a_way_out(cx: &mut TestAppContext) {
         let hold = Hold {
             why: "It changes the same screen as LATER.".into(),
             lifted: false,
+            done: Default::default(),
         };
         let holds = BTreeMap::from([("CART".to_owned(), hold)]);
         store.save_holds(&holds).unwrap();
