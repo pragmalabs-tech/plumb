@@ -24,22 +24,25 @@ Hand-made screenshots go stale with the next view that changes. Plumb already ha
   - Checked by: hand: hien
   - Follows: RULE-BUDGETS
   - Needs: BRAND-1
-- **BRAND-3** One script remakes the screenshots of the running app on examples/shopfront: Read, Tree, Issues, Designs, and the terminal with Fix with Claude.
-  - Done when: `scripts/screenshots.sh` writes read.png, tree.png, issues.png, designs.png and fix.png at 2x into `docs/screenshots/`, from the shot harness, with no step by hand; running it twice gives pictures that differ by no pixel.
+- **BRAND-3** One script remakes the screenshots of the running app on examples/shopfront: Project, Board, a feature's page, a discussion and Agents.
+  - Done when: `scripts/screenshots.sh` writes project.png, board.png, page.png, discuss.png and agents.png at 2x into `docs/screenshots/`, from the shot harness, with no step by hand; running it twice gives pictures that differ by no pixel; and no picture of a view that is gone is left there.
+  - Checked by: command `scripts/screenshots.sh target/pictures-1 && scripts/screenshots.sh target/pictures-2 && diff -r target/pictures-1 target/pictures-2`
   - Follows: RULE-DETERMINISTIC
-- **BRAND-4** The README opens with the logo, one sentence on what Plumb is, a screenshot, how goals, features and specs fit, and how to install.
-  - Done when: on GitHub, the README's first screen shows the wordmark, the sentence, read.png and the install command for the dmg and the CLI; a test fails when an image the README names doesn't exist.
+- **BRAND-4** The README opens with the logo, one sentence on what Plumb is, a screenshot, how an idea becomes a merged feature, how goals, features and specs fit, and how to install.
+  - Done when: on GitHub, the README's first screen shows the wordmark, the sentence, project.png and the install command for the dmg and the CLI; it says what you do and what the agents do from idea to discussion, waiting and accept; a test fails when an image the README names doesn't exist.
+  - Checked by: test every_picture_the_readme_names_exists
+  - Checked by: hand: hien
   - Needs: BRAND-1, BRAND-3
 - **BRAND-5** Opening the dmg shows Plumb's icon next to an Applications shortcut, to drag it in.
   - Done when: mounting the dmg from a release opens a Finder window with Plumb.app and an Applications alias side by side, and the volume shows the Plumb icon.
   - Checked by: hand: hien
   - Needs: BRAND-2
-- **BRAND-6** The README shows the loop in a clip under 30 seconds: an issue, Fix with Claude, the issue gone.
-  - Done when: `docs/screenshots/loop.gif` (or .mp4) is under 30 s and 5 MB, shows those three moments on examples/shopfront, and the README embeds it.
+- **BRAND-6** The README shows the loop in a clip under 30 seconds: an idea, its discussion, the agents at work, the feature accepted.
+  - Done when: `docs/screenshots/loop.gif` (or .mp4) is under 30 s and 5 MB, shows those four moments on examples/shopfront, and the README embeds it.
   - Checked by: hand: hien
   - Needs: BRAND-3
 - **BRAND-7** The repo has a social card, so a shared link shows the logo and a screenshot.
-  - Done when: `design/brand/social.png` is 1280×640 with the wordmark and read.png; the owner sets it as the repo's social preview (hand: owner, date).
+  - Done when: `design/brand/social.png` is 1280×640 with the wordmark and project.png; the owner sets it as the repo's social preview (hand: owner, date).
   - Checked by: hand: hien
   - Needs: BRAND-1, BRAND-3
 
