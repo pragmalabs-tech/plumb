@@ -1,5 +1,6 @@
 # The shop as a git repo with more to build and more ideas than a column shows, and real runs with
-# a stand-in for `claude` (RUN, Notes). As the Master it holds GIFT. As the Builder it asks about
+# a stand-in for `claude` (RUN, Notes). As the Master it holds GIFT. As the Shaper it makes the
+# wish list a feature and asks who can see it, when a picture discusses that. As the Builder it asks about
 # SIGNUP, hands over STORY, whose check fails twice, and KEEP, which waits to be accepted; then it
 # works on TRACK until the picture is taken.
 set -euo pipefail
@@ -70,6 +71,28 @@ answer() { echo '{"type":"result","is_error":false,"result":"","structured_outpu
 case $asked in
 *'You are the Master'*)
     answer '{"features":[{"id":"GIFT","clear":false,"why":"It changes the same screen as TRACK."}]}' ;;
+*'You are the Shaper'*)
+    # The wish list, when a picture discusses it: two specs and a question.
+    cat > intent/features/wish.md <<'END3'
+---
+id: WISH
+goals: [GROW-ORDERS]
+---
+
+# A wish list you can share
+
+Customers keep things for later, and send the list to someone who wants to give a present.
+
+## Specs
+
+- **WISH-1** A customer keeps an item for later.
+  - Done when: the item is on their list after they come back the next day.
+  - Checked by: test wish_is_kept
+- **WISH-2** A customer sends their list to someone.
+  - Done when: who gets the link sees the same items.
+  - Checked by: test wish_is_shared
+END3
+    answer '{"feature":"WISH","says":"I wrote two specs: keeping an item, and sending the list. One thing is still open.","changes":[],"question":{"question":"Who can see a wish list?","choices":[{"label":"Only who has the link","note":"The customer decides who gets it."},{"label":"Nobody but the customer","note":"Then it can’t be shared."}],"recommended":0,"why":"A list can say more about someone than they want strangers to know."}}' ;;
 *'Build the feature SIGNUP'*)
     answer '{"outcome":"question","spec":"ADDRESS-2","question":"Is a phone number needed for delivery?","suggestion":"No."}' ;;
 *'You are the Validator'*)

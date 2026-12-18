@@ -102,7 +102,7 @@ The shop in them is made up. Show what the files and runs say, and leave out wha
 
 ### Where a feature's page differs
 
-In each picture the large frame is a screen to compare. Under it, `page` has six small ones: the other ways in, and Source. `page-asks` has the pages of a feature that failed twice and of one that the Master holds, and `page-accept` has those of one being checked and of one that waits for others, as large as they are. `page-ready` has the page of a feature that can be started, and under it the same page while another is built and while the agents are paused, and one that isn't ready. The `.steps` files in `crates/plumb-app/shots/` say what each is.
+In each picture the large frame is a screen to compare. Under it, `page` has six small ones: the other ways in, and Source. `page-asks` has the pages of a feature that failed twice and of one that the Master holds, then those of a discussion: an idea nobody has discussed yet (`page-no-fit`), the Shaper's question (`page-discuss`), and what depends on a built feature before it's opened again (`page-change`), as large as they are. `page-accept` has those of one being checked and of one that waits for others, as large as they are. `page-ready` has the page of a feature that can be started, and under it the same page while another is built and while the agents are paused, and one that isn't ready. The `.steps` files in `crates/plumb-app/shots/` say what each is.
 
 The pictures set the page's parts and where they go. Its sizes are the first Plumb's (LOOK-2), so these differ from every `page-` picture:
 
