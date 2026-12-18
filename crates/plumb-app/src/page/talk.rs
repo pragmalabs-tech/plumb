@@ -2,6 +2,7 @@
 //! changed, Agree and Drop, and what depends on a feature before it's opened again. It looks like
 //! `design/factory/page-discuss.png`, `page-change.png` and `page-no-fit.png`.
 
+use crate::spot::spot;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use plumb_core::model::{Id, NodeData, Stage};
@@ -469,6 +470,8 @@ impl Plumb {
             .pill(label, turn_tone(turn(Stage::Idea, asks)))
             .on_file(cx.listener(|this, _, w, cx| this.page_file(w, cx)))
             .on_source(cx.listener(|this, _, w, cx| this.page_source(w, cx)))
+            .source_mark(spot(|| "page-source".into()))
+            .file_mark(spot(|| "page-file".into()))
             .on_close(cx.listener(|this, _, w, cx| {
                 this.close_page(cx);
                 this.focus_view(w, cx);
@@ -492,7 +495,7 @@ impl Plumb {
         let heading = |text: &str| {
             div()
                 .mt(px(8.))
-                .text_size(px(18.))
+                .text_size(px(15.))
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(t.text_strong)
                 .child(text.to_owned())
@@ -520,8 +523,8 @@ impl Plumb {
                 .border_t_1()
                 .border_color(t.border)
                 .font_family(t.prose_font.clone())
-                .text_size(px(16.))
-                .line_height(relative(1.55))
+                .text_size(px(15.))
+                .line_height(relative(1.5))
                 .text_color(t.text_prose)
                 .child(heading("Purpose"))
                 .child(said(&format!("Your idea, in your words: “{}”", idea.said)))
@@ -571,7 +574,7 @@ fn changed(all: &[Change], cx: &mut Context<Plumb>) -> AnyElement {
             .gap(px(3.))
             .child(
                 mono(c.spec.clone(), cx)
-                    .text_size(px(12.5))
+                    .text_size(px(12.))
                     .text_color(t.text_quiet),
             )
             .children(parts.collect::<Vec<_>>())

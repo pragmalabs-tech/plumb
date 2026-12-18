@@ -81,6 +81,7 @@ The shop in them is made up. Show what the files and runs say, and leave out wha
 | − and + | Also Fit | It shows all of it again (`docs/v1-scope.md`) |
 | With a feature chosen, the rest stays as bright | What it isn't joined to steps back | The lines are PROJECT-3's |
 | With a feature chosen, the lines don't change | Only its own lines show, with arrows to what is needed, on both sides | PROJECT-3 |
+| A page's title is 26 px, and its close button 34 px | 16 px and 24 px | A goal's and the vision's page have the head of a feature's page, which has the first Plumb's sizes (LOOK-2) |
 | A goal's page has its number and its text | Only its name, its file and its list | No spec asks for the rest yet. The list is PROJECT-4's |
 | The vision's page has all its text, and a box to discuss it | Its missions in order, and its sentence | SHAPE discusses ideas and features, and no spec asks for the rest yet |
 | Missions move only on the vision's page | Also on a mission, with the mouse on it or when it's chosen | It was there first, and works with ⌥↑ and ⌥↓ |
@@ -102,6 +103,19 @@ The shop in them is made up. Show what the files and runs say, and leave out wha
 ### Where a feature's page differs
 
 In each picture the large frame is a screen to compare. Under it, `page` has six small ones: the other ways in, and Source. `page-asks` has the pages of a feature that failed twice and of one that the Master holds, and `page-accept` has those of one being checked and of one that waits for others, as large as they are. `page-ready` has the page of a feature that can be started, and under it the same page while another is built and while the agents are paused, and one that isn't ready. The `.steps` files in `crates/plumb-app/shots/` say what each is.
+
+The pictures set the page's parts and where they go. Its sizes are the first Plumb's (LOOK-2), so these differ from every `page-` picture:
+
+| In the design | In Plumb | Why |
+|---|---|---|
+| Buttons 38 to 42 px high, with 14 px words, bold on Answer, Accept and Send | 24 px high, with 12 px words of normal weight | LOOK-2: the look of the first Plumb |
+| The field for your words is 42 px high | As high as the buttons beside it, 24 px, until it grows with what you type | LOOK-2 |
+| Text 13.5 to 14 px, and 16 to 18 px for a question and the name of a part | 13 px, and the name of a part or a question 13 px bold; IDs, steps and proofs 12 px | LOOK-2: text is 12–13 px |
+| The title 26 px | 16 px, in the serif | It reads as prose, which is 15–16 px in Read (Type, below). At 13 it would be no larger than the text |
+| Purpose, Goal and Specs, from the file, 16 px with 18 px headings | 15 px, headings bold | It's the file as written, in the size of Read's prose (Type, below) |
+| Close is 34 px square | A 24 px button | LOOK-2 |
+| Answers, ticks and boxes with room inside | Less room: 6 px above and below an answer, 10 to 12 px inside a box | They stay as high as the buttons around them |
+| The top bar is 59 px, with 38 px buttons | The same as on Board and Project, until LOOK-2 is built | The top bar is LOOK-2's and DESK's, and LOOK-2 needs this page first |
 
 | In the design | In Plumb | Why |
 |---|---|---|

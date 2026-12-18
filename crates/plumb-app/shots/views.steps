@@ -43,14 +43,14 @@ press view-board
 wait 800
 expect page CHECKOUT
 # The file's name, and then the Source button at the end of the same line.
-click 960 168
+press page-file
 wait 800
 expect file intent/features/checkout.md
 move 1100 3
 keep
 press view-board
 wait 800
-click 1382 168
+press page-source
 wait 800
 expect source intent/features/checkout.md
 move 1100 3

@@ -29,9 +29,9 @@ pub fn ask_box(title: impl Into<SharedString>, cx: &App) -> Div {
         .flex()
         .flex_none()
         .flex_col()
-        .gap(px(10.))
-        .px(px(16.))
-        .py(px(14.))
+        .gap(px(8.))
+        .px(px(12.))
+        .py(px(10.))
         .border_1()
         .border_color(theme(cx).warn)
         .rounded(px(size::BUTTON_RADIUS))
@@ -89,7 +89,7 @@ pub fn before_and_now(name: &str, before: &str, now: &str, cx: &App) -> Div {
 pub fn part_head(text: impl Into<SharedString>) -> Div {
     div()
         .flex_none()
-        .text_size(px(16.))
+        .text_size(px(13.))
         .font_weight(FontWeight::SEMIBOLD)
         .child(text.into())
 }
@@ -191,9 +191,9 @@ impl RenderOnce for Choice {
         let ring = div()
             .debug_selector(move || state)
             .flex_none()
-            .size(px(14.))
+            .size(px(12.))
             .mt(px(3.))
-            .rounded(px(7.));
+            .rounded(px(6.));
         let ring = if self.picked {
             ring.border_4().border_color(t.accent)
         } else {
@@ -205,9 +205,9 @@ impl RenderOnce for Choice {
             .flex()
             .flex_none()
             .items_start()
-            .gap(px(12.))
-            .px(px(12.))
-            .py(px(10.))
+            .gap(px(10.))
+            .px(px(10.))
+            .py(px(6.))
             .border_1()
             .rounded(px(size::BUTTON_RADIUS))
             .line_height(relative(1.45))
@@ -240,7 +240,7 @@ impl RenderOnce for Choice {
                                 div()
                                     .debug_selector(move || says)
                                     .flex_none()
-                                    .text_size(px(12.5))
+                                    .text_size(px(12.))
                                     .text_color(t.link)
                                     .child(tag)
                             })),

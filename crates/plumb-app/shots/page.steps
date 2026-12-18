@@ -19,8 +19,8 @@ press node-TRACK
 wait 1200
 expect page TRACK
 keep
-# The Source button, beside the file's name.
-click 1382 168
+# The Source button, beside the file's name, where it was drawn.
+press page-source
 expect source intent/features/track.md
 expect page none
 keep
