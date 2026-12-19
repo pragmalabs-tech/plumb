@@ -972,3 +972,31 @@ fn build_from_the_page(cx: &mut TestAppContext) {
     sees(cx, "stop is on");
     assert!(at(cx, "build").is_none());
 }
+
+/// PAGE-6, with LOOK-2's sizes: every button on the page is as high as the first Plumb's, and
+/// the field for your words is as high as the buttons beside it.
+#[gpui_kit::test]
+fn the_page_has_the_first_look(cx: &mut TestAppContext) {
+    let (root, store, mut r) = cart("look");
+    r.state = asks("Thirty days.");
+    store.save(&r).unwrap();
+    let (_, cx) = opened(&root, cx);
+    let high = |cx: &mut VisualTestContext, what: &str| {
+        let b = at(cx, what).unwrap_or_else(|| panic!("no {what} on the screen"));
+        b.size.height
+    };
+    let button = px(plumb_ui::tokens::size::BUTTON_HEIGHT);
+    assert_eq!(button, px(24.));
+    for what in ["answer", "panel-source"] {
+        assert_eq!(high(cx, what), button, "{what}");
+    }
+    click(cx, "own-answer");
+    assert_eq!(high(cx, "words"), button, "the field");
+
+    proven(&mut r);
+    store.save(&r).unwrap();
+    less_than_a_second(cx);
+    for what in ["accept", "see-change", "send-back", "words"] {
+        assert_eq!(high(cx, what), button, "{what}");
+    }
+}

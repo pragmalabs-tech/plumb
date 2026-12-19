@@ -1,9 +1,13 @@
 # PAGE-3 and PAGE-6. The large frame: the Builder's question on the page, with what it suggests and
 # room for another answer, to compare with `page-asks`.
 #
-# The two pages under it are from the same app, each as large as it is, after a click on its card:
+# The pages under it are from the same app, each as large as it is, after a click on its card:
 #   1 STORY, which failed its checks twice (`page-failed`)
 #   2 GIFT, which the Master holds for its own reason (`page-held`)
+#   3 IDEA-1, an idea that nobody has discussed yet, so it serves no goal (`page-no-fit`)
+#   4 IDEA-2 after the owner said what they want: the Shaper made it WISH and asks (`page-discuss`)
+#   5 RECEIPT, which is built, after the owner asked for a change: what depends on it, before it's
+#     opened again (`page-change`)
 view board
 wait 1500
 press card-STORY
@@ -15,6 +19,32 @@ expect page none
 press card-GIFT
 wait 1200
 expect page GIFT
+keep page
+key escape
+expect page none
+press card-IDEA-1
+until button words
+expect page IDEA-1
+keep page
+key escape
+expect page none
+press card-IDEA-2
+until button send
+press words
+keys For birthdays
+press send
+until button decide
+expect page WISH
+keep page
+key escape
+expect page none
+# Done shows the newest first, and RECEIPT may be under "… more": it opens as ⌘P opens it.
+feature RECEIPT
+until button send
+press words
+keys Show what they paid for
+press send
+expect button reopen
 keep page
 key escape
 expect page none

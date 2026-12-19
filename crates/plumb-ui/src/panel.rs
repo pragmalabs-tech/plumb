@@ -5,8 +5,8 @@ use std::rc::Rc;
 
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    App, ClickEvent, FontWeight, InteractiveElement, IntoElement, ParentElement, RenderOnce,
-    SharedString, StatefulInteractiveElement, Styled, Window, div, px,
+    AnyElement, App, ClickEvent, FontWeight, InteractiveElement, IntoElement, ParentElement,
+    RenderOnce, SharedString, StatefulInteractiveElement, Styled, Window, div, px,
 };
 
 use crate::pill::Pill;
@@ -24,6 +24,8 @@ pub struct PanelHead {
     on_file: Option<OnClick>,
     on_source: Option<OnClick>,
     on_close: Option<OnClick>,
+    source_mark: Option<AnyElement>,
+    file_mark: Option<AnyElement>,
 }
 
 impl PanelHead {
@@ -42,6 +44,8 @@ impl PanelHead {
             on_file: None,
             on_source: None,
             on_close: None,
+            source_mark: None,
+            file_mark: None,
         }
     }
 
@@ -62,6 +66,18 @@ impl PanelHead {
         self
     }
 
+    /// Drawn over the Source button, so that the app can find it there.
+    pub fn source_mark(mut self, mark: Option<AnyElement>) -> Self {
+        self.source_mark = mark;
+        self
+    }
+
+    /// Drawn over the file's name, when it's a link.
+    pub fn file_mark(mut self, mark: Option<AnyElement>) -> Self {
+        self.file_mark = mark;
+        self
+    }
+
     pub fn on_close(mut self, f: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
         self.on_close = Some(Rc::new(f));
         self
@@ -76,7 +92,7 @@ impl RenderOnce for PanelHead {
             .flex()
             .flex_none()
             .flex_col()
-            .gap(px(6.))
+            .gap(px(4.))
             .child(
                 div()
                     .flex()
@@ -85,7 +101,7 @@ impl RenderOnce for PanelHead {
                     .child(
                         mono()
                             .truncate()
-                            .text_size(px(13.))
+                            .text_size(px(font::MONO_SIZE))
                             .text_color(t.hue(self.hue).1)
                             .child(self.id),
                     )
@@ -100,7 +116,6 @@ impl RenderOnce for PanelHead {
                                 .child(
                                     Button::new("panel-close", "✕")
                                         .ghost()
-                                        .tall(34.)
                                         .on_click(move |e, w, cx| f(e, w, cx)),
                                 ),
                         )
@@ -109,8 +124,8 @@ impl RenderOnce for PanelHead {
             .child(
                 div()
                     .font_family(t.prose_font.clone())
-                    .text_size(px(26.))
-                    .line_height(px(33.))
+                    .text_size(px(16.))
+                    .line_height(px(22.))
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(self.title),
             )
@@ -129,6 +144,8 @@ impl RenderOnce for PanelHead {
                                     div()
                                         .id("panel-file")
                                         .debug_selector(|| "panel-file".into())
+                                        .relative()
+                                        .children(self.file_mark)
                                         .cursor_pointer()
                                         .hover(|s| s.underline())
                                         .on_click(move |e, w, cx| f(e, w, cx))
@@ -141,7 +158,9 @@ impl RenderOnce for PanelHead {
                         d.child(
                             div()
                                 .debug_selector(|| "panel-source".into())
+                                .relative()
                                 .flex_none()
+                                .children(self.source_mark)
                                 .child(
                                     Button::new("panel-source", "Source")
                                         .kind(ButtonKind::Outline)

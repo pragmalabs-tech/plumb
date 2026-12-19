@@ -14,6 +14,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use gpui_kit::component::input::{InputEvent, Textarea, TextareaState};
+use gpui_kit::component::{Sizable as _, Size};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use plumb_core::Graph;
@@ -25,6 +26,7 @@ use plumb_run::crew::Doing;
 use plumb_run::shape::{self, Agreeing, Talk};
 use plumb_run::{Hold, Phase, Proven, Question, Run, State, Store, git};
 use plumb_ui::page::{ask_box, fact, outcome, part_head};
+use plumb_ui::tokens::size;
 use plumb_ui::{
     Button, ButtonKind, Check, Choice, Look, PanelHead, RichText, TextBase, Went, mono, theme,
 };
@@ -43,6 +45,9 @@ const STEPS: usize = 6;
 const STEP_W: f32 = 52.;
 const RESULT_W: f32 = 70.;
 const PICTURE_H: f32 = 180.;
+/// A line in the field for your words: with 2 px above and below it and its border, it's as
+/// high as a button.
+const LINE_H: f32 = 18.;
 
 pub fn width(wide: f32) -> f32 {
     (wide * SHARE).clamp(WIDTH.0, WIDTH.1)
@@ -58,13 +63,13 @@ pub fn panel(wide: f32, page: AnyElement, cx: &App) -> Div {
         .flex()
         .flex_col()
         .overflow_hidden()
-        .pt(px(18.))
-        .px(px(26.))
-        .gap(px(18.))
+        .pt(px(14.))
+        .px(px(20.))
+        .gap(px(14.))
         .bg(t.bg_panel)
         .border_l_1()
         .border_color(t.border)
-        .text_size(px(14.))
+        .text_size(px(13.))
         .relative()
         .children(spot(|| "panel".into()))
         .child(page)
@@ -423,19 +428,21 @@ impl Plumb {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let t = theme(cx).clone();
-        // As high as the buttons beside it.
-        let high = if hint == talk::MESSAGE { 42. } else { 40. };
         let show = |input: &Entity<TextareaState>| {
             let name = || "words".to_owned();
             let field = div().debug_selector(name).relative().flex_1().min_w_0();
             field
                 .children(spot(|| "words".into()))
                 .child(
+                    // As high as the buttons beside it while it has one line (LOOK-2).
+                    // The small size has 2 px above and below the line, and 8 at its sides.
                     Textarea::new(input)
-                        .text_size(px(14.))
-                        .min_h(px(high))
-                        // With the 10 it has inside.
-                        .px(px(4.))
+                        .with_size(Size::Small)
+                        .text_size(px(12.))
+                        .line_height(px(LINE_H))
+                        .min_h(px(size::BUTTON_HEIGHT))
+                        // With the 8 it has inside.
+                        .px(px(6.))
                         .bg(t.bg_editor)
                         .border_color(t.border_field),
                 )
@@ -642,11 +649,6 @@ impl Plumb {
                 .child(
                     Button::new(id, label)
                         .kind(kind)
-                        .tall(match id {
-                            "stop" | "close-change" => 38.,
-                            "send" => 42.,
-                            _ => 40.,
-                        })
                         .disabled(!can)
                         .on_click(cx.listener(move |this, _, w, cx| f(this, w, cx))),
                 ),
@@ -679,6 +681,8 @@ impl Plumb {
             .pill(label, tone)
             .on_file(cx.listener(|this, _, w, cx| this.page_file(w, cx)))
             .on_source(cx.listener(|this, _, w, cx| this.page_source(w, cx)))
+            .source_mark(spot(|| "page-source".into()))
+            .file_mark(spot(|| "page-file".into()))
             .on_close(cx.listener(|this, _, w, cx| {
                 this.close_page(cx);
                 this.focus_view(w, cx);
@@ -754,7 +758,7 @@ impl Plumb {
             .min_h_0()
             .flex()
             .flex_col()
-            .gap(px(18.))
+            .gap(px(14.))
             .line_height(relative(1.5))
             .relative()
             .children(spot(|| format!("page-{id}")))
@@ -1222,7 +1226,7 @@ impl Plumb {
                 .gap(px(2.))
                 .child(
                     mono(r.spec.clone(), cx)
-                        .text_size(px(12.5))
+                        .text_size(px(12.))
                         .text_color(t.text_quiet),
                 )
                 .children(judged)
@@ -1412,7 +1416,7 @@ impl Plumb {
         let heading = |text: String| {
             div()
                 .mt(px(8.))
-                .text_size(px(18.))
+                .text_size(px(15.))
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(t.text_strong)
                 .child(text)
@@ -1478,8 +1482,8 @@ impl Plumb {
             .border_t_1()
             .border_color(t.border)
             .font_family(t.prose_font.clone())
-            .text_size(px(16.))
-            .line_height(relative(1.55))
+            .text_size(px(15.))
+            .line_height(relative(1.5))
             .children(out)
             .into_any_element()
     }
@@ -1569,7 +1573,7 @@ fn recommendation(text: String, cx: &App) -> Div {
         ..Default::default()
     }];
     let t = theme(cx);
-    let mut base = TextBase::ui(cx).size(14.);
+    let mut base = TextBase::ui(cx).size(13.);
     base.line_height = 1.5;
     let rich = RichText::new("recommendation", format!("{label} {text}"), spans, base);
     div().child(rich.colors(vec![(0..label.len(), t.link)]))
