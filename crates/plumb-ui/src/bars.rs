@@ -1,4 +1,4 @@
-//! The 59 px top bar and the 24 px status bar.
+//! The 36 px top bar and the 24 px status bar.
 
 use gpui_kit::{
     App, Div, InteractiveElement, IntoElement, MouseButton, ParentElement, Styled, div, px,
@@ -27,14 +27,14 @@ pub fn title_bar(cx: &App) -> Div {
         .flex()
         .flex_none()
         .items_center()
-        .gap(px(18.))
+        .gap(px(12.))
         .h(px(size::TITLE_BAR))
         .pl(px(78.))
-        .pr(px(20.))
+        .pr(px(10.))
         .bg(t.bg_chrome)
         .border_b_1()
         .border_color(t.border)
-        .text_size(px(14.))
+        .text_size(px(13.))
         .text_color(t.text)
 }
 

@@ -13,7 +13,7 @@ The HTML of the four v1 screens (Read, Source, Tree, Issues) lives with Plumb's 
 
 ## The factory's screens
 
-`factory/` has the design the owner agreed for Project, Board, a feature's page, Agents and the top bar: a PNG for the look, and an HTML with the exact sizes and colours. **For these screens it wins over everything else in this file**, also over the tokens, sizes and older screens below. What a control does is still in `docs/v1-scope.md` and the specs.
+`factory/` has the design the owner agreed for Project, Board, a feature's page, Agents and the top bar: a PNG for the look, and an HTML beside it. **For these screens the pictures set the parts and where they go**, over the older screens below. Their sizes are no longer theirs: the pictures were drawn larger than the first Plumb, like a web page, and these screens keep the first Plumb's sizes (LOOK-2), from the Sizes and Type tables below, with the colours of the tokens. What a control does is still in `docs/v1-scope.md` and the specs.
 
 | File | What it shows |
 |---|---|
@@ -45,6 +45,8 @@ The shop in them is made up. Show what the files and runs say, and leave out wha
 
 | In the design | In Plumb | Why |
 |---|---|---|
+| 59 px high, with 38 px buttons and a 38 px field, 14 px words, bold on the views and the count | 36 px high, with 24 px buttons and a 24 px field, 12 px words of normal weight; the repo's name 13 px | LOOK-2: the look of the first Plumb |
+| "8 need you" is a filled orange button | Orange words on a dark tag, as high as the buttons | LOOK-2: it calls you without shouting. A tag in the colours of an issue |
 | It begins at the left edge | 78 px are free there | The Mac's three buttons are in it |
 | "Plumb" at the left | The repo's name | It's the repo that is open |
 | "Since you left" is always there | Only when something changed | DESK-5: it doesn't show when nothing changed |
@@ -63,6 +65,7 @@ The shop in them is made up. Show what the files and runs say, and leave out wha
 | A sentence about what each agent did, with other IDs as links | What the feature is at now, with a question or the Master's reason in full. Only the feature at the start is a link | That is what the runs and the files say |
 | "1 of 2 specs passed" | "is being checked." | A check's result is known when all of them have run |
 | Finished, Moving, and what waits | Also On hold, when the Master held something or it waits for another thing than before | It changed too (DESK-5) |
+| The title 26 px, the parts' names 18 px, the lines 16 px | The head of a feature's page: a 16 px title and a 24 px close button. The parts' names 15 px and the lines 15 px, as the file's text on that page | It's in the place of a feature's page, with its sizes (LOOK-2) |
 
 ### Where Project differs
 
@@ -81,7 +84,11 @@ The shop in them is made up. Show what the files and runs say, and leave out wha
 | − and + | Also Fit | It shows all of it again (`docs/v1-scope.md`) |
 | With a feature chosen, the rest stays as bright | What it isn't joined to steps back | The lines are PROJECT-3's |
 | With a feature chosen, the lines don't change | Only its own lines show, with arrows to what is needed, on both sides | PROJECT-3 |
+| Names in a box 14 px, a spec's line 12.5, the headings 14 | 13 px, a spec's line 12, the headings 13 | LOOK-2: text is 12–13 px |
+| A mission's and the vision's name in the serif, about 15 px | The same, 15 px | It's a sentence, read as prose, which is 15–16 px (Type, below). At 13 the serif reads smaller than the names beside it |
+| −, + and Fit are 34 px | 24 px buttons; − and + are square | LOOK-2 |
 | A page's title is 26 px, and its close button 34 px | 16 px and 24 px | A goal's and the vision's page have the head of a feature's page, which has the first Plumb's sizes (LOOK-2) |
+| A goal's list: a 38 px field, 32 px stage buttons, a 16 px heading | 24 px for both, a 13 px heading | LOOK-2 |
 | A goal's page has its number and its text | Only its name, its file and its list | No spec asks for the rest yet. The list is PROJECT-4's |
 | The vision's page has all its text, and a box to discuss it | Its missions in order, and its sentence | SHAPE discusses ideas and features, and no spec asks for the rest yet |
 | Missions move only on the vision's page | Also on a mission, with the mouse on it or when it's chosen | It was there first, and works with ⌥↑ and ⌥↓ |
@@ -99,6 +106,7 @@ The shop in them is made up. Show what the files and runs say, and leave out wha
 | The Master's line names every hold | Two, and how many more | The line stays short. Each card has its reason |
 | The whole board scrolls | Each column scrolls under its heading | Whose turn it is stays in view |
 | "… 3 more" opens nothing that is drawn | It shows the whole column, and then reads "Show fewer" | `docs/v1-scope.md` |
+| A card's words 13.5 px, its last line 12.5; a heading 14 px; the Master's line 14 px | 13 px, its last line 12; a heading 13 px; the Master's line 13 px | LOOK-2: text is 12–13 px |
 
 ### Where a feature's page differs
 
@@ -115,7 +123,6 @@ The pictures set the page's parts and where they go. Its sizes are the first Plu
 | Purpose, Goal and Specs, from the file, 16 px with 18 px headings | 15 px, headings bold | It's the file as written, in the size of Read's prose (Type, below) |
 | Close is 34 px square | A 24 px button | LOOK-2 |
 | Answers, ticks and boxes with room inside | Less room: 6 px above and below an answer, 10 to 12 px inside a box | They stay as high as the buttons around them |
-| The top bar is 59 px, with 38 px buttons | The same as on Board and Project, until LOOK-2 is built | The top bar is LOOK-2's and DESK's, and LOOK-2 needs this page first |
 
 | In the design | In Plumb | Why |
 |---|---|---|
@@ -189,6 +196,7 @@ The large frame of `page-discuss` is the Shaper's question. Under it are two pag
 | "Must never" is one sentence | One line for each thing | AGENTS-1 lists them all |
 | A row in Working on opens its page | It does nothing | PAGE-1 opens it from Project, Board and ⌘P |
 | The Master: "Can run. Everything it needs is done." | "Can run.", with its place in the queue, and for a hold the reason on its card | The board and this page say the same |
+| The agent's name 28 px; text 14 to 15 px; Model a 38 px field with 14 px words | The name 16 px in the serif, as a page's title; text 13 px, a part's name 13 px bold; Model and Time limit 24 px fields with 12 px words | LOOK-2: the look of the first Plumb |
 
 ## Screens
 
@@ -264,10 +272,12 @@ Each kind of thing has its own colour, for its box, its ID and its heading:
 
 | Element | Size |
 |---|---|
-| Top bar | 59 px |
+| Top bar | 36 px, also on the factory's screens (LOOK-2) |
 | Tab strip and dock header | 32 px |
 | Status bar | 24 px |
 | Project panel | 240 px |
 | Dock | 300 px to half the window, resizable |
-| Buttons | 24 px high, 4 px radius |
+| Buttons | 24 px high, 4 px radius, 12 px words of normal weight, on every screen (LOOK-2) |
+| Fields and choices | As high as a button, 12 px words |
+| What needs you | Orange words (`warn`) on a dark tag (`#3A2618`), as high as a button. Never a filled button |
 | Pills | 9 px radius |

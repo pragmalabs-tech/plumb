@@ -520,9 +520,7 @@ impl Render for Gallery {
                             ask_box, before_and_now, fact, outcome, part_head, point,
                         };
                         use plumb_ui::{Choice, Went};
-                        let button = |id: &'static str, label: &'static str| {
-                            Button::new(id, label).tall(40.)
-                        };
+                        let button = |id: &'static str, label: &'static str| Button::new(id, label);
                         let outline = plumb_ui::ButtonKind::Outline;
                         div()
                             .flex()
@@ -578,18 +576,16 @@ impl Render for Gallery {
                                 .child(Pill::new("Checking", Tone::Busy).strong())
                                 .child(Pill::new("Idea", Tone::Rest).strong())
                                 .child(Pill::new("Done", Tone::Good).strong())
-                                .child(Button::new("tall-sign", "+").tall(34.))
-                                .child(Button::new("tall-send", "Send").tall(42.))
+                                .child(Button::new("sign", "+"))
+                                .child(Button::new("send", "Send"))
                                 .child(
-                                    Button::new("tall-on", "All")
+                                    Button::new("only-on", "All")
                                         .kind(plumb_ui::ButtonKind::Outline)
-                                        .tall(32.)
                                         .on(true),
                                 )
                                 .child(
-                                    Button::new("tall-off", "Done 11")
-                                        .kind(plumb_ui::ButtonKind::Outline)
-                                        .tall(32.),
+                                    Button::new("only-off", "Done 11")
+                                        .kind(plumb_ui::ButtonKind::Outline),
                                 ),
                         ),
                     )

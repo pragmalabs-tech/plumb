@@ -1,16 +1,17 @@
-//! A button with a 4 px radius, 24 px high unless it's `tall`.
+//! A button with a 4 px radius, 24 px high with 12 px words of normal weight, as in the first
+//! Plumb (LOOK-2). One with a single sign is square.
 
 use std::rc::Rc;
 
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    App, ClickEvent, ElementId, FontWeight, InteractiveElement, IntoElement, ParentElement,
+    App, ClickEvent, ElementId, FontWeight, Hsla, InteractiveElement, IntoElement, ParentElement,
     RenderOnce, SharedString, StatefulInteractiveElement, Styled, Window, div, px,
 };
 
 use crate::OnClick;
-use crate::theme::theme;
-use crate::tokens::size;
+use crate::theme::{Theme, theme};
+use crate::tokens::{Tone, size};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum ButtonKind {
@@ -23,13 +24,55 @@ pub enum ButtonKind {
     Call,
 }
 
+/// The size of a button's words, the same on every screen (LOOK-2).
+pub const TEXT_SIZE: f32 = 12.;
+/// Their weight: no button is bold, not even the one to press first.
+pub const WEIGHT: FontWeight = FontWeight::NORMAL;
+
+/// What a button is painted with.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Colors {
+    pub bg: Hsla,
+    pub fg: Hsla,
+    pub border: Hsla,
+    pub hover: Hsla,
+}
+
+/// A button's colours, from its kind, whether it's in the top bar, and whether it's on.
+pub fn colors(kind: ButtonKind, bar: bool, on: bool, t: &Theme) -> Colors {
+    let none = gpui_kit::transparent_black();
+    let (bg, fg, border, hover) = match kind {
+        ButtonKind::Primary => (t.accent, t.bg_app, t.accent, t.link),
+        ButtonKind::Default => (t.bg_chrome, t.text, t.border_strong, t.bg_hover_row),
+        ButtonKind::Outline => (none, t.text, t.border_strong, t.bg_hover_row),
+        // Orange words on a dark tag, not a filled button (LOOK-2).
+        ButtonKind::Call => {
+            let (tag, words) = t.tone(Tone::Warn);
+            (tag, words, tag, t.bg_hover_row)
+        }
+        ButtonKind::Ghost if bar => (
+            none,
+            if on { t.text_strong } else { t.text_soft },
+            none,
+            t.bg_hover_row,
+        ),
+        ButtonKind::Ghost => (none, t.text_muted, none, t.bg_hover_row),
+    };
+    let bg = if on { t.bg_on } else { bg };
+    Colors {
+        bg,
+        fg,
+        border,
+        hover,
+    }
+}
+
 #[derive(IntoElement)]
 pub struct Button {
     id: ElementId,
     label: SharedString,
     kind: ButtonKind,
     keys: Option<SharedString>,
-    height: Option<f32>,
     bar: bool,
     on: bool,
     disabled: bool,
@@ -43,7 +86,6 @@ impl Button {
             label: label.into(),
             kind: ButtonKind::Default,
             keys: None,
-            height: None,
             bar: false,
             on: false,
             disabled: false,
@@ -70,17 +112,11 @@ impl Button {
         self
     }
 
-    /// A taller button with larger text, as in the factory's screens (`design/factory/`). One
-    /// with a single sign is square.
-    pub fn tall(mut self, height: f32) -> Self {
-        self.height = Some(height);
-        self
-    }
-
-    /// One of the top bar's buttons, as `design/factory/board.html` has them: 38 px high.
+    /// One of the top bar's buttons. A ghost one has lighter words there, and brighter ones when
+    /// it's on.
     pub fn bar(mut self) -> Self {
         self.bar = true;
-        self.tall(38.)
+        self
     }
 
     /// It's the one that is picked.
@@ -103,58 +139,21 @@ impl Button {
 impl RenderOnce for Button {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let t = theme(cx);
-        let (bg, fg, border, hover) = match self.kind {
-            ButtonKind::Primary => (t.accent, t.bg_app, t.accent, t.link),
-            ButtonKind::Default => (t.bg_chrome, t.text, t.border_strong, t.bg_hover_row),
-            ButtonKind::Outline => (
-                gpui_kit::transparent_black(),
-                t.text,
-                t.border_strong,
-                t.bg_hover_row,
-            ),
-            ButtonKind::Call => (t.warn, t.bg_app, t.warn, t.warn_text),
-            ButtonKind::Ghost if self.bar => (
-                gpui_kit::transparent_black(),
-                if self.on { t.text_strong } else { t.text_soft },
-                gpui_kit::transparent_black(),
-                t.bg_hover_row,
-            ),
-            ButtonKind::Ghost => (
-                gpui_kit::transparent_black(),
-                t.text_muted,
-                gpui_kit::transparent_black(),
-                t.bg_hover_row,
-            ),
-        };
-        let bg = if self.on { t.bg_on } else { bg };
+        let Colors {
+            bg,
+            fg,
+            border,
+            hover,
+        } = colors(self.kind, self.bar, self.on, t);
         let faint = t.text_faint;
-        // The buttons of a page have larger words, and a clearer border than those of the top bar.
-        let large = self.height.is_some_and(|h| h >= 38.);
-        let border = if large && !self.bar && self.kind == ButtonKind::Outline {
-            t.border_field
-        } else {
-            border
-        };
-        // There it's filled, and lighter than the page it's on.
-        let bg = if large && self.kind == ButtonKind::Default && !self.on {
-            t.border
-        } else {
-            bg
-        };
-        let primary = matches!(self.kind, ButtonKind::Primary | ButtonKind::Call);
-        let (pad, weight) = match self.kind {
-            ButtonKind::Outline if self.bar => (12., FontWeight::NORMAL),
-            ButtonKind::Ghost | ButtonKind::Call if self.bar => (14., FontWeight::MEDIUM),
-            _ if primary => (20., FontWeight::SEMIBOLD),
-            _ => (16., FontWeight::MEDIUM),
-        };
-        let weight = if primary {
-            FontWeight::SEMIBOLD
-        } else {
-            weight
-        };
         let sign = self.label.chars().count() == 1;
+        // So that a test can find it: `button-` and its name.
+        let name = match &self.id {
+            ElementId::Name(n) => format!("button-{n}"),
+            _ => "button".into(),
+        };
         let mut b = div()
+            .debug_selector(move || name)
             .id(self.id)
             .flex_none()
             .h(px(size::BUTTON_HEIGHT))
@@ -167,14 +166,10 @@ impl RenderOnce for Button {
             .border_color(border)
             .bg(bg)
             .text_color(fg)
-            .text_size(px(12.))
-            .when_some(self.height, |d, h| {
-                d.h(px(h))
-                    .text_size(px(if sign { 16. } else { 13. }))
-                    .when(sign, |d| d.w(px(h)).px_0().justify_center())
-            })
-            .when(large, |d| {
-                d.text_size(px(14.)).px(px(pad)).font_weight(weight)
+            .text_size(px(TEXT_SIZE))
+            .font_weight(WEIGHT)
+            .when(sign, |d| {
+                d.w(px(size::BUTTON_HEIGHT)).px_0().justify_center()
             })
             .child(self.label)
             .when_some(self.keys, |d, k| {
@@ -197,5 +192,31 @@ impl RenderOnce for Button {
             }
         }
         b
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::theme::c;
+    use crate::tokens::color;
+
+    /// LOOK-2: the count of what needs you is orange words on a dark tag, not a filled button.
+    #[test]
+    fn what_needs_you_is_orange_on_a_dark_tag() {
+        let t = Theme::dark(&[]);
+        let call = colors(ButtonKind::Call, true, false, &t);
+        assert_eq!(call.fg, c(color::WARN));
+        assert_eq!(call.bg, c(Tone::Warn.colors().0));
+        assert!(call.bg.l < 0.2, "the tag is dark: {:?}", call.bg);
+        assert_ne!(call.bg, call.fg);
+    }
+
+    /// LOOK-2: every button has 12 px words of normal weight.
+    #[test]
+    fn words_are_12_px_and_not_bold() {
+        assert_eq!(TEXT_SIZE, 12.);
+        assert_eq!(WEIGHT, FontWeight::NORMAL);
+        assert_eq!(size::BUTTON_HEIGHT, 24.);
     }
 }

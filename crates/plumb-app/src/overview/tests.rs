@@ -145,7 +145,7 @@ fn project_matches_the_model(cx: &mut TestAppContext) {
         // wide. Cut off after two lines, MISSION-CALM has too little.
         let size = match n.data {
             NodeData::Vision(_) | NodeData::Mission(_) => 15.,
-            _ => 14.,
+            _ => 13.,
         };
         let letters = px(name.chars().count() as f32 * size * 0.6 * z);
         let lines = (inside.size.height / px(22. * z)).round();

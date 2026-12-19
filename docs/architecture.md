@@ -203,7 +203,7 @@ A small design system. It takes plain data and callbacks, so any GPUI app could 
 | `text` | `caption()`, `mono()`, `prose()` text styles; `dotted_link()`, an ID that opens what it names | everything |
 | `pill` | `Pill { tone }`, tones `idea/agreed/built/live/neutral/warn`, and `call/busy/rest/good` for whose turn it is; `strong` for the factory's screens; `legend` is a dot with words | status pills, inlays, tree, hover |
 | `id_label` | mono ID in the `id` colour | everywhere an ID shows |
-| `button` | 24 px button, 4 px radius, `Primary/Default/Ghost/Outline`; `tall` for the factory's screens, with larger words from 38 px | hover card, Fix tab, chips, a feature's page |
+| `button` | 24 px button, 4 px radius, 12 px words of normal weight, `Primary/Default/Ghost/Outline/Call`; `Call` is orange words on a dark tag; one sign makes it square (LOOK-2) | hover card, Fix tab, chips, a feature's page |
 | `segmented` | `Rendered | Source`, and a design's states and widths | breadcrumb |
 | `tab_strip` | 32 px tabs with close and an active underline | main tabs, dock tabs, terminal tabs |
 | `row` | list and tree rows: selected, hover, 2 px accent bar, trailing badge | project panel, issues, links tab |
@@ -219,7 +219,7 @@ A small design system. It takes plain data and callbacks, so any GPUI app could 
 | `board` | a column with who has it, its cards, which can be chosen, the line over them, and one piece of work as wide as a page | Board, Agents |
 | `chip` | removable chip | Fix tab context, terminal context chip |
 | `split` | resizable panels with min/max (dock 300 px to half the window) | shell |
-| `bars` | 59 px top bar and 24 px status bar layouts | shell |
+| `bars` | 36 px top bar and 24 px status bar layouts | shell |
 
 Rules for this crate:
 

@@ -12,7 +12,10 @@ use gpui_kit::{
 use crate::OnRightClick;
 use crate::theme::theme;
 
-const HEIGHT: f32 = 38.;
+use crate::tokens::size;
+
+/// As high as a button (LOOK-2).
+const HEIGHT: f32 = size::BUTTON_HEIGHT;
 
 #[derive(IntoElement)]
 pub struct Select {
@@ -51,16 +54,16 @@ impl RenderOnce for Select {
             .debug_selector(move || name)
             .relative()
             .h(px(HEIGHT))
-            .min_w(px(109.))
-            .px(px(14.))
+            .min_w(px(90.))
+            .px(px(8.))
             .flex()
             .items_center()
-            .gap(px(14.))
+            .gap(px(10.))
             .border_1()
             .border_color(t.border_field)
             .rounded(px(4.))
             .bg(t.bg_chrome)
-            .text_size(px(14.))
+            .text_size(px(12.))
             .text_color(t.text)
             .cursor_pointer()
             .hover(move |s| s.bg(hover))
@@ -78,7 +81,7 @@ impl RenderOnce for Select {
                     .whitespace_nowrap()
                     .child(self.value),
             )
-            .child(div().text_size(px(16.)).pb(px(6.)).child("⌄"));
+            .child(div().text_size(px(12.)).pb(px(4.)).child("⌄"));
         if let Some(f) = self.on_open {
             field = field.on_click(move |_, w, cx| f(under.get() + point(px(0.), px(4.)), w, cx));
         }
@@ -87,7 +90,7 @@ impl RenderOnce for Select {
             .flex_none()
             .flex_col()
             .gap(px(4.))
-            .text_size(px(13.))
+            .text_size(px(12.))
             .text_color(t.text_soft)
             .child(self.label)
             .child(field)
