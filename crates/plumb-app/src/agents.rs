@@ -195,8 +195,8 @@ impl Plumb {
                 share(3., 560.)
                     .id("agent-page")
                     .overflow_y_scroll()
-                    .pt(px(26.))
-                    .px(px(36.))
+                    .pt(px(20.))
+                    .px(px(28.))
                     .pb(px(40.))
                     .child(self.agent_page(&crew, cx)),
             )
@@ -256,7 +256,7 @@ impl Plumb {
             .px(px(12.))
             .py(px(10.))
             .rounded(px(4.))
-            .text_size(px(14.))
+            .text_size(px(13.))
             .line_height(relative(1.45))
             .cursor_pointer()
             .map(|d| {
@@ -279,7 +279,7 @@ impl Plumb {
                     .child(
                         div()
                             .debug_selector(move || shown)
-                            .text_size(px(13.))
+                            .text_size(px(12.))
                             .text_color(t.text_soft)
                             .truncate()
                             .child(says),
@@ -363,8 +363,8 @@ impl Plumb {
             .max_w(px(820.))
             .flex()
             .flex_col()
-            .gap(px(28.))
-            .text_size(px(14.))
+            .gap(px(22.))
+            .text_size(px(13.))
             .line_height(relative(1.5))
             .child(self.agent_head(a, crew, cx))
             .children(wrong.map(|e| div().text_color(t.warn).child(e.clone())))
@@ -438,8 +438,8 @@ impl Plumb {
                     .child(
                         div()
                             .font_family(t.prose_font.clone())
-                            .text_size(px(28.))
-                            .line_height(px(35.))
+                            .text_size(px(16.))
+                            .line_height(px(22.))
                             .font_weight(FontWeight::SEMIBOLD)
                             .child(crew::title(&a.job)),
                     )
@@ -536,7 +536,7 @@ impl Plumb {
 fn heading(text: &str) -> Div {
     div()
         .flex_none()
-        .text_size(px(15.))
+        .text_size(px(13.))
         .font_weight(FontWeight::SEMIBOLD)
         .child(text.to_owned())
 }
@@ -683,9 +683,9 @@ mod tests {
         assert!(shows(cx, "agent-builder: CART"));
         assert!(shows(cx, "agent-validator: Free"));
         click(cx, "agent-builder");
-        // As tall as in the design (LOOK-1).
+        // Two lines of 13 px words, with room around them (LOOK-2).
         let row = at(cx, "work-CART: Asks you · 2 min").unwrap();
-        assert!((row.size.height - px(57.)).abs() < px(1.), "{row:?}");
+        assert!((row.size.height - px(55.)).abs() < px(1.), "{row:?}");
         click(cx, "agent-validator");
         assert!(!shows(cx, "work-CART: Asks you · 2 min"));
 

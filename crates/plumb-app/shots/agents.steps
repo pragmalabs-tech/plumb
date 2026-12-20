@@ -1,3 +1,4 @@
-# The agents, and the Builder's page: what it has in hand and what it may use (AGENTS-1, LOOK-1).
+# The agents, and the Builder's page: what it has in hand and what it may use (AGENTS-1, LOOK-1),
+# with the first Plumb's sizes: 24 px buttons and fields, 12–13 px text (LOOK-2).
 view agents
 wait 1500

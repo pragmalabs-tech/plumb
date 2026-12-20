@@ -1,3 +1,4 @@
 # The shop's board: a build at work, a question, a hold, and a long column (BOARD-1, BOARD-2).
+# The parts and places of `design/factory/board.png`, with the first Plumb's sizes (LOOK-1, LOOK-2).
 view board
 wait 1500

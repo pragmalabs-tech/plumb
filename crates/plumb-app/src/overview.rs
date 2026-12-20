@@ -10,6 +10,7 @@ mod whole;
 use std::rc::Rc;
 
 use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::{Sizable as _, Size};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use plumb_core::model::{Id, Stage};
@@ -814,7 +815,7 @@ impl Plumb {
                     .w_full()
                     .h(px(HEADS_H * z))
                     .bg(t.bg_editor)
-                    .text_size(px(14. * z))
+                    .text_size(px(13. * z))
                     .line_height(px(21. * z))
                     .font_weight(FontWeight::SEMIBOLD)
                     .children(heads)
@@ -867,7 +868,7 @@ impl Plumb {
                     .items_center()
                     .justify_center()
                     .rounded(px(3.))
-                    .text_size(px(14. * z))
+                    .text_size(px(13. * z))
                     .text_color(t.text)
                     .cursor_pointer()
                     .hover(|s| s.bg(t.bg_on))
@@ -902,7 +903,7 @@ impl Plumb {
             }
             _ => div().child("Lines on the right: what is still waiting for what"),
         };
-        let button = |id: &'static str, label: &'static str| Button::new(id, label).tall(34.);
+        let button = |id: &'static str, label: &'static str| Button::new(id, label);
         let one_line = o.header_h == HEADER_H.0;
         let says = div()
             .debug_selector(|| "legend-says".into())
@@ -997,7 +998,6 @@ impl Plumb {
                     div().debug_selector(move || says).flex_none().child(
                         Button::new(ElementId::Name(name.into()), sign)
                             .kind(ButtonKind::Outline)
-                            .tall(36.)
                             .disabled(if up { i == 0 } else { i == last })
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.overview.take_focus = true;
@@ -1011,7 +1011,7 @@ impl Plumb {
                     .flex_none()
                     .items_center()
                     .gap(px(10.))
-                    .min_h(px(48.))
+                    .min_h(px(36.))
                     .py(px(5.))
                     .border_t_1()
                     .border_color(t.border)
@@ -1037,7 +1037,7 @@ impl Plumb {
                 .overflow_y_scroll()
                 .flex()
                 .flex_col()
-                .gap(px(18.))
+                .gap(px(14.))
                 .pb(px(26.))
                 .child(
                     PanelHead::new("VISION", VISION, v.title.clone(), self.file_of(&v.id, cx))
@@ -1067,10 +1067,10 @@ impl Plumb {
                         .flex_none()
                         .border_t_1()
                         .border_color(t.border)
-                        .pt(px(22.))
+                        .pt(px(14.))
                         .font_family(t.prose_font.clone())
-                        .text_size(px(16.))
-                        .line_height(px(25.))
+                        .text_size(px(15.))
+                        .line_height(px(22.))
                         .text_color(t.text_soft)
                         .child(v.says.clone()),
                 )
@@ -1100,7 +1100,6 @@ impl Plumb {
                         .child(
                             Button::new(ElementId::Name(format!("only-{name}").into()), label)
                                 .kind(ButtonKind::Outline)
-                                .tall(32.)
                                 .on(s == picked)
                                 .on_click(cx.listener(move |this, _, w, cx| {
                                     if let Some(l) = &mut this.overview.list {
@@ -1193,7 +1192,7 @@ impl Plumb {
                 .min_h_0()
                 .flex()
                 .flex_col()
-                .gap(px(18.))
+                .gap(px(14.))
                 .capture_key_down(cx.listener(|this, e, _, cx| this.list_key(e, cx)))
                 .child(
                     PanelHead::new(id, GOAL, goal.title.clone(), file)
@@ -1208,7 +1207,13 @@ impl Plumb {
                         .flex_col()
                         .gap(px(8.))
                         .child(subhead(count))
-                        .child(Styled::h(Input::new(&l.input), px(38.)).flex_none())
+                        .child(
+                            // As high as the buttons under it (LOOK-2).
+                            Input::new(&l.input)
+                                .with_size(Size::Small)
+                                .text_size(px(12.))
+                                .flex_none(),
+                        )
                         .child(
                             div()
                                 .flex()
@@ -1230,7 +1235,7 @@ impl Plumb {
 fn subhead(text: impl Into<SharedString>) -> Div {
     div()
         .flex_none()
-        .text_size(px(16.))
+        .text_size(px(13.))
         .font_weight(FontWeight::SEMIBOLD)
         .child(text.into())
 }

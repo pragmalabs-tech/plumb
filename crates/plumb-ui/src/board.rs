@@ -89,7 +89,7 @@ impl RenderOnce for Card {
             .border_1()
             .border_color(border)
             .rounded(px(size::BUTTON_RADIUS))
-            .text_size(px(13.5))
+            .text_size(px(13.))
             .line_height(relative(1.4))
             .child(mono(self.id.clone(), cx).text_color(t.hue(self.hue).1))
             .child(
@@ -102,7 +102,7 @@ impl RenderOnce for Card {
                 div()
                     // With its words, so a test can tell that they are shown.
                     .debug_selector(move || format!("{}: {says}", self.id))
-                    .text_size(px(12.5))
+                    .text_size(px(12.))
                     .text_color(if self.call { t.warn_text } else { t.text_aside })
                     .child(self.says),
             )
@@ -185,13 +185,13 @@ impl RenderOnce for Column {
                     .child(
                         div()
                             .debug_selector(move || count)
-                            .text_size(px(14.))
+                            .text_size(px(13.))
                             .font_weight(FontWeight::SEMIBOLD)
                             .child(format!("{} {}", self.label, self.count)),
                     )
                     .child(
                         div()
-                            .text_size(px(12.5))
+                            .text_size(px(12.))
                             .text_color(t.text_quiet)
                             .truncate()
                             .child(self.who),
@@ -213,7 +213,7 @@ impl RenderOnce for Column {
                                 .id(ElementId::Name(more_name.clone().into()))
                                 .debug_selector(move || more_name)
                                 .flex_none()
-                                .min_h(px(40.))
+                                .min_h(px(32.))
                                 .px(px(10.))
                                 .flex()
                                 .items_center()
@@ -221,7 +221,7 @@ impl RenderOnce for Column {
                                 .border_dashed()
                                 .border_color(t.holds)
                                 .rounded(px(size::BUTTON_RADIUS))
-                                .text_size(px(13.5))
+                                .text_size(px(13.))
                                 .font_weight(FontWeight::MEDIUM)
                                 .cursor_pointer()
                                 .hover(move |s| s.bg(hover))
@@ -242,11 +242,11 @@ pub fn says(who: impl Into<SharedString>, words: impl Into<SharedString>, cx: &A
         // Beside the first line: GPUI's baseline of several lines is the last one's.
         .items_start()
         .gap(px(12.))
-        .px(px(14.))
-        .py(px(10.))
+        .px(px(12.))
+        .py(px(8.))
         .rounded(px(size::BUTTON_RADIUS))
         .bg(t.bg_chrome)
-        .text_size(px(14.))
+        .text_size(px(13.))
         .line_height(relative(1.5))
         .child(
             div()
@@ -284,7 +284,7 @@ pub fn work(
         .border_color(t.border_strong)
         .rounded(px(size::BUTTON_RADIUS))
         .bg(t.bg_panel)
-        .text_size(px(14.))
+        .text_size(px(13.))
         // The height that Inter's own lines have, as the design leaves them.
         .line_height(relative(1.19))
         .child(
@@ -295,7 +295,7 @@ pub fn work(
                 .child(
                     mono(id, cx)
                         .flex_none()
-                        .text_size(px(12.5))
+                        .text_size(px(12.))
                         .text_color(t.hue(hue).1),
                 )
                 .child(

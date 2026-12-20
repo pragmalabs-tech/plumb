@@ -25,11 +25,11 @@ const LINE: f32 = 22.;
 /// From the edge of a box to its text.
 const SIDE: f32 = 11.;
 const ID_SIZE: f32 = 12.;
-const NAME_SIZE: f32 = 14.;
+const NAME_SIZE: f32 = 13.;
 /// The serif is a little smaller to the eye.
 const SERIF_SIZE: f32 = 15.;
-const ROW_SIZE: f32 = 12.5;
-const TEXT_SIZE: f32 = 13.5;
+const ROW_SIZE: f32 = 12.;
+const TEXT_SIZE: f32 = 13.;
 /// The text under a name ends in "…" after this many lines. The name itself is always whole.
 const TEXT_LINES: usize = 5;
 

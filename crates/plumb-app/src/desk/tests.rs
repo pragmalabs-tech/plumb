@@ -91,7 +91,7 @@ fn add_an_idea(cx: &mut TestAppContext) {
             let b = at(cx, beside).unwrap();
             assert_eq!((field.top(), field.size.height), (b.top(), b.size.height));
         }
-        assert_eq!(field.size.height, px(38.));
+        assert_eq!(field.size.height, px(24.));
         let shows = app.read_with(cx, |app, _| app.view);
         cx.simulate_keystrokes("cmd-n");
         settle(cx);
@@ -950,4 +950,66 @@ fn every_issue_is_listed(cx: &mut TestAppContext) {
         });
         sees(cx, "issues: 9");
     }
+}
+
+/// LOOK-2: Project, Board, Agents, a feature's page and the top bar have the first Plumb's sizes.
+/// The top bar is 36 px, every button in it and on the screens is 24 px, and a field is as high.
+/// The count of what needs you is a tag, as high as the buttons (its colours: plumb-ui's button).
+#[gpui_kit::test]
+fn the_screens_have_the_first_look(cx: &mut TestAppContext) {
+    let root = stages("first-look", |_| "G");
+    let (app, cx) = app(&root, View::Project, cx);
+    let high = |cx: &mut VisualTestContext, what: &str| {
+        at(cx, what)
+            .unwrap_or_else(|| panic!("no {what} on the screen"))
+            .size
+            .height
+    };
+    let button = px(24.);
+    for v in [View::Project, View::Board, View::Agents] {
+        view(&app, cx, v);
+        assert_eq!(high(cx, "top-bar"), px(36.), "{v:?}");
+        let bar = at(cx, "top-bar").unwrap();
+        for what in [
+            "button-view-project",
+            "button-view-board",
+            "button-view-agents",
+            "idea",
+            "button-add-idea",
+            "button-pause",
+            "button-needs",
+        ] {
+            let b = at(cx, what).unwrap_or_else(|| panic!("no {what}"));
+            assert_eq!(b.size.height, button, "{what} on {v:?}");
+            // In the middle of the bar, over its 1 px line.
+            let room = bar.bottom() - b.bottom() - (b.top() - bar.top());
+            assert!(room.abs() <= px(1.), "{what} on {v:?}");
+        }
+        sees(cx, "needs: 5");
+    }
+
+    // Project: its zoom buttons.
+    view(&app, cx, View::Project);
+    for what in ["button-zoom-out", "button-zoom-in", "button-zoom-fit"] {
+        assert_eq!(high(cx, what), button, "{what}");
+    }
+    // A single sign is a square.
+    let sign = at(cx, "button-zoom-in").unwrap();
+    assert_eq!(sign.size.width, button);
+
+    // Agents: the choices beside an agent's name are fields as high as a button.
+    view(&app, cx, View::Agents);
+    click(cx, "agent-builder");
+    for what in ["select-Model", "select-Time limit"] {
+        assert_eq!(high(cx, what), button, "{what}");
+    }
+
+    // A feature's page beside the board, with its close and Source buttons.
+    view(&app, cx, View::Board);
+    click(cx, "card-TALK");
+    sees(cx, "page-TALK");
+    for what in ["button-panel-close", "panel-source"] {
+        assert_eq!(high(cx, what), button, "{what}");
+    }
+    assert_eq!(high(cx, "top-bar"), px(36.));
 }

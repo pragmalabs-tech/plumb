@@ -1,4 +1,5 @@
 # The shop from its vision to each feature, with something for every turn: yours, an agent's,
-# waiting and done (PROJECT-1, PROJECT-2).
+# waiting and done (PROJECT-1, PROJECT-2). Its parts and places are `design/factory/project.png`'s,
+# with the first Plumb's sizes: a 36 px top bar, 24 px buttons, 12–13 px text (LOOK-1, LOOK-2).
 view project
 wait 1500

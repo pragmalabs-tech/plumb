@@ -8,6 +8,7 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::{Sizable as _, Size};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use plumb_core::model::Id;
@@ -322,7 +323,7 @@ impl Plumb {
                         .gap(px(6.))
                         .cursor_pointer()
                         .hover(|s| s.text_color(t.text_strong))
-                        .child(dotted_link(n.id.clone(), cx).flex_none().text_size(px(13.)))
+                        .child(dotted_link(n.id.clone(), cx).flex_none().text_size(px(12.)))
                         .child(div().flex_1().min_w_0().child(n.says.clone()))
                         .on_click(cx.listener(move |this, _, w, cx| this.open_page(&id, w, cx)));
                     // With its words, so a test can tell that they are shown.
@@ -339,7 +340,7 @@ impl Plumb {
                     .child(
                         div()
                             .mt(px(8.))
-                            .text_size(px(18.))
+                            .text_size(px(15.))
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(t.text_strong)
                             .child(name),
@@ -348,36 +349,37 @@ impl Plumb {
             })
         });
         let parts: Vec<Div> = parts.collect();
-        let head =
-            div()
-                .flex()
-                .flex_none()
-                .flex_col()
-                .gap(px(6.))
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .child(mono("SINCE-YOU-LEFT", cx).flex_1().text_size(px(13.)))
-                        .child(div().debug_selector(|| "close-since".into()).child(
-                            Button::new("close-since", "✕").ghost().tall(34.).on_click(
-                                cx.listener(|this, _, w, cx| {
+        let head = div()
+            .flex()
+            .flex_none()
+            .flex_col()
+            .gap(px(4.))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .child(mono("SINCE-YOU-LEFT", cx).flex_1())
+                    .child(
+                        div().debug_selector(|| "close-since".into()).child(
+                            Button::new("close-since", "✕")
+                                .ghost()
+                                .on_click(cx.listener(|this, _, w, cx| {
                                     this.close_away(cx);
                                     this.focus_view(w, cx);
-                                }),
-                            ),
-                        )),
-                )
-                .child(
-                    div()
-                        .debug_selector(move || format!("since: {shown}"))
-                        .font_family(t.prose_font.clone())
-                        .text_size(px(26.))
-                        .line_height(px(33.))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .child(title),
-                )
-                .child(mono("From the ledger and the agents’ runs", cx).text_color(t.text_quiet));
+                                })),
+                        ),
+                    ),
+            )
+            .child(
+                div()
+                    .debug_selector(move || format!("since: {shown}"))
+                    .font_family(t.prose_font.clone())
+                    .text_size(px(16.))
+                    .line_height(px(22.))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(title),
+            )
+            .child(mono("From the ledger and the agents’ runs", cx).text_color(t.text_quiet));
         Some(
             div()
                 .debug_selector(|| "since-you-left".into())
@@ -387,7 +389,7 @@ impl Plumb {
                 .min_h_0()
                 .flex()
                 .flex_col()
-                .gap(px(18.))
+                .gap(px(14.))
                 .child(head)
                 .child(
                     div()
@@ -403,8 +405,8 @@ impl Plumb {
                         .border_t_1()
                         .border_color(t.border)
                         .font_family(t.prose_font.clone())
-                        .text_size(px(16.))
-                        .line_height(relative(1.55))
+                        .text_size(px(15.))
+                        .line_height(relative(1.5))
                         .text_color(t.text_prose)
                         .children(parts),
                 )
@@ -437,7 +439,7 @@ impl Plumb {
     ) -> impl IntoElement + use<> {
         let t = theme(cx).clone();
         let name = self.project(cx).map_or("Plumb".into(), |p| p.name());
-        let bar = title_bar(cx).child(
+        let bar = title_bar(cx).debug_selector(|| "top-bar".into()).child(
             div()
                 .min_w(px(40.))
                 .max_w(px(180.))
@@ -480,10 +482,10 @@ impl Plumb {
                 }
             }))
             .child(
-                // Its own `h` is only for a field of several lines.
-                Styled::h(Input::new(&input), px(38.))
-                    .px(px(14.))
-                    .text_size(px(14.))
+                // As high as the buttons beside it: the small size is 24 px (LOOK-2).
+                Input::new(&input)
+                    .with_size(Size::Small)
+                    .text_size(px(12.))
                     .bg(t.bg_editor)
                     .border_color(t.border_strong),
             );
