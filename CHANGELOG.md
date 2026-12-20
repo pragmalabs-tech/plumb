@@ -4,6 +4,8 @@ Every release of Plumb, newest first. Versions follow [semantic versioning](http
 
 ## Unreleased
 
+## [0.3.0] - 2026-12-20
+
 ### Changed
 
 - The window's red, yellow and green buttons are in the middle of the 36 px top bar again, and no longer cover the project's name (LOOK-2).

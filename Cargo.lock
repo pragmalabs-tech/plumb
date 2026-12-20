@@ -5553,7 +5553,7 @@ dependencies = [
 
 [[package]]
 name = "plumb-app"
-version = "0.2.2"
+version = "0.3.0"
 dependencies = [
  "async-channel",
  "gpui-kit",
@@ -5570,7 +5570,7 @@ dependencies = [
 
 [[package]]
 name = "plumb-cli"
-version = "0.2.2"
+version = "0.3.0"
 dependencies = [
  "lexopt",
  "plumb-core",
@@ -5581,7 +5581,7 @@ dependencies = [
 
 [[package]]
 name = "plumb-core"
-version = "0.2.2"
+version = "0.3.0"
 dependencies = [
  "pulldown-cmark",
  "saphyr",
@@ -5593,7 +5593,7 @@ dependencies = [
 
 [[package]]
 name = "plumb-run"
-version = "0.2.2"
+version = "0.3.0"
 dependencies = [
  "plumb-core",
  "serde",
@@ -5602,7 +5602,7 @@ dependencies = [
 
 [[package]]
 name = "plumb-term"
-version = "0.2.2"
+version = "0.3.0"
 dependencies = [
  "alacritty_terminal",
  "async-channel",
@@ -5611,14 +5611,14 @@ dependencies = [
 
 [[package]]
 name = "plumb-ui"
-version = "0.2.2"
+version = "0.3.0"
 dependencies = [
  "gpui-kit",
 ]
 
 [[package]]
 name = "plumb-web"
-version = "0.2.2"
+version = "0.3.0"
 dependencies = [
  "block2 0.6.2",
  "objc2 0.6.5",
