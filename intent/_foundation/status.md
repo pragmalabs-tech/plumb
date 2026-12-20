@@ -326,3 +326,10 @@ Plumb's own ledger. Until the GitHub Action exists, whoever lands the work adds 
 | PAGE-6 | built | 2026-12-19 | commit a02295c |
 | LOOK-1 | built | 2026-12-20 | commit 74984ec |
 | LOOK-2 | built | 2026-12-20 | commit 74984ec |
+| BRAND-1 | built | 2026-12-20 | commit db400f8 |
+| BRAND-2 | built | 2026-12-20 | commit db400f8 |
+| BRAND-3 | built | 2026-12-20 | commit db400f8 |
+| BRAND-4 | built | 2026-12-20 | commit db400f8 |
+| BRAND-5 | built | 2026-12-20 | commit db400f8 |
+| BRAND-6 | built | 2026-12-20 | commit db400f8 |
+| BRAND-7 | built | 2026-12-20 | commit db400f8 |
