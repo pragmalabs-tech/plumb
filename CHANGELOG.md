@@ -6,6 +6,7 @@ Every release of Plumb, newest first. Versions follow [semantic versioning](http
 
 ### Changed
 
+- The window's red, yellow and green buttons are in the middle of the 36 px top bar again, and no longer cover the project's name (LOOK-2).
 - The README's pictures, its clip and the social card show the screens in the first Plumb's sizes (BRAND-3, BRAND-6, BRAND-7).
 - A spec can be agreed with `commit SHA` as evidence too, where `intent.toml` doesn't say which evidence counts (SHAPE-4).
 - **Intent format v0.3.** A repo has a vision, `intent/vision.md`, with its missions in order, and every goal names the one it serves with `mission:`. An agreed spec must say how it will be checked, with `Checked by:` (CHECKED-1..3; new codes `bad-check` and `no-check`). `plumb plan` counts the built specs that name no check. Run `plumb migrate` on an older repo: it adds a starting vision and changes only files in `intent/` (VISION-1..5). New lint codes: `no-vision`, `unwritten-vision`, `no-mission`, `orphan-mission`.

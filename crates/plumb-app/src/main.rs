@@ -166,7 +166,7 @@ fn main() {
                     title: Some("Plumb".into()),
                     appears_transparent: true,
                     // In the middle of the top bar.
-                    traffic_light_position: Some(point(px(20.), px(22.))),
+                    traffic_light_position: Some(point(px(12.), px(11.))),
                 }),
                 window_min_size: Some(size(px(900.), px(560.))),
                 ..Default::default()
