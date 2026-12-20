@@ -52,6 +52,12 @@ Every release of Plumb, newest first. Versions follow [semantic versioning](http
 - `plumb migrate` again says when `intent.toml` still names `orphan-why`.
 - A spec with several ledger rows takes its status from the last one, not the first, so a spec agreed and then built shows as built (FORMAT-4).
 
+### Not tried yet
+
+- Discussing an idea with the real Shaper. Its tests use a stand-in for `claude`.
+- Accepting a feature with the Accept button on its page. Its tests pass, but the first time it was used by hand nothing was merged, and why is not known yet. `plumb accept FEATURE` works.
+- Plumb.app isn't notarized, so macOS asks before it opens the first time.
+
 ## [0.2.2] - 2026-12-12
 
 ### Added
