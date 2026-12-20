@@ -1,2 +1,3 @@
+# A feature's file, as it reads. The test `a_shot_is_taken` takes it twice (SHOTS-1).
 open intent/features/checkout.md
 wait 800
